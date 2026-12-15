@@ -24,6 +24,12 @@ const TEAM_COLORS: Record<TeamId, string> = {
   red: '#ef4444',
   blue: '#3b82f6',
 };
+const MAX_HP = 100;
+const MAX_SHIELD = 50;
+const HP_REGEN_DELAY_MS = 3800;
+const HP_REGEN_RATE = 15;
+const SHIELD_REGEN_DELAY_MS = 6000;
+const SHIELD_REGEN_RATE = 10;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function generateRoomCode(): string {
@@ -492,6 +498,9 @@ export interface HitFeedbackEvent {
   targetId: string;
   headshot: boolean;
   kill: boolean;
+  damage: number;
+  hitShield?: boolean;
+  shieldBroken?: boolean;
 }
 
 export interface RemoteTacticalEvent {
@@ -542,8 +551,17 @@ type WireMessage =
       tacticalId: TacticalId;
       damage: number;
     }
-  | { type: 'hit_feedback'; attackerId: string; targetId: string; headshot: boolean; kill: boolean }
-  | { type: 'damage_taken'; targetId: string; attackerName: string; hp: number }
+  | {
+      type: 'hit_feedback';
+      attackerId: string;
+      targetId: string;
+      headshot: boolean;
+      kill: boolean;
+      damage: number;
+      hitShield?: boolean;
+      shieldBroken?: boolean;
+    }
+  | { type: 'damage_taken'; targetId: string; attackerName: string; hp: number; shield: number }
   | { type: 'respawn'; playerId: string; spawn: SpawnPoint }
   | { type: 'rematch'; spawns: Record<string, SpawnPoint> }
   | { type: 'snapshot'; snapshot: RoomSnapshot }
@@ -551,6 +569,7 @@ type WireMessage =
 
 interface HostInternalPlayer extends PlayerMatchState {
   respawnAt: number | null;
+  lastDamagedAt: number;
 }
 
 export interface MultiplayerCallbacks {
@@ -559,7 +578,7 @@ export interface MultiplayerCallbacks {
   onRemoteShot: (ev: RemoteShotEvent) => void;
   onRemoteTactical?: (ev: RemoteTacticalEvent) => void;
   onHitFeedback: (ev: HitFeedbackEvent) => void;
-  onDamageTaken: (hp: number, attackerName: string) => void;
+  onDamageTaken: (hp: number, shield: number, attackerName: string) => void;
   onKilled: (killerName: string, respawnAtMs: number) => void;
   onError: (msg: string) => void;
 }
@@ -592,6 +611,7 @@ export class MultiplayerClient {
   private winnerId: string | null = null;
   private winnerName: string | null = null;
   private tickHandle: number | null = null;
+  private lastTickAt = Date.now();
 
   // Shared latest snapshot
   private latestSnapshot: RoomSnapshot | null = null;
@@ -725,7 +745,8 @@ export class MultiplayerClient {
       isHost: true,
       kills: 0,
       deaths: 0,
-      hp: 100,
+      hp: MAX_HP,
+      shield: MAX_SHIELD,
       alive: true,
       inArmory: true,
       weaponId: 'm4',
@@ -738,6 +759,7 @@ export class MultiplayerClient {
       yaw: firstSpawn.yaw,
       pitch: 0,
       respawnAt: null,
+      lastDamagedAt: 0,
     };
     this.hostPlayers.set(this.localPlayerId, hostPlayer);
 
@@ -795,9 +817,12 @@ export class MultiplayerClient {
     this.broadcastSnapshot();
     this.publishListing();
 
+    this.lastTickAt = Date.now();
     this.tickHandle = window.setInterval(() => {
       if (this.disposed) return;
       const now = Date.now();
+      const dtSec = Math.min(0.2, Math.max(0, (now - this.lastTickAt) / 1000));
+      this.lastTickAt = now;
       let changed = false;
 
       const beforeLen = this.killFeed.length;
@@ -807,7 +832,9 @@ export class MultiplayerClient {
       for (const p of this.hostPlayers.values()) {
         if (!p.alive && p.respawnAt !== null && now >= p.respawnAt && this.winnerId === null) {
           p.alive = true;
-          p.hp = 100;
+          p.hp = MAX_HP;
+          p.shield = MAX_SHIELD;
+          p.lastDamagedAt = 0;
           p.respawnAt = null;
           const sp = this.pickSpawnForPlayer(p.id, p.team);
           p.x = sp.x;
@@ -816,6 +843,21 @@ export class MultiplayerClient {
           p.yaw = sp.yaw;
           changed = true;
           this.sendToPlayer(p.id, { type: 'respawn', playerId: p.id, spawn: sp });
+          continue;
+        }
+
+        if (p.alive && !p.inArmory && this.winnerId === null) {
+          const idleMs = now - p.lastDamagedAt;
+          if (p.hp < MAX_HP && idleMs >= HP_REGEN_DELAY_MS) {
+            const prevCeil = Math.ceil(p.hp);
+            p.hp = Math.min(MAX_HP, p.hp + HP_REGEN_RATE * dtSec);
+            if (Math.ceil(p.hp) !== prevCeil) changed = true;
+          }
+          if (p.shield < MAX_SHIELD && idleMs >= SHIELD_REGEN_DELAY_MS) {
+            const prevShCeil = Math.ceil(p.shield);
+            p.shield = Math.min(MAX_SHIELD, p.shield + SHIELD_REGEN_RATE * dtSec);
+            if (Math.ceil(p.shield) !== prevShCeil) changed = true;
+          }
         }
       }
 
@@ -880,7 +922,8 @@ export class MultiplayerClient {
       isHost: p.isHost,
       kills: p.kills,
       deaths: p.deaths,
-      hp: p.hp,
+      hp: Math.ceil(p.hp),
+      shield: Math.ceil(p.shield),
       alive: p.alive,
       inArmory: p.inArmory,
       weaponId: p.weaponId,
@@ -919,6 +962,26 @@ export class MultiplayerClient {
     this.broadcastMessage({ type: 'snapshot', snapshot }, this.localPlayerId);
   }
 
+  private applyDamage(
+    target: HostInternalPlayer,
+    dmg: number
+  ): { hitShield: boolean; shieldBroken: boolean } {
+    target.lastDamagedAt = Date.now();
+    const prevShield = target.shield;
+    const hitShield = prevShield > 0;
+    let remaining = dmg;
+    if (target.shield > 0) {
+      const absorbed = Math.min(target.shield, remaining);
+      target.shield = Math.max(0, target.shield - absorbed);
+      remaining -= absorbed;
+    }
+    const shieldBroken = hitShield && target.shield <= 0;
+    if (remaining > 0) {
+      target.hp = Math.max(0, target.hp - remaining);
+    }
+    return { hitShield, shieldBroken };
+  }
+
   private applyKillScoring(
     attacker: HostInternalPlayer,
     target: HostInternalPlayer,
@@ -927,11 +990,15 @@ export class MultiplayerClient {
     tacticalId?: TacticalId
   ): void {
     target.alive = false;
+    target.shield = 0;
     target.deaths += 1;
     target.respawnAt = Date.now() + 3000;
 
     if (attacker.id !== target.id) {
       attacker.kills += 1;
+      if (attacker.alive) {
+        attacker.hp = Math.min(MAX_HP, attacker.hp + 50);
+      }
       if (this.gameMode === 'team' && attacker.team) {
         this.teamScores[attacker.team] += 1;
       }
@@ -1001,7 +1068,8 @@ export class MultiplayerClient {
         isHost: false,
         kills: 0,
         deaths: 0,
-        hp: 100,
+        hp: MAX_HP,
+        shield: MAX_SHIELD,
         alive: true,
         inArmory: true,
         weaponId: 'm4',
@@ -1014,6 +1082,7 @@ export class MultiplayerClient {
         yaw: spawn.yaw,
         pitch: 0,
         respawnAt: null,
+        lastDamagedAt: 0,
       };
       this.hostPlayers.set(msg.playerId, newPlayer);
 
@@ -1107,7 +1176,7 @@ export class MultiplayerClient {
       }
 
       const dmg = Math.max(1, Math.min(82, Math.round(msg.damage)));
-      target.hp = Math.max(0, target.hp - dmg);
+      const { hitShield, shieldBroken } = this.applyDamage(target, dmg);
       const isKill = target.hp <= 0;
 
       this.sendToPlayer(attacker.id, {
@@ -1116,13 +1185,17 @@ export class MultiplayerClient {
         targetId: target.id,
         headshot: false,
         kill: isKill,
+        damage: dmg,
+        hitShield,
+        shieldBroken,
       });
 
       this.sendToPlayer(target.id, {
         type: 'damage_taken',
         targetId: target.id,
         attackerName: attacker.name,
-        hp: target.hp,
+        hp: Math.ceil(target.hp),
+        shield: Math.ceil(target.shield),
       });
 
       if (isKill) {
@@ -1156,7 +1229,7 @@ export class MultiplayerClient {
       );
       const dmg = bodyHits * dmgSpec.body + headHits * dmgSpec.head;
       if (dmg <= 0) return;
-      target.hp = Math.max(0, target.hp - dmg);
+      const { hitShield, shieldBroken } = this.applyDamage(target, dmg);
       const isKill = target.hp <= 0;
 
       this.sendToPlayer(attacker.id, {
@@ -1165,13 +1238,17 @@ export class MultiplayerClient {
         targetId: target.id,
         headshot: msg.headshot,
         kill: isKill,
+        damage: dmg,
+        hitShield,
+        shieldBroken,
       });
 
       this.sendToPlayer(target.id, {
         type: 'damage_taken',
         targetId: target.id,
         attackerName: attacker.name,
-        hp: target.hp,
+        hp: Math.ceil(target.hp),
+        shield: Math.ceil(target.shield),
       });
 
       if (isKill) {
@@ -1349,9 +1426,12 @@ export class MultiplayerClient {
         targetId: msg.targetId,
         headshot: msg.headshot,
         kill: msg.kill,
+        damage: msg.damage ?? 0,
+        hitShield: msg.hitShield,
+        shieldBroken: msg.shieldBroken,
       });
     } else if (msg.type === 'damage_taken' && msg.targetId === this.localPlayerId) {
-      this.callbacks.onDamageTaken(msg.hp, msg.attackerName);
+      this.callbacks.onDamageTaken(msg.hp, msg.shield ?? 0, msg.attackerName);
       if (msg.hp <= 0) {
         this.callbacks.onKilled(msg.attackerName, Date.now() + 3000);
       }
@@ -1486,7 +1566,9 @@ export class MultiplayerClient {
       p.y = sp.y;
       p.z = sp.z;
       p.yaw = sp.yaw;
-      p.hp = 100;
+      p.hp = MAX_HP;
+      p.shield = MAX_SHIELD;
+      p.lastDamagedAt = 0;
       p.alive = true;
       p.respawnAt = null;
       spawns[p.id] = sp;
@@ -1509,7 +1591,9 @@ export class MultiplayerClient {
     for (const p of this.hostPlayers.values()) {
       p.kills = 0;
       p.deaths = 0;
-      p.hp = 100;
+      p.hp = MAX_HP;
+      p.shield = MAX_SHIELD;
+      p.lastDamagedAt = 0;
       p.alive = true;
       p.respawnAt = null;
       const sp = this.pickSpawnForPlayer(p.id, p.team);

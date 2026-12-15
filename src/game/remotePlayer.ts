@@ -7,20 +7,21 @@ function createNameplateTexture(
   name: string,
   color: string,
   hp: number,
+  shield: number,
   relation: TeamRelation = null
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
-  canvas.height = 72;
+  canvas.height = 76;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.clearRect(0, 0, 256, 72);
+  ctx.clearRect(0, 0, 256, 76);
 
   ctx.fillStyle = 'rgba(12, 14, 20, 0.84)';
-  ctx.fillRect(10, 6, 236, 58);
+  ctx.fillRect(10, 6, 236, 62);
   ctx.strokeStyle = relation === 'ally' ? '#22d3ee' : color;
   ctx.lineWidth = 3;
-  ctx.strokeRect(10, 6, 236, 58);
+  ctx.strokeRect(10, 6, 236, 62);
 
   const label =
     relation === 'ally'
@@ -32,10 +33,20 @@ function createNameplateTexture(
   ctx.font = 'bold 21px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = relation === 'ally' ? '#67e8f9' : '#f8fafc';
-  ctx.fillText(label, 128, 33);
+  ctx.fillText(label, 128, 31);
 
+  const shieldFrac = Math.max(0, Math.min(1, shield / 50));
+  if (shieldFrac > 0) {
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+    ctx.fillRect(24, 39, 208, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(24, 39, Math.round(208 * shieldFrac), 6);
+  }
+
+  const hpY = shieldFrac > 0 ? 49 : 45;
+  const hpH = shieldFrac > 0 ? 10 : 11;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-  ctx.fillRect(24, 44, 208, 10);
+  ctx.fillRect(24, hpY, 208, hpH);
 
   const hpFrac = Math.max(0, Math.min(1, hp / 100));
   ctx.fillStyle =
@@ -46,7 +57,7 @@ function createNameplateTexture(
         : hpFrac > 0.25
           ? '#fbbf24'
           : '#f43f5e';
-  ctx.fillRect(24, 44, Math.round(208 * hpFrac), 10);
+  ctx.fillRect(24, hpY, Math.round(208 * hpFrac), hpH);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -435,10 +446,11 @@ export class RemotePlayerAvatar {
 
       const kneePad = new THREE.Mesh(kneePadGeo, kneePadMat);
       kneePad.position.set(0, -0.02, -0.105);
+      tagHit(kneePad, 'body');
 
       const bootMesh = new THREE.Mesh(bootGeo, bootMat);
       bootMesh.position.set(0, -0.295, -0.035);
-      bootMesh.castShadow = true;
+      tagHit(bootMesh, 'body');
 
       kneePivot.add(shinMesh, kneePad, bootMesh);
       hipPivot.add(kneePivot);
@@ -464,12 +476,12 @@ export class RemotePlayerAvatar {
     // Plate carrier side cummerbund & battle belt
     const beltMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.29), kneePadMat);
     beltMesh.position.set(0, 0.75, 0);
-    beltMesh.castShadow = true;
+    tagHit(beltMesh, 'body');
     this.bodyPivot.add(beltMesh);
 
     const chestPlateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.31), helmetMat);
     chestPlateMesh.position.set(0, 1.12, 0);
-    chestPlateMesh.castShadow = true;
+    tagHit(chestPlateMesh, 'body');
     this.bodyPivot.add(chestPlateMesh);
 
     // 3. Upper Aim Pivot at shoulder line (y = 1.38m)
@@ -515,12 +527,15 @@ export class RemotePlayerAvatar {
 
     const nvgMount = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.065, 0.03), kneePadMat);
     nvgMount.position.set(0, 0.145, -0.195);
+    tagHit(nvgMount, 'head');
 
     const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.068, 0.055), goggleLensMat);
     goggles.position.set(0, 0.035, -0.155);
+    tagHit(goggles, 'head');
 
     const goggleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.08, 0.035), kneePadMat);
     goggleFrame.position.set(0, 0.035, -0.145);
+    tagHit(goggleFrame, 'head');
 
     headGroup.add(headCyl, headTopCap, headBotCap, helmetShell, nvgMount, goggleFrame, goggles);
     this.upperAimPivot.add(headGroup);
@@ -546,6 +561,7 @@ export class RemotePlayerAvatar {
     const rightGlove = new THREE.Mesh(gloveGeo, gloveMat);
     rightGlove.position.set(0.21, -0.095, -0.35);
     rightGlove.rotation.y = 0.26;
+    tagHit(rightGlove, 'body');
 
     // Left Arm (supporting handguard)
     const leftShoulder = new THREE.Mesh(armUpperGeo, bduSleeveMat);
@@ -563,6 +579,7 @@ export class RemotePlayerAvatar {
     const leftGlove = new THREE.Mesh(gloveGeo, gloveMat);
     leftGlove.position.set(-0.04, -0.1, -0.4);
     leftGlove.rotation.y = -0.58;
+    tagHit(leftGlove, 'body');
 
     this.upperAimPivot.add(
       rightShoulder,
@@ -596,9 +613,10 @@ export class RemotePlayerAvatar {
 
     this.setWeapon(state.weaponId);
 
-    // 7. Nameplate + HP Bar above operator helmet
-    this.nameplateTex = createNameplateTexture(state.name, state.color, state.hp, relation);
-    this.lastLabelKey = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${relation ?? 'none'}`;
+    // 7. Nameplate + HP/Shield Bar above operator helmet
+    const initShield = state.shield ?? 50;
+    this.nameplateTex = createNameplateTexture(state.name, state.color, state.hp, initShield, relation);
+    this.lastLabelKey = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${Math.ceil(initShield)}|${relation ?? 'none'}`;
     const spriteMat = new THREE.SpriteMaterial({
       map: this.nameplateTex,
       transparent: true,
@@ -661,10 +679,11 @@ export class RemotePlayerAvatar {
 
     this.setWeapon(state.weaponId);
 
-    const key = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${relation ?? 'none'}`;
+    const shield = state.shield ?? 0;
+    const key = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${Math.ceil(shield)}|${relation ?? 'none'}`;
     if (key !== this.lastLabelKey) {
       this.lastLabelKey = key;
-      const newTex = createNameplateTexture(state.name, state.color, state.hp, relation);
+      const newTex = createNameplateTexture(state.name, state.color, state.hp, shield, relation);
       (this.nameplateSprite.material as THREE.SpriteMaterial).map = newTex;
       (this.nameplateSprite.material as THREE.SpriteMaterial).needsUpdate = true;
       this.nameplateTex.dispose();

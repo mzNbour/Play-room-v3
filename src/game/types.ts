@@ -214,6 +214,7 @@ export interface PlayerMatchState {
   kills: number;
   deaths: number;
   hp: number;
+  shield: number;
   alive: boolean;
   inArmory: boolean;
   weaponId: WeaponId;
@@ -263,6 +264,60 @@ export interface HitmarkerSnapshot {
   time: number;
 }
 
+export interface DamageNumberEvent {
+  id: number;
+  damage: number;
+  headshot: boolean;
+  kill: boolean;
+  hitShield?: boolean;
+  shieldBroken?: boolean;
+  xPct: number;
+  yPct: number;
+  jitterX: number;
+  createdAt: number;
+}
+
+export interface MinimapFrameData {
+  stageId: StageId;
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  colliders: ReadonlyArray<{
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    minZ: number;
+    maxZ: number;
+    yaw?: number;
+    radius?: number;
+  }>;
+  surfaces: ReadonlyArray<{
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+    maxY: number;
+    yaw?: number;
+  }>;
+  playerX: number;
+  playerZ: number;
+  playerYaw: number;
+  remotePlayers: Array<{
+    id: string;
+    x: number;
+    z: number;
+    color: string;
+    team: TeamId | null;
+    relation: 'ally' | 'enemy' | null;
+    alive: boolean;
+    inArmory: boolean;
+  }>;
+  soloTargets: Array<{
+    x: number;
+    z: number;
+    kind: 'bullseye' | 'plate';
+  }>;
+}
+
 export interface HudSnapshot {
   weaponId: WeaponId;
   equippedWeapons: [WeaponId, WeaponId];
@@ -272,6 +327,8 @@ export interface HudSnapshot {
   tacticalMax: number;
   flashAlpha: number;
   smokeBlindAlpha: number;
+  damageFlashAlpha: number;
+  damageNumbers: DamageNumberEvent[];
   stageId: StageId;
   ammo: number;
   reserve: number;
@@ -294,6 +351,8 @@ export interface HudSnapshot {
   shotsFired: number;
   targetsHit: number;
   hp: number;
+  shield: number;
+  maxShield: number;
   alive: boolean;
   respawnRemaining: number;
   killedBy: string | null;

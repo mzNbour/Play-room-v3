@@ -208,7 +208,16 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     return item;
   };
 
-  const addColliderBox = (cx: number, minY: number, maxY: number, cz: number, w: number, d: number) => {
+  const addColliderBox = (
+    cx: number,
+    minY: number,
+    maxY: number,
+    cz: number,
+    w: number,
+    d: number,
+    yaw?: number,
+    radius?: number
+  ) => {
     colliders.push({
       minX: cx - w / 2,
       maxX: cx + w / 2,
@@ -216,11 +225,28 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       maxY,
       minZ: cz - d / 2,
       maxZ: cz + d / 2,
+      ...(yaw ? { yaw } : {}),
+      ...(radius ? { radius } : {}),
     });
   };
 
-  const addFlatSurface = (minX: number, maxX: number, minZ: number, maxZ: number, y: number) => {
-    surfaces.push({ minX, maxX, minZ, maxZ, maxY: y, yAt: () => y });
+  const addFlatSurface = (
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    y: number,
+    yaw?: number
+  ) => {
+    surfaces.push({
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      maxY: y,
+      ...(yaw ? { yaw } : {}),
+      yAt: () => y,
+    });
   };
 
   const addRampSurfaceZ = (
@@ -468,7 +494,8 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
 
     sl.add(upper);
     group.add(sl);
-    addColliderBox(lx, 0, 5.0, lz, 0.55, 0.55);
+    shootables.push(plinth, pole, arm, head);
+    addColliderBox(lx, 0, 5.0, lz, 0.56, 0.56, undefined, 0.28);
   };
   buildStreetlamp(-15.8, -6, 1, 0);
   buildStreetlamp(15.8, -12, -1, 0.18);
@@ -531,6 +558,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     wall.receiveShadow = true;
     group.add(wall);
     shootables.push(wall);
+    addColliderBox(bx, 0, bh, bz, bw, bd);
   }
 
   const towerPositions: Array<[number, number, number, number, number]> = [
@@ -599,6 +627,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     cap.position.set(px, OVERPASS_Y - 0.95, -50);
     cap.castShadow = true;
     group.add(cap);
+    shootables.push(cap);
   }
 
   // Overpass parapet barriers with steel top guardrails
@@ -614,6 +643,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     const topRail = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.08, 0.12)), darkIronMat);
     topRail.position.set(cx, OVERPASS_Y + 1.25, cz);
     group.add(topRail);
+    shootables.push(topRail);
   };
   buildBridgeBarrier(-21, -44.6, 16);
   buildBridgeBarrier(6, -44.6, 18);
@@ -625,6 +655,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     const gPost = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.22, 4.4, 10)), darkIronMat);
     gPost.position.set(gx, OVERPASS_Y + 2.2, -44.55);
     group.add(gPost);
+    shootables.push(gPost);
   }
   const gantryTruss = new THREE.Mesh(track(new THREE.BoxGeometry(23.6, 0.4, 0.4)), darkIronMat);
   gantryTruss.position.set(0, OVERPASS_Y + 4.3, -44.55);
@@ -632,6 +663,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   const highwaySign = new THREE.Mesh(track(new THREE.BoxGeometry(9.6, 2.5, 0.16)), highwaySignMat);
   highwaySign.position.set(0, OVERPASS_Y + 4.0, -44.32);
   group.add(highwaySign);
+  shootables.push(gantryTruss, highwaySign);
 
   // Collapsed East Overpass Section + Exposed Rebar at Fracture Edge
   const eastRampLen = Math.hypot(18, OVERPASS_Y);
@@ -742,6 +774,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       tooth.position.set(outerEdgeX, h + ch / 2, bz);
       tooth.castShadow = true;
       group.add(tooth);
+      shootables.push(tooth);
     }
 
     // Inner street-facing wall split into 2 piers with 2F window mullions & glass shards
@@ -768,10 +801,12 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
         const mullion = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 1.6, 0.14)), darkIronMat);
         mullion.position.set(innerEdgeX, floor2Y + 1.85, pz + mz);
         group.add(mullion);
+        shootables.push(mullion);
       }
       const shard = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.85, 1.8)), glassShardMat);
       shard.position.set(innerEdgeX, floor2Y + 1.45, pz);
       group.add(shard);
+      shootables.push(shard);
 
       const cornerCol = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, h, 0.9)), bMat);
       cornerCol.position.set(innerEdgeX, h / 2, cz + dir * (d / 2 - 0.45));
@@ -808,12 +843,14 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     const fireLadder = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 4.6, 0.7)), darkIronMat);
     fireLadder.position.set(innerEdgeX + streetDir * 1.4, 2.3, cz - 6.8);
     group.add(fireLadder);
+    shootables.push(fireBalcony, fireRail, fireLadder);
 
     // Exterior Storefront Signboard (when provided)
     if (signMat) {
       const sign = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 1.35, 5.2)), signMat);
       sign.position.set(innerEdgeX + streetDir * 0.36, 3.25, cz + 5.2);
       group.add(sign);
+      shootables.push(sign);
     }
 
     // Wall-mounted AC Condenser Units & Interior 1F Corner Filing Cabinets / Desks
@@ -821,12 +858,14 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       const acBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.65, 0.55, 0.9)), sidewalkMat);
       acBox.position.set(innerEdgeX + streetDir * 0.55, 2.75, az);
       group.add(acBox);
+      shootables.push(acBox);
     }
     const desk = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.82, 2.1)), rustedCarMat);
     desk.position.set(outerEdgeX + streetDir * 1.4, 0.56, cz + 4.0);
     desk.rotation.y = 0.25;
     group.add(desk);
-    addColliderBox(outerEdgeX + streetDir * 1.4, 0, 1.0, cz + 4.0, 1.4, 2.2);
+    shootables.push(desk);
+    addColliderBox(outerEdgeX + streetDir * 1.4, 0, 1.0, cz + 4.0, 1.1, 2.1, 0.25);
 
     // Exposed rebar sticks jutting out from broken walls
     const rebarGeo = track(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6));
@@ -854,7 +893,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     trashBin.castShadow = true;
     group.add(trashBin);
     shootables.push(trashBin);
-    addColliderBox(innerEdgeX + streetDir * 2.2, 0.16, 1.0, cz - 8.2, 1.2, 1.3);
+    addColliderBox(innerEdgeX + streetDir * 2.2, 0.16, 1.0, cz - 8.2, 0.9, 1.25, 0.4);
 
     if (hasTower) {
       const tx = outerEdgeX + (cx < 0 ? 2.4 : -2.4);
@@ -877,6 +916,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
         const leg = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 2.4, 0.18)), darkIronMat);
         leg.position.set(tx + lx, 13.7, tz + lz);
         group.add(leg);
+        shootables.push(leg);
       }
       const tank = new THREE.Mesh(track(new THREE.CylinderGeometry(1.65, 1.65, 2.6, 14)), brickMat);
       tank.position.set(tx, 16.0, tz);
@@ -884,6 +924,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       const tankCone = new THREE.Mesh(track(new THREE.ConeGeometry(1.85, 1.1, 14)), darkIronMat);
       tankCone.position.set(tx, 17.85, tz);
       group.add(tankCone);
+      shootables.push(tank, tankCone);
     }
   };
 
@@ -1001,8 +1042,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     }
 
     group.add(car);
-    const rotSwap = Math.abs(Math.sin(yaw)) > 0.7;
-    addColliderBox(vx, 0, 1.55, vz, rotSwap ? 4.4 : 2.1, rotSwap ? 2.1 : 4.4);
+    addColliderBox(vx, 0, 1.55, vz, 2.0, 4.4, yaw);
   };
 
   buildWreckedCar(-7.2, -16, 0.25, rustedCarMat);
@@ -1026,19 +1066,23 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   const busGlassBand = new THREE.Mesh(track(new THREE.BoxGeometry(2.74, 0.9, 8.6)), glassShardMat);
   busGlassBand.position.set(0, 1.92, 0);
   busGroup.add(busGlassBand);
+  shootables.push(busGlassBand);
 
   for (let wz = -3.8; wz <= 3.8; wz += 1.52) {
     const mullion = new THREE.Mesh(track(new THREE.BoxGeometry(2.78, 0.96, 0.14)), darkIronMat);
     mullion.position.set(0, 1.92, wz);
     busGroup.add(mullion);
+    shootables.push(mullion);
   }
   const busRoof = new THREE.Mesh(track(new THREE.BoxGeometry(2.76, 0.22, 9.3)), charredMat);
   busRoof.position.set(0, 2.75, 0);
   busGroup.add(busRoof);
+  shootables.push(busRoof);
   for (const hvacZ of [-2.4, 1.8]) {
     const hvac = new THREE.Mesh(track(new THREE.BoxGeometry(1.6, 0.28, 1.8)), sidewalkMat);
     hvac.position.set(0, 2.98, hvacZ);
     busGroup.add(hvac);
+    shootables.push(hvac);
   }
   const busWheelGeo = track(new THREE.CylinderGeometry(0.48, 0.48, 0.34, 14));
   busWheelGeo.rotateZ(Math.PI / 2);
@@ -1051,9 +1095,11 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     const bw = new THREE.Mesh(busWheelGeo, charredMat);
     bw.position.set(bx, 0.48, bz);
     busGroup.add(bw);
+    shootables.push(bw);
   }
   group.add(busGroup);
-  addColliderBox(-10.5, 0, 2.85, -86, 4.4, 9.2);
+  addColliderBox(-10.5, 0, 2.86, -86, 2.7, 9.2, 0.28);
+  addFlatSurface(-10.5 - 1.35, -10.5 + 1.35, -86 - 4.6, -86 + 4.6, 2.86, 0.28);
 
   // 5. Jersey Barriers with Concertina Barbed Wire Coils & Toppled Traffic Signal
   const jerseyPositions: Array<[number, number, number, boolean]> = [
@@ -1090,8 +1136,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     }
 
     group.add(jGroup);
-    const swap = Math.abs(Math.sin(ry)) > 0.7;
-    addColliderBox(jx, 0, 1.05, jz, swap ? 0.8 : 3.2, swap ? 3.2 : 0.8);
+    addColliderBox(jx, 0, 1.05, jz, 3.2, 0.72, ry);
   }
 
   // Downed Traffic Signal near mid-avenue curb (-13.5, -39)
@@ -1103,6 +1148,8 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   tHead.position.set(0, 2.2, 0);
   fallenTraffic.add(tPole, tHead);
   group.add(fallenTraffic);
+  shootables.push(tPole, tHead);
+  addColliderBox(-13.8, 0, 0.65, -39.5, 4.4, 0.5, 0.55);
 
   // Instanced Sandbag Checkpoints, Burnt Drums & Brick Rubble Mounds
   const rubbleData: Array<[number, number, number, number]> = [];
@@ -1133,6 +1180,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   if (rubbleInst.instanceColor) rubbleInst.instanceColor.needsUpdate = true;
   rubbleInst.computeBoundingSphere();
   group.add(rubbleInst);
+  shootables.push(rubbleInst);
 
   // Burnt street barrels flanking cover points
   const streetDrumGeo = track(new THREE.CylinderGeometry(0.34, 0.34, 0.95, 12));
@@ -1150,7 +1198,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     sd.castShadow = true;
     group.add(sd);
     shootables.push(sd);
-    addColliderBox(dx, 0, 0.95, dz, 0.72, 0.72);
+    addColliderBox(dx, 0, 0.95, dz, 0.68, 0.68, undefined, 0.34);
   }
 
   // Stacked Sandbag Bunkers along Avenue Flanks & Overpass Deck
@@ -1173,7 +1221,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
         ]);
       }
     }
-    addColliderBox(sx, sy, sy + 0.85, sz, 2.4, 0.65);
+    addColliderBox(sx, sy, sy + 0.85, sz, 2.35, 0.46, rot);
   }
   const sandInst = new THREE.InstancedMesh(sandGeo, sandbagMat, sandPos.length);
   sandInst.castShadow = true;

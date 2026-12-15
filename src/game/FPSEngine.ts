@@ -20,11 +20,13 @@ import { createUrbanStage } from './urbanStage';
 import type {
   ArticulatedWeapon,
   AttachmentSlot,
+  DamageNumberEvent,
   FireMode,
   GripId,
   HitmarkerSnapshot,
   HudSnapshot,
   MagId,
+  MinimapFrameData,
   MuzzleId,
   OpticId,
   PlayerMatchState,
@@ -49,6 +51,7 @@ import {
   STOCKS,
   TACTICAL_ORDER,
   TACTICALS,
+  WEAPON_DAMAGE,
   WEAPON_ORDER,
   WEAPONS,
 } from './weaponsData';
@@ -442,10 +445,16 @@ export class FPSEngine {
   private remotePlayersGroup = new THREE.Group();
   private remoteAvatars = new Map<string, RemotePlayerAvatar>();
   private localHp = 100;
+  private localShield = 50;
+  private localMaxShield = 50;
   private localAlive = true;
   private respawnAtMs = 0;
   private killedBy: string | null = null;
   private hitmarker: HitmarkerSnapshot | null = null;
+  private damageFlashAlpha = 0;
+  private damagePopups: DamageNumberEvent[] = [];
+  private nextDamagePopupId = 0;
+  private lastTargetHitWorldPos = new Map<string, { pos: THREE.Vector3; time: number }>();
   private lastPoseEmit = 0;
 
   // Loop
@@ -841,10 +850,14 @@ export class FPSEngine {
     this.clearRemoteAvatars();
     this.roomSnapshot = client?.getSnapshot() ?? null;
     this.localHp = 100;
+    this.localShield = 50;
     this.localAlive = true;
     this.respawnAtMs = 0;
     this.killedBy = null;
     this.hitmarker = null;
+    this.damageFlashAlpha = 0;
+    this.damagePopups = [];
+    this.lastTargetHitWorldPos.clear();
     this.syncTargetsVisibility();
     if (this.roomSnapshot) {
       this.applyRoomSnapshot(this.roomSnapshot);
@@ -889,11 +902,25 @@ export class FPSEngine {
     for (const p of snapshot.players) {
       if (p.id === snapshot.localPlayerId) {
         const wasDead = !this.localAlive;
+        const prevHp = this.localHp;
+        const prevShield = this.localShield;
+        const nextShield = p.shield ?? this.localMaxShield;
         this.localHp = p.hp;
+        this.localShield = nextShield;
         this.localAlive = p.alive;
+        if (
+          !wasDead &&
+          p.alive &&
+          (p.hp < prevHp || nextShield < prevShield) &&
+          this.damageFlashAlpha < 0.25
+        ) {
+          const dmg = Math.max(0, prevHp - p.hp) + Math.max(0, prevShield - nextShield);
+          this.damageFlashAlpha = Math.max(this.damageFlashAlpha, Math.min(1, 0.58 + dmg / 60));
+        }
         if (wasDead && p.alive) {
           this.respawnAtMs = 0;
           this.killedBy = null;
+          this.damageFlashAlpha = 0;
           this.refillEquippedAmmo();
         }
         continue;
@@ -957,9 +984,12 @@ export class FPSEngine {
     this.lastStepHalfCycle = 0;
     this.cameraRoll = 0;
     this.localHp = 100;
+    this.localShield = 50;
     this.localAlive = true;
     this.respawnAtMs = 0;
     this.killedBy = null;
+    this.damageFlashAlpha = 0;
+    this.damagePopups = [];
     this.refillEquippedAmmo();
 
     if (this.viewMode === 'fps') {
@@ -1005,6 +1035,30 @@ export class FPSEngine {
       kill: ev.kill,
       time: Date.now(),
     };
+    if (ev.damage > 0) {
+      const recentHit = this.lastTargetHitWorldPos.get(ev.targetId);
+      let hitWorldPos: THREE.Vector3 | null = null;
+      if (recentHit && Date.now() - recentHit.time < 450) {
+        hitWorldPos = recentHit.pos;
+      } else {
+        const avatar = this.remoteAvatars.get(ev.targetId);
+        if (avatar) {
+          hitWorldPos = _vecB.set(
+            avatar.root.position.x,
+            avatar.root.position.y + (ev.headshot ? 1.66 : 1.18),
+            avatar.root.position.z
+          );
+        }
+      }
+      this.pushDamagePopup(
+        ev.damage,
+        ev.headshot,
+        ev.kill,
+        hitWorldPos,
+        ev.hitShield,
+        ev.shieldBroken
+      );
+    }
     ballisticAudio.playHitMarker(ev.headshot);
     if (ev.kill) {
       ballisticAudio.playKillConfirm();
@@ -1013,8 +1067,18 @@ export class FPSEngine {
     this.emitHud(true);
   }
 
-  public handleDamageTaken(hp: number, attackerName: string): void {
+  public handleDamageTaken(hp: number, shield: number, attackerName: string): void {
+    const prevHp = this.localHp;
+    const prevShield = this.localShield;
     this.localHp = hp;
+    this.localShield = shield;
+    const dmg = Math.max(0, prevHp - hp) + Math.max(0, prevShield - shield);
+    if (dmg > 0 || hp < 100 || shield < this.localMaxShield) {
+      this.damageFlashAlpha = Math.max(
+        this.damageFlashAlpha,
+        Math.min(1, 0.62 + dmg / 58)
+      );
+    }
     ballisticAudio.playDamageTaken();
     if (hp <= 0) {
       this.handleKilled(attackerName, Date.now() + 3000);
@@ -1025,9 +1089,11 @@ export class FPSEngine {
 
   public handleKilled(killerName: string, respawnAtMs: number): void {
     this.localHp = 0;
+    this.localShield = 0;
     this.localAlive = false;
     this.killedBy = killerName;
     this.respawnAtMs = respawnAtMs;
+    this.damageFlashAlpha = Math.max(this.damageFlashAlpha, 0.85);
     this.isFiringHeld = false;
     this.isAiming = false;
     this.reloadTimer = 0;
@@ -1071,6 +1137,8 @@ export class FPSEngine {
     this.playerGroundY = 0;
     this.currentEyeHeight = EYE_HEIGHT;
     this.onGround = true;
+    this.localHp = 100;
+    this.localShield = 50;
     this.slideTimer = 0;
     this.slideCooldown = 0;
     this.slideBufferTimer = 0;
@@ -1934,6 +2002,8 @@ export class FPSEngine {
       this.tacticalReturnDelay = 0;
       this.flashOverlayAlpha = 0;
       this.smokeBlindAlpha = 0;
+      this.damageFlashAlpha = 0;
+      this.damagePopups = [];
       this.activeSlotIsTactical = false;
       this.tacticalHandGroup.visible = false;
       this.playerVel.set(0, 0, 0);
@@ -2445,6 +2515,11 @@ export class FPSEngine {
 
     const pelletCount = spec.pellets ?? 1;
     const pelletHits = new Map<string, { body: number; head: number }>();
+    const soloTargetHits = new Map<
+      THREE.Object3D,
+      { damage: number; crit: boolean; point: THREE.Vector3 }
+    >();
+    const dmgSpec = WEAPON_DAMAGE[this.currentWeaponId];
     const model = this.weaponModels.get(this.currentWeaponId)!;
     model.muzzlePoint.getWorldPosition(_vecA);
     let primaryHitPoint: THREE.Vector3 | null = null;
@@ -2474,6 +2549,10 @@ export class FPSEngine {
         if (targetPlayerId) {
           const isHeadshot = hitObj.userData?.hitbox === 'head';
           this.spawnImpactSparks(hitPoint, normal);
+          this.lastTargetHitWorldPos.set(targetPlayerId, {
+            pos: hitPoint.clone(),
+            time: Date.now(),
+          });
           const entry = pelletHits.get(targetPlayerId) ?? { body: 0, head: 0 };
           if (isHeadshot) entry.head += 1;
           else entry.body += 1;
@@ -2488,6 +2567,19 @@ export class FPSEngine {
               this.targetsHit += 1;
               this.lastHitDistance = Math.round(hits[0].distance * 10) / 10;
               this.lastHitZone = targetMeta.kind;
+              const isCrit = targetMeta.kind === 'bullseye';
+              const pelletDmg = isCrit ? dmgSpec.head : dmgSpec.body;
+              const existing = soloTargetHits.get(hitObj);
+              if (existing) {
+                existing.damage += pelletDmg;
+                existing.crit = existing.crit || isCrit;
+              } else {
+                soloTargetHits.set(hitObj, {
+                  damage: pelletDmg,
+                  crit: isCrit,
+                  point: hitPoint.clone(),
+                });
+              }
               if (targetMeta.kind === 'plate') {
                 ballisticAudio.playSteelPing();
               }
@@ -2511,6 +2603,10 @@ export class FPSEngine {
         this.scene.add(tracer);
         this.tracers.push({ mesh: tracer, life: 0.045, maxLife: 0.045 });
       }
+    }
+
+    for (const soloHit of soloTargetHits.values()) {
+      this.pushDamagePopup(soloHit.damage, soloHit.crit, false, soloHit.point);
     }
 
     for (const [targetId, counts] of pelletHits.entries()) {
@@ -2580,7 +2676,24 @@ export class FPSEngine {
   private getSupportY(x: number, z: number, maxReachY: number): number {
     let supportY = 0;
     for (const s of this.rangeStage.surfaces) {
-      if (
+      if (s.yaw) {
+        const cx = (s.minX + s.maxX) * 0.5;
+        const cz = (s.minZ + s.maxZ) * 0.5;
+        const hw = (s.maxX - s.minX) * 0.5;
+        const hd = (s.maxZ - s.minZ) * 0.5;
+        const cosY = Math.cos(s.yaw);
+        const sinY = Math.sin(s.yaw);
+        const dx = x - cx;
+        const dz = z - cz;
+        const lx = dx * cosY - dz * sinY;
+        const lz = dx * sinY + dz * cosY;
+        if (Math.abs(lx) <= hw + 0.16 && Math.abs(lz) <= hd + 0.16) {
+          const sy = s.yAt(x, z);
+          if (sy <= maxReachY && sy > supportY) {
+            supportY = sy;
+          }
+        }
+      } else if (
         x >= s.minX - 0.16 &&
         x <= s.maxX + 0.16 &&
         z >= s.minZ - 0.16 &&
@@ -2595,6 +2708,134 @@ export class FPSEngine {
     return supportY;
   }
 
+  private isPointNearCollider2D(
+    x: number,
+    z: number,
+    radius: number,
+    box: RangeStage['colliders'][number]
+  ): boolean {
+    if (box.radius !== undefined) {
+      const cx = (box.minX + box.maxX) * 0.5;
+      const cz = (box.minZ + box.maxZ) * 0.5;
+      const effR = box.radius + radius;
+      const dx = x - cx;
+      const dz = z - cz;
+      return dx * dx + dz * dz < effR * effR;
+    }
+    if (box.yaw) {
+      const cx = (box.minX + box.maxX) * 0.5;
+      const cz = (box.minZ + box.maxZ) * 0.5;
+      const hw = (box.maxX - box.minX) * 0.5;
+      const hd = (box.maxZ - box.minZ) * 0.5;
+      const cosY = Math.cos(box.yaw);
+      const sinY = Math.sin(box.yaw);
+      const dx = x - cx;
+      const dz = z - cz;
+      const lx = dx * cosY - dz * sinY;
+      const lz = dx * sinY + dz * cosY;
+      const clx = THREE.MathUtils.clamp(lx, -hw, hw);
+      const clz = THREE.MathUtils.clamp(lz, -hd, hd);
+      const ex = lx - clx;
+      const ez = lz - clz;
+      return ex * ex + ez * ez < radius * radius;
+    }
+    const clx = THREE.MathUtils.clamp(x, box.minX, box.maxX);
+    const clz = THREE.MathUtils.clamp(z, box.minZ, box.maxZ);
+    const ex = x - clx;
+    const ez = z - clz;
+    return ex * ex + ez * ez < radius * radius;
+  }
+
+  private resolveCircleCollider2D(
+    x: number,
+    z: number,
+    radius: number,
+    box: RangeStage['colliders'][number]
+  ): { x: number; z: number } {
+    if (box.radius !== undefined) {
+      const cx = (box.minX + box.maxX) * 0.5;
+      const cz = (box.minZ + box.maxZ) * 0.5;
+      const effR = box.radius + radius;
+      const dx = x - cx;
+      const dz = z - cz;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < effR * effR) {
+        const dist = Math.sqrt(distSq);
+        if (dist > 1e-5) {
+          return { x: cx + (dx / dist) * effR, z: cz + (dz / dist) * effR };
+        }
+        return { x: cx + effR, z: cz };
+      }
+      return { x, z };
+    }
+
+    if (box.yaw) {
+      const cx = (box.minX + box.maxX) * 0.5;
+      const cz = (box.minZ + box.maxZ) * 0.5;
+      const hw = (box.maxX - box.minX) * 0.5;
+      const hd = (box.maxZ - box.minZ) * 0.5;
+      const cosY = Math.cos(box.yaw);
+      const sinY = Math.sin(box.yaw);
+      const dx = x - cx;
+      const dz = z - cz;
+      const lx = dx * cosY - dz * sinY;
+      const lz = dx * sinY + dz * cosY;
+      const clx = THREE.MathUtils.clamp(lx, -hw, hw);
+      const clz = THREE.MathUtils.clamp(lz, -hd, hd);
+      const ex = lx - clx;
+      const ez = lz - clz;
+      const distSq = ex * ex + ez * ez;
+      if (distSq >= radius * radius) {
+        return { x, z };
+      }
+      let plx = 0;
+      let plz = 0;
+      if (distSq > 1e-8) {
+        const dist = Math.sqrt(distSq);
+        const push = radius - dist;
+        plx = (ex / dist) * push;
+        plz = (ez / dist) * push;
+      } else {
+        const penLeft = lx + hw;
+        const penRight = hw - lx;
+        const penBack = lz + hd;
+        const penFront = hd - lz;
+        const minPen = Math.min(penLeft, penRight, penBack, penFront);
+        if (minPen === penLeft) plx = -(penLeft + radius);
+        else if (minPen === penRight) plx = penRight + radius;
+        else if (minPen === penBack) plz = -(penBack + radius);
+        else plz = penFront + radius;
+      }
+      return {
+        x: x + plx * cosY + plz * sinY,
+        z: z - plx * sinY + plz * cosY,
+      };
+    }
+
+    const clx = THREE.MathUtils.clamp(x, box.minX, box.maxX);
+    const clz = THREE.MathUtils.clamp(z, box.minZ, box.maxZ);
+    const ex = x - clx;
+    const ez = z - clz;
+    const distSq = ex * ex + ez * ez;
+    if (distSq >= radius * radius) {
+      return { x, z };
+    }
+    if (distSq > 1e-8) {
+      const dist = Math.sqrt(distSq);
+      const push = radius - dist;
+      return { x: x + (ex / dist) * push, z: z + (ez / dist) * push };
+    }
+    const penLeft = x - (box.minX - radius);
+    const penRight = box.maxX + radius - x;
+    const penBack = z - (box.minZ - radius);
+    const penFront = box.maxZ + radius - z;
+    const minPen = Math.min(penLeft, penRight, penBack, penFront);
+    if (minPen === penLeft) return { x: box.minX - radius, z };
+    if (minPen === penRight) return { x: box.maxX + radius, z };
+    if (minPen === penBack) return { x, z: box.minZ - radius };
+    return { x, z: box.maxZ + radius };
+  }
+
   private canStandUp(): boolean {
     const px = this.camera.position.x;
     const pz = this.camera.position.z;
@@ -2602,14 +2843,7 @@ export class FPSEngine {
     const standTop = this.playerGroundY + 1.78;
     const r = PLAYER_RADIUS * 0.88;
     for (const box of this.rangeStage.colliders) {
-      if (
-        px > box.minX - r &&
-        px < box.maxX + r &&
-        pz > box.minZ - r &&
-        pz < box.maxZ + r &&
-        box.minY < standTop &&
-        box.maxY > crouchTop
-      ) {
+      if (box.minY < standTop && box.maxY > crouchTop && this.isPointNearCollider2D(px, pz, r, box)) {
         return false;
       }
     }
@@ -2749,37 +2983,33 @@ export class FPSEngine {
     this.playerVel.y -= gravity * dt;
 
     const bounds = this.rangeStage.bounds;
-    let nextX = THREE.MathUtils.clamp(
-      this.camera.position.x + this.playerVel.x * dt,
-      bounds.minX,
-      bounds.maxX
-    );
-    let nextZ = THREE.MathUtils.clamp(
-      this.camera.position.z + this.playerVel.z * dt,
-      bounds.minZ,
-      bounds.maxZ
-    );
+    const moveX = this.playerVel.x * dt;
+    const moveZ = this.playerVel.z * dt;
+    const travel = Math.hypot(moveX, moveZ);
+    const subSteps = Math.max(1, Math.min(6, Math.ceil(travel / 0.12)));
+    const stepTol = this.onGround ? 0.24 : 0.03;
 
-    // 3D height-aware AABB push-out against solid stage props & railings
-    for (const box of this.rangeStage.colliders) {
-      if (prevFootY + 0.35 >= box.maxY || prevFootY + playerHeight <= box.minY) {
-        continue;
+    let nextX = this.camera.position.x;
+    let nextZ = this.camera.position.z;
+
+    for (let s = 0; s < subSteps; s++) {
+      nextX += moveX / subSteps;
+      nextZ += moveZ / subSteps;
+
+      // 3D height-aware OBB + cylinder + AABB push-out (2 passes resolve corners cleanly)
+      for (let pass = 0; pass < 2; pass++) {
+        for (const box of this.rangeStage.colliders) {
+          if (prevFootY + stepTol >= box.maxY || prevFootY + playerHeight <= box.minY) {
+            continue;
+          }
+          const res = this.resolveCircleCollider2D(nextX, nextZ, PLAYER_RADIUS, box);
+          nextX = res.x;
+          nextZ = res.z;
+        }
       }
-      const eMinX = box.minX - PLAYER_RADIUS;
-      const eMaxX = box.maxX + PLAYER_RADIUS;
-      const eMinZ = box.minZ - PLAYER_RADIUS;
-      const eMaxZ = box.maxZ + PLAYER_RADIUS;
-      if (nextX > eMinX && nextX < eMaxX && nextZ > eMinZ && nextZ < eMaxZ) {
-        const penLeft = nextX - eMinX;
-        const penRight = eMaxX - nextX;
-        const penBack = nextZ - eMinZ;
-        const penFront = eMaxZ - nextZ;
-        const minPen = Math.min(penLeft, penRight, penBack, penFront);
-        if (minPen === penLeft) nextX = eMinX;
-        else if (minPen === penRight) nextX = eMaxX;
-        else if (minPen === penBack) nextZ = eMinZ;
-        else nextZ = eMaxZ;
-      }
+
+      nextX = THREE.MathUtils.clamp(nextX, bounds.minX, bounds.maxX);
+      nextZ = THREE.MathUtils.clamp(nextZ, bounds.minZ, bounds.maxZ);
     }
 
     this.camera.position.x = nextX;
@@ -2791,12 +3021,9 @@ export class FPSEngine {
     if (this.playerVel.y > 0) {
       for (const box of this.rangeStage.colliders) {
         if (
-          nextX > box.minX - PLAYER_RADIUS * 0.7 &&
-          nextX < box.maxX + PLAYER_RADIUS * 0.7 &&
-          nextZ > box.minZ - PLAYER_RADIUS * 0.7 &&
-          nextZ < box.maxZ + PLAYER_RADIUS * 0.7 &&
           prevFootY + playerHeight <= box.minY + 0.08 &&
-          nextFootY + playerHeight > box.minY
+          nextFootY + playerHeight > box.minY &&
+          this.isPointNearCollider2D(nextX, nextZ, PLAYER_RADIUS * 0.72, box)
         ) {
           nextFootY = box.minY - playerHeight;
           this.playerVel.y = 0;
@@ -3972,6 +4199,11 @@ export class FPSEngine {
               this.targetsHit += 1;
               this.lastHitDistance = Math.round(distToCam * 10) / 10;
               this.lastHitZone = meta.kind;
+              _vecA.setFromMatrixPosition(obj.matrixWorld);
+              const tDist = _vecA.distanceTo(pos);
+              const falloff = Math.pow(Math.max(0, 1 - tDist / radius), 1.2);
+              const damage = Math.max(10, Math.round(TACTICALS.frag.maxDamage * falloff));
+              this.pushDamagePopup(damage, false, false, _vecA);
             }
           }
         }
@@ -4172,42 +4404,186 @@ export class FPSEngine {
       }
 
       for (const box of this.rangeStage.colliders) {
-        if (
-          pos.x > box.minX - r &&
-          pos.x < box.maxX + r &&
-          pos.y > box.minY - r &&
-          pos.y < box.maxY + r &&
-          pos.z > box.minZ - r &&
-          pos.z < box.maxZ + r
-        ) {
-          const px1 = pos.x - (box.minX - r);
-          const px2 = box.maxX + r - pos.x;
-          const py1 = pos.y - (box.minY - r);
-          const py2 = box.maxY + r - pos.y;
-          const pz1 = pos.z - (box.minZ - r);
-          const pz2 = box.maxZ + r - pos.z;
-          const minPen = Math.min(px1, px2, py1, py2, pz1, pz2);
+        if (pos.y <= box.minY - r || pos.y >= box.maxY + r) continue;
 
-          if (minPen === px1) {
-            pos.x = box.minX - r;
-            t.vel.x = -Math.abs(t.vel.x) * 0.46;
-          } else if (minPen === px2) {
-            pos.x = box.maxX + r;
-            t.vel.x = Math.abs(t.vel.x) * 0.46;
-          } else if (minPen === pz1) {
-            pos.z = box.minZ - r;
-            t.vel.z = -Math.abs(t.vel.z) * 0.46;
-          } else if (minPen === pz2) {
-            pos.z = box.maxZ + r;
-            t.vel.z = Math.abs(t.vel.z) * 0.46;
-          } else if (minPen === py2) {
-            pos.y = box.maxY + r;
-            t.vel.y = Math.abs(t.vel.y) * 0.4;
-            t.vel.x *= 0.78;
-            t.vel.z *= 0.78;
-          } else {
-            pos.y = box.minY - r;
-            t.vel.y = -Math.abs(t.vel.y) * 0.4;
+        let nx = 0;
+        let ny = 0;
+        let nz = 0;
+        let hit = false;
+
+        if (box.radius !== undefined) {
+          const cx = (box.minX + box.maxX) * 0.5;
+          const cz = (box.minZ + box.maxZ) * 0.5;
+          const dx = pos.x - cx;
+          const dz = pos.z - cz;
+          const distXZ = Math.hypot(dx, dz);
+          const clampXZ = Math.min(distXZ, box.radius);
+          const clx = distXZ > 1e-6 ? cx + (dx / distXZ) * clampXZ : cx;
+          const clz = distXZ > 1e-6 ? cz + (dz / distXZ) * clampXZ : cz;
+          const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
+
+          const ex = pos.x - clx;
+          const ey = pos.y - cly;
+          const ez = pos.z - clz;
+          const distSq = ex * ex + ey * ey + ez * ez;
+          if (distSq < r * r) {
+            hit = true;
+            if (distSq > 1e-8) {
+              const dist = Math.sqrt(distSq);
+              nx = ex / dist;
+              ny = ey / dist;
+              nz = ez / dist;
+              pos.set(clx + nx * r, cly + ny * r, clz + nz * r);
+            } else {
+              const penSide = box.radius + r - distXZ;
+              const penTop = box.maxY + r - pos.y;
+              const penBot = pos.y - (box.minY - r);
+              const minPen = Math.min(penSide, penTop, penBot);
+              if (minPen === penTop) {
+                ny = 1;
+                pos.y = box.maxY + r;
+              } else if (minPen === penBot) {
+                ny = -1;
+                pos.y = box.minY - r;
+              } else if (distXZ > 1e-6) {
+                nx = dx / distXZ;
+                nz = dz / distXZ;
+                pos.x = cx + nx * (box.radius + r);
+                pos.z = cz + nz * (box.radius + r);
+              } else {
+                nx = 1;
+                pos.x = cx + box.radius + r;
+              }
+            }
+          }
+        } else if (box.yaw) {
+          const cx = (box.minX + box.maxX) * 0.5;
+          const cz = (box.minZ + box.maxZ) * 0.5;
+          const hw = (box.maxX - box.minX) * 0.5;
+          const hd = (box.maxZ - box.minZ) * 0.5;
+          const cosY = Math.cos(box.yaw);
+          const sinY = Math.sin(box.yaw);
+          const dx = pos.x - cx;
+          const dz = pos.z - cz;
+          const lx = dx * cosY - dz * sinY;
+          const lz = dx * sinY + dz * cosY;
+          const clx = THREE.MathUtils.clamp(lx, -hw, hw);
+          const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
+          const clz = THREE.MathUtils.clamp(lz, -hd, hd);
+          const ex = lx - clx;
+          const ey = pos.y - cly;
+          const ez = lz - clz;
+          const distSq = ex * ex + ey * ey + ez * ez;
+          if (distSq < r * r) {
+            hit = true;
+            let lnx = 0;
+            let lny = 0;
+            let lnz = 0;
+            let plx = 0;
+            let ply = 0;
+            let plz = 0;
+            if (distSq > 1e-8) {
+              const dist = Math.sqrt(distSq);
+              const push = r - dist;
+              lnx = ex / dist;
+              lny = ey / dist;
+              lnz = ez / dist;
+              plx = lnx * push;
+              ply = lny * push;
+              plz = lnz * push;
+            } else {
+              const pL = lx + hw;
+              const pR = hw - lx;
+              const pB = lz + hd;
+              const pF = hd - lz;
+              const pD = pos.y - box.minY;
+              const pU = box.maxY - pos.y;
+              const m = Math.min(pL, pR, pB, pF, pD, pU);
+              if (m === pU) {
+                lny = 1;
+                ply = pU + r;
+              } else if (m === pD) {
+                lny = -1;
+                ply = -(pD + r);
+              } else if (m === pL) {
+                lnx = -1;
+                plx = -(pL + r);
+              } else if (m === pR) {
+                lnx = 1;
+                plx = pR + r;
+              } else if (m === pB) {
+                lnz = -1;
+                plz = -(pB + r);
+              } else {
+                lnz = 1;
+                plz = pF + r;
+              }
+            }
+            pos.x += plx * cosY + plz * sinY;
+            pos.y += ply;
+            pos.z += -plx * sinY + plz * cosY;
+            nx = lnx * cosY + lnz * sinY;
+            ny = lny;
+            nz = -lnx * sinY + lnz * cosY;
+          }
+        } else {
+          const clx = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
+          const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
+          const clz = THREE.MathUtils.clamp(pos.z, box.minZ, box.maxZ);
+          const ex = pos.x - clx;
+          const ey = pos.y - cly;
+          const ez = pos.z - clz;
+          const distSq = ex * ex + ey * ey + ez * ez;
+          if (distSq < r * r) {
+            hit = true;
+            if (distSq > 1e-8) {
+              const dist = Math.sqrt(distSq);
+              nx = ex / dist;
+              ny = ey / dist;
+              nz = ez / dist;
+              pos.set(clx + nx * r, cly + ny * r, clz + nz * r);
+            } else {
+              const pL = pos.x - (box.minX - r);
+              const pR = box.maxX + r - pos.x;
+              const pD = pos.y - (box.minY - r);
+              const pU = box.maxY + r - pos.y;
+              const pB = pos.z - (box.minZ - r);
+              const pF = box.maxZ + r - pos.z;
+              const m = Math.min(pL, pR, pD, pU, pB, pF);
+              if (m === pU) {
+                ny = 1;
+                pos.y = box.maxY + r;
+              } else if (m === pD) {
+                ny = -1;
+                pos.y = box.minY - r;
+              } else if (m === pL) {
+                nx = -1;
+                pos.x = box.minX - r;
+              } else if (m === pR) {
+                nx = 1;
+                pos.x = box.maxX + r;
+              } else if (m === pB) {
+                nz = -1;
+                pos.z = box.minZ - r;
+              } else {
+                nz = 1;
+                pos.z = box.maxZ + r;
+              }
+            }
+          }
+        }
+
+        if (hit) {
+          const vn = t.vel.x * nx + t.vel.y * ny + t.vel.z * nz;
+          if (vn < 0) {
+            const restitution = ny > 0.5 ? 0.4 : 0.46;
+            t.vel.x -= (1 + restitution) * vn * nx;
+            t.vel.y -= (1 + restitution) * vn * ny;
+            t.vel.z -= (1 + restitution) * vn * nz;
+            if (ny > 0.5) {
+              t.vel.x *= 0.78;
+              t.vel.z *= 0.78;
+            }
           }
           bouncedNow = true;
         }
@@ -4408,6 +4784,11 @@ export class FPSEngine {
       this.hitmarker = null;
     }
 
+    const nowMs = Date.now();
+    if (this.damagePopups.length > 0) {
+      this.damagePopups = this.damagePopups.filter((d) => nowMs - d.createdAt <= 820);
+    }
+
     this.onHudUpdate({
       weaponId: this.currentWeaponId,
       equippedWeapons: [...this.equippedWeapons] as [WeaponId, WeaponId],
@@ -4417,6 +4798,8 @@ export class FPSEngine {
       tacticalMax: this.tacticalMax,
       flashAlpha: this.flashOverlayAlpha,
       smokeBlindAlpha: this.smokeBlindAlpha,
+      damageFlashAlpha: this.damageFlashAlpha,
+      damageNumbers: this.damagePopups.map((d) => ({ ...d })),
       stageId: this.stageId,
       ammo: state.ammo,
       reserve: state.reserve,
@@ -4439,12 +4822,109 @@ export class FPSEngine {
       shotsFired: this.shotsFired,
       targetsHit: this.targetsHit,
       hp: this.localHp,
+      shield: this.localShield,
+      maxShield: this.localMaxShield,
       alive: this.localAlive,
       respawnRemaining,
       killedBy: this.killedBy,
       hitmarker: this.hitmarker ? { ...this.hitmarker } : null,
       room: this.roomSnapshot,
     });
+  }
+
+  private pushDamagePopup(
+    damage: number,
+    headshot: boolean,
+    kill: boolean,
+    worldPos: THREE.Vector3 | null,
+    hitShield = false,
+    shieldBroken = false
+  ): void {
+    let xPct = 50;
+    let yPct = 44;
+    if (worldPos) {
+      this.camera.updateMatrixWorld();
+      _vecC.copy(worldPos).project(this.camera);
+      if (_vecC.z <= 1) {
+        xPct = THREE.MathUtils.clamp((_vecC.x * 0.5 + 0.5) * 100, 12, 88);
+        yPct = THREE.MathUtils.clamp((-_vecC.y * 0.5 + 0.5) * 100 - 2.2, 14, 82);
+      }
+    }
+    this.damagePopups.push({
+      id: ++this.nextDamagePopupId,
+      damage: Math.round(damage),
+      headshot,
+      kill,
+      hitShield,
+      shieldBroken,
+      xPct,
+      yPct,
+      jitterX: (Math.random() - 0.5) * 28,
+      createdAt: Date.now(),
+    });
+    if (this.damagePopups.length > 8) {
+      this.damagePopups.shift();
+    }
+  }
+
+  public getMinimapFrameData(): MinimapFrameData {
+    const stage = this.rangeStage;
+    const isFps = this.viewMode === 'fps';
+    _camEuler.setFromQuaternion(
+      isFps ? this.camera.quaternion : this.savedFpsCamQuat,
+      'YXZ'
+    );
+    const playerX = isFps ? this.camera.position.x : this.savedFpsCamPos.x;
+    const playerZ = isFps ? this.camera.position.z : this.savedFpsCamPos.z;
+    const playerYaw = _camEuler.y;
+
+    const remotePlayers: MinimapFrameData['remotePlayers'] = [];
+    const snapshot = this.roomSnapshot;
+    if (snapshot) {
+      const localPlayer = snapshot.players.find((pl) => pl.id === snapshot.localPlayerId);
+      const localTeam = localPlayer?.team ?? null;
+      for (const p of snapshot.players) {
+        if (p.id === snapshot.localPlayerId) continue;
+        const avatar = this.remoteAvatars.get(p.id);
+        const rx = avatar ? avatar.root.position.x : p.x;
+        const rz = avatar ? avatar.root.position.z : p.z;
+        remotePlayers.push({
+          id: p.id,
+          x: rx,
+          z: rz,
+          color: p.color,
+          team: p.team,
+          relation: this.getTeamRelation(p, localTeam),
+          alive: p.alive,
+          inArmory: p.inArmory,
+        });
+      }
+    }
+
+    const soloTargets: MinimapFrameData['soloTargets'] = [];
+    if (!snapshot) {
+      for (const [obj, meta] of stage.targetMeta.entries()) {
+        if (!obj.visible) continue;
+        const me = obj.matrixWorld.elements;
+        soloTargets.push({
+          x: me[12],
+          z: me[14],
+          kind: meta.kind,
+        });
+      }
+    }
+
+    return {
+      stageId: this.stageId,
+      bounds: stage.bounds,
+      colliders: stage.colliders,
+      surfaces: stage.surfaces,
+      playerX,
+      playerZ,
+      playerYaw,
+      remotePlayers,
+      soloTargets,
+    };
   }
 
   private afterDraw(cb: () => void): void {
@@ -4659,6 +5139,13 @@ export class FPSEngine {
       }
     }
 
+    if (this.damageFlashAlpha > 0) {
+      this.damageFlashAlpha = Math.max(0, this.damageFlashAlpha - dt * 1.85);
+      if (this.damageFlashAlpha < 0.004) {
+        this.damageFlashAlpha = 0;
+      }
+    }
+
     if (
       this.reloadTimer > 0 ||
       this.boltCycleTimer > 0 ||
@@ -4666,6 +5153,8 @@ export class FPSEngine {
       (this.adsBlend > 0.01 && this.adsBlend < 0.99) ||
       !this.localAlive ||
       this.hitmarker !== null ||
+      this.damageFlashAlpha > 0.004 ||
+      this.damagePopups.length > 0 ||
       this.flashOverlayAlpha > 0.002 ||
       this.smokeBlindAlpha > 0.002
     ) {

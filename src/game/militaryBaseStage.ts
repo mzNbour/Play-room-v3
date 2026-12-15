@@ -227,7 +227,16 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     return item;
   };
 
-  const addColliderBox = (cx: number, minY: number, maxY: number, cz: number, w: number, d: number) => {
+  const addColliderBox = (
+    cx: number,
+    minY: number,
+    maxY: number,
+    cz: number,
+    w: number,
+    d: number,
+    yaw?: number,
+    radius?: number
+  ) => {
     colliders.push({
       minX: cx - w / 2,
       maxX: cx + w / 2,
@@ -235,11 +244,28 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
       maxY,
       minZ: cz - d / 2,
       maxZ: cz + d / 2,
+      ...(yaw ? { yaw } : {}),
+      ...(radius ? { radius } : {}),
     });
   };
 
-  const addFlatSurface = (minX: number, maxX: number, minZ: number, maxZ: number, y: number) => {
-    surfaces.push({ minX, maxX, minZ, maxZ, maxY: y, yAt: () => y });
+  const addFlatSurface = (
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    y: number,
+    yaw?: number
+  ) => {
+    surfaces.push({
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      maxY: y,
+      ...(yaw ? { yaw } : {}),
+      yAt: () => y,
+    });
   };
 
   const addRampSurfaceZ = (
@@ -439,6 +465,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     wall.receiveShadow = true;
     group.add(wall);
     shootables.push(wall);
+    addColliderBox(hx, 0, HESCO_H, hz, hw, hd);
   }
 
   // Instanced Razor Wire Coils crowning top of all 4 HESCO perimeter walls
@@ -498,9 +525,10 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     boomStripe.position.set(boomDirX * 3.1, 2.4, 0);
     boomStripe.rotation.z = boomDirX * 0.65;
     kiosk.add(boomStripe);
+    shootables.push(glassBand, cap, stanchion, boomArm, boomStripe);
 
     group.add(kiosk);
-    addColliderBox(gx, 0, 2.7, gz, 2.7, 2.7);
+    addColliderBox(gx, 0, 2.7, gz, 2.6, 2.6);
   };
   buildGateBooth(-11, 16.5, 1);
   buildGateBooth(11, -96.5, -1);
@@ -555,6 +583,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
       const sandCap = new THREE.Mesh(track(new THREE.BoxGeometry(pw + 0.14, 0.22, pd + 0.14)), tanArmorMat);
       sandCap.position.set(px, TOWER_Y + 1.12, pz);
       group.add(sandCap);
+      shootables.push(sandCap);
     }
 
     // Roof canopy, floodlight pod, whip antenna & red warning beacon
@@ -562,16 +591,19 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     roof.position.set(tx, TOWER_Y + 3.0, tz);
     roof.castShadow = true;
     group.add(roof);
+    shootables.push(roof);
     for (const ox of [-2.5, 2.5]) {
       for (const oz of [-2.5, 2.5]) {
         const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 3.0, 0.18)), darkSteelMat);
         post.position.set(tx + ox, TOWER_Y + 1.5, tz + oz);
         group.add(post);
+        shootables.push(post);
       }
     }
     const floodPod = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.35, 0.45)), hangarLightMat);
     floodPod.position.set(tx + (tx < 0 ? 2.6 : -2.6), TOWER_Y + 2.7, tz);
     group.add(floodPod);
+    shootables.push(floodPod);
 
     const whip = new THREE.Mesh(track(new THREE.CylinderGeometry(0.025, 0.04, 2.8, 6)), bareSteelMat);
     whip.position.set(tx + 2.1, TOWER_Y + 4.4, tz - 2.1);
@@ -600,6 +632,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
       hr.position.set(tx + hx, TOWER_Y / 2 + 0.85, (zBot + zTop) / 2);
       hr.rotation.x = rampAngle;
       group.add(hr);
+      shootables.push(hr);
     }
 
     addRampSurfaceZ(tx - 1.6, tx + 1.6, zBot, zTop, 0, TOWER_Y);
@@ -719,6 +752,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     const catRail = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.08, 22)), yellowPaintMat);
     catRail.position.set(railX, CAT_Y + 0.92, -49);
     group.add(catRail);
+    shootables.push(catRail);
     addColliderBox(railX, CAT_Y, CAT_Y + 1.0, -49, 0.18, 22);
 
     // Stairs up to interior hangar catwalks from South end (z = -31.5..-38.2)
@@ -867,11 +901,12 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     tank.receiveShadow = true;
     group.add(tank);
     shootables.push(tank);
-    addColliderBox(-35, 0, 3.1, fz, 6.9, 2.8);
+    addColliderBox(-35, 0, 3.1, fz, 6.8, 2.7);
     for (const cx of [-37.2, -32.8]) {
       const saddle = new THREE.Mesh(track(new THREE.BoxGeometry(0.65, 1.0, 2.4)), concreteMat);
       saddle.position.set(cx, 0.5, fz);
       group.add(saddle);
+      shootables.push(saddle);
     }
   }
   const fuelSign = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 1.0, 3.0)), fuelSignMat);
@@ -992,8 +1027,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     }
 
     group.add(apc);
-    const rotSwap = Math.abs(Math.sin(yaw)) > 0.7;
-    addColliderBox(vx, 0, 2.6, vz, rotSwap ? 6.2 : 3.0, rotSwap ? 3.0 : 6.2);
+    addColliderBox(vx, 0, 2.6, vz, 2.9, 6.2, yaw);
   };
 
   buildArmoredVehicle(25, -24, 0.45, tanArmorMat);
@@ -1021,6 +1055,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
   canopy.position.set(0, 2.05, -3.55);
   canopy.rotation.x = -0.28;
   heli.add(canopy);
+  shootables.push(nose, canopy);
 
   // Twin stub wings with under-wing rocket pods
   for (const wx of [-2.1, 2.1]) {
@@ -1032,6 +1067,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     pod.rotation.x = Math.PI / 2;
     pod.position.set(wx * 1.15, 1.48, -0.45);
     heli.add(pod);
+    shootables.push(wing, pod);
   }
 
   // Twin turbine engine pods atop fuselage
@@ -1040,6 +1076,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     nacelle.rotation.x = Math.PI / 2;
     nacelle.position.set(ex, 2.82, 0.55);
     heli.add(nacelle);
+    shootables.push(nacelle);
   }
 
   // Tail boom, vertical fin, horizontal stabilizers & tail rotor
@@ -1057,6 +1094,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
   const tailRotor = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.7, 0.18)), yellowPaintMat);
   tailRotor.position.set(0.24, 3.05, 8.75);
   heli.add(tailRotor);
+  shootables.push(tailBoom, tailFin, hStab);
 
   // Main 4-blade rotor assembly
   const rotorHub = new THREE.Mesh(track(new THREE.CylinderGeometry(0.3, 0.34, 0.85, 12)), darkSteelMat);
@@ -1070,12 +1108,14 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
   b2.position.set(0, 3.4, 0);
   b2.rotation.y = 0.4 + Math.PI / 2;
   heli.add(b1, b2);
+  shootables.push(rotorHub, b1, b2);
 
   const skidGeo = track(new THREE.BoxGeometry(0.16, 0.14, 5.6));
   for (const ox of [-1.2, 1.2]) {
     const skid = new THREE.Mesh(skidGeo, darkSteelMat);
     skid.position.set(ox, 0.1, 0);
     heli.add(skid);
+    shootables.push(skid);
   }
   // Nose FLIR electro-optical sensor turret & dorsal comms antenna
   const flirBall = new THREE.Mesh(track(new THREE.SphereGeometry(0.32, 12, 10)), darkSteelMat);
@@ -1087,7 +1127,18 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
   dorsalAntenna.position.set(0, 2.65, 4.6);
   heli.add(flirBall, flirLens, dorsalAntenna);
   group.add(heli);
-  addColliderBox(34, 0, 2.8, -61, 4.4, 7.2);
+
+  const hy = -0.6;
+  const addHeliObb = (lx: number, minY: number, maxY: number, lz: number, w: number, d: number) => {
+    const wx = 34 + lx * Math.cos(hy) + lz * Math.sin(hy);
+    const wz = -61 - lx * Math.sin(hy) + lz * Math.cos(hy);
+    addColliderBox(wx, minY, maxY, wz, w, d, hy);
+  };
+  addHeliObb(0, 0, 2.7, 0.15, 2.45, 7.2);
+  addHeliObb(0, 0.6, 1.9, -4.1, 2.0, 2.0);
+  addHeliObb(-2.1, 1.15, 1.95, -0.4, 2.4, 1.2);
+  addHeliObb(2.1, 1.15, 1.95, -0.4, 2.4, 1.2);
+  addHeliObb(0, 1.55, 2.45, 6.2, 0.75, 5.4);
 
   // Portable Diesel Floodlight Trailers flanking Tarmac Approach
   const buildFloodTrailer = (fx: number, fz: number, yaw: number) => {
@@ -1115,7 +1166,8 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     }
     tr.add(genBox, mast, bar);
     group.add(tr);
-    addColliderBox(fx, 0, 1.25, fz, 1.4, 1.9);
+    shootables.push(genBox, mast, bar);
+    addColliderBox(fx, 0, 1.25, fz, 1.2, 1.9, yaw);
   };
   buildFloodTrailer(-18.2, -14, 0.32);
   buildFloodTrailer(18.2, -14, -0.32);
@@ -1161,7 +1213,8 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     crate.castShadow = true;
     group.add(crate);
     shootables.push(crate);
-    addColliderBox(ax, 0, 1.05, az, 1.5, 1.5);
+    addColliderBox(ax, 0, 1.05, az, 1.5, 1.2, rot);
+    addFlatSurface(ax - 0.75, ax + 0.75, az - 0.6, az + 0.6, 1.05, rot);
   }
 
   // Instanced Concrete Tank Traps / Dragon's Teeth
@@ -1201,7 +1254,7 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
     toothInst.setMatrixAt(idx, dummy.matrix);
-    addColliderBox(tx, 0, 1.25, tz, 1.05, 1.05);
+    addColliderBox(tx, 0, 1.25, tz, 1.12, 1.12, undefined, 0.56);
   });
   toothInst.instanceMatrix.needsUpdate = true;
   toothInst.computeBoundingSphere();
@@ -1229,8 +1282,8 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
         bagCoords.push([rx, 0.14 + row * 0.27, rz, nYaw]);
       }
     }
-    addColliderBox(nx, 0, 0.85, nz, 2.4, 0.65);
-    addFlatSurface(nx - 1.2, nx + 1.2, nz - 0.35, nz + 0.35, 0.85);
+    addColliderBox(nx, 0, 0.85, nz, 2.3, 0.45, nYaw);
+    addFlatSurface(nx - 1.15, nx + 1.15, nz - 0.23, nz + 0.23, 0.85, nYaw);
   }
   const bagInst = new THREE.InstancedMesh(bagGeo, bagMat, bagCoords.length);
   bagInst.castShadow = true;

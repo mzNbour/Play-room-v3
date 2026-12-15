@@ -1,8 +1,9 @@
 import { Crown, RotateCcw, Skull, Trophy } from 'lucide-react';
 import { useRef } from 'react';
 import type { HudControlId, HudControlPlacement, HudLayoutMap } from '../game/hudLayout';
-import type { HudSnapshot, WeaponId } from '../game/types';
+import type { HudSnapshot, MinimapFrameData, WeaponId } from '../game/types';
 import { TACTICALS, WEAPONS } from '../game/weaponsData';
+import { Minimap } from './Minimap';
 import { MobileControls } from './MobileControls';
 import { TacticalSilhouette, WeaponSilhouette } from './WeaponSilhouette';
 
@@ -35,6 +36,7 @@ interface HUDProps {
   onRematch?: () => void;
   onReturnToArmory?: () => void;
   onLeaveRoom?: () => void;
+  getMinimapData: () => MinimapFrameData | null;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -70,6 +72,7 @@ export function HUD({
   onRematch,
   onReturnToArmory,
   onLeaveRoom,
+  getMinimapData,
 }: HUDProps) {
   const barDragRef = useRef<{
     pointerId: number;
@@ -144,6 +147,17 @@ export function HUD({
         />
       )}
 
+      {/* Red Screen-Edge Damage Vignette */}
+      {hud.damageFlashAlpha > 0.004 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-[16]"
+          style={{
+            background: `radial-gradient(ellipse at center, transparent 44%, rgba(220, 38, 38, ${0.38 * hud.damageFlashAlpha}) 76%, rgba(185, 28, 28, ${0.86 * hud.damageFlashAlpha}) 100%)`,
+            boxShadow: `inset 0 0 ${Math.round(64 * hud.damageFlashAlpha)}px rgba(239, 68, 68, ${0.8 * hud.damageFlashAlpha})`,
+          }}
+        />
+      )}
+
       {/* Center Dynamic Hip-Fire Crosshair (or Grenade Throw Dot when Slot 3 is active) */}
       {hud.alive &&
         !editingLayout &&
@@ -199,13 +213,120 @@ export function HUD({
         </div>
       )}
 
+      {/* Floating Damage Numbers on Hit */}
+      {hud.damageNumbers.length > 0 && (
+        <div className="pointer-events-none fixed inset-0 z-[21] overflow-hidden">
+          {hud.damageNumbers.map((d) => (
+            <div
+              key={d.id}
+              className="absolute animate-dmg-pop select-none text-center"
+              style={{
+                left: `calc(${d.xPct}% + ${d.jitterX}px)`,
+                top: `${d.yPct}%`,
+              }}
+            >
+              <span
+                className={`font-display font-black font-mono-tabular tracking-tight leading-none ${
+                  d.kill
+                    ? 'text-2xl sm:text-[28px] text-rose-400'
+                    : d.headshot
+                      ? 'text-xl sm:text-2xl text-amber-300'
+                      : d.hitShield
+                        ? 'text-lg sm:text-xl text-cyan-300'
+                        : 'text-lg sm:text-xl text-white'
+                }`}
+                style={{
+                  textShadow: '0 2px 6px rgba(0, 0, 0, 0.96), 0 0 2px rgba(0, 0, 0, 1)',
+                }}
+              >
+                {d.damage}
+              </span>
+              {d.shieldBroken && (
+                <span
+                  className="block text-[9px] sm:text-[10px] font-extrabold tracking-wider text-cyan-200 leading-none mt-0.5"
+                  style={{
+                    textShadow: '0 1px 4px rgba(0, 0, 0, 0.98)',
+                  }}
+                >
+                  BREAK
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Top-Left Circular Tactical Minimap (offset below mobile top-left buttons) */}
+      {!editingLayout && (
+        <div
+          className={`pointer-events-none fixed left-3 sm:left-4 z-10 ${
+            mobileControlsEnabled ? 'top-13 sm:top-4' : 'top-3 sm:top-4'
+          }`}
+        >
+          <Minimap room={room} getMinimapData={getMinimapData} />
+        </div>
+      )}
+
+      {/* Desktop Shield + HP Bar (always visible in FPS on desktop) */}
+      {!mobileControlsEnabled && (
+        <div className="pointer-events-none fixed z-10 bottom-5 left-5">
+          <div className="bg-zinc-950/85 border border-white/12 rounded-lg px-3.5 py-2.5 min-w-[178px]">
+            <div className="flex items-center justify-between text-[10px] font-mono-tabular font-bold text-cyan-300">
+              <span>SHIELD</span>
+              <span>
+                {Math.max(0, Math.ceil(hud.shield))} / {hud.maxShield}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 w-full bg-white/10 rounded-sm overflow-hidden">
+              <div
+                className="h-full bg-sky-400 transition-all duration-100"
+                style={{
+                  width: `${
+                    hud.maxShield > 0
+                      ? Math.max(0, Math.min(100, (hud.shield / hud.maxShield) * 100))
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+
+            <div className="mt-2 flex items-baseline justify-between">
+              <span className="text-[11px] font-mono-tabular font-bold text-slate-400">HP</span>
+              <span
+                className={`font-display text-2xl font-extrabold font-mono-tabular leading-none ${
+                  hud.hp <= 30
+                    ? 'text-rose-400'
+                    : hud.hp <= 60
+                      ? 'text-amber-300'
+                      : 'text-emerald-400'
+                }`}
+              >
+                {Math.max(0, Math.ceil(hud.hp))}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 w-full bg-white/10 rounded-sm overflow-hidden">
+              <div
+                className={`h-full transition-all duration-100 ${
+                  hud.hp <= 30
+                    ? 'bg-rose-500'
+                    : hud.hp <= 60
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
+                }`}
+                style={{ width: `${Math.max(0, Math.min(100, hud.hp))}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Multiplayer Combat HUD Elements (only visible inside a multiplayer room) */}
       {room && (
         <>
           {/* Top-Right Compact Scoreboard + Killfeed */}
-          <div className="pointer-events-none fixed top-2 right-2 sm:top-4 sm:right-4 z-10 flex flex-col items-end gap-1 w-44 sm:w-64">
-            <div className="w-full bg-zinc-950/82 border border-white/12 rounded-lg p-2.5">
-              <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono-tabular text-slate-400 pb-1.5 mb-1.5 border-b border-white/10">
+          <div className="pointer-events-none fixed top-2 right-2 sm:top-4 sm:right-4 z-10 flex flex-col items-end gap-1.5 w-40 sm:w-56">
+            <div className="w-full bg-zinc-950/82 border border-white/12 rounded-lg p-2 sm:p-2.5">
+              <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono-tabular text-slate-400 pb-1 mb-1 border-b border-white/10">
                 <span className="font-bold text-[#4fd1c5] truncate">{room.roomName}</span>
                 <span className="shrink-0">
                   {room.scoreLimit > 0 ? `目標 ${room.scoreLimit}` : room.gameMode === 'team' ? 'TEAM' : 'FFA'}
@@ -213,26 +334,26 @@ export function HUD({
               </div>
 
               {room.gameMode === 'team' && (
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 mb-2 bg-black/40 border border-white/10 rounded-md px-2 py-1">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 mb-1.5 bg-black/40 border border-white/10 rounded-md px-2 py-0.5 sm:py-1">
                   <div className="flex items-center justify-between text-xs font-extrabold text-rose-400">
                     <span className="text-[10px]">RED</span>
-                    <span className="font-mono-tabular text-sm">{room.teamScores.red}</span>
+                    <span className="font-mono-tabular text-xs sm:text-sm">{room.teamScores.red}</span>
                   </div>
                   <span className="text-[10px] font-mono-tabular text-slate-500">VS</span>
                   <div className="flex items-center justify-between text-xs font-extrabold text-blue-400">
-                    <span className="font-mono-tabular text-sm">{room.teamScores.blue}</span>
+                    <span className="font-mono-tabular text-xs sm:text-sm">{room.teamScores.blue}</span>
                     <span className="text-[10px]">BLUE</span>
                   </div>
                 </div>
               )}
 
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5 sm:gap-1">
                 {sortedPlayers.map((p) => {
                   const isMe = p.id === room.localPlayerId;
                   return (
                     <div
                       key={p.id}
-                      className={`flex items-center justify-between px-2 py-1 rounded text-xs ${
+                      className={`flex items-center justify-between px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[11px] sm:text-xs ${
                         isMe ? 'bg-[#4fd1c5]/15 text-white font-bold' : 'text-slate-200'
                       }`}
                     >
@@ -244,7 +365,7 @@ export function HUD({
                         <span className="truncate">{p.name}</span>
                         {p.isHost && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
                       </div>
-                      <span className="font-mono-tabular text-[11px] shrink-0">
+                      <span className="font-mono-tabular text-[10px] sm:text-[11px] shrink-0">
                         {p.kills}K / {p.deaths}D
                       </span>
                     </div>
@@ -253,60 +374,47 @@ export function HUD({
               </div>
             </div>
 
+            {/* Desktop Killfeed under Top-Right Scoreboard */}
             {room.killFeed.length > 0 && (
-              <div className="flex flex-col items-end gap-1 w-full">
+              <div className="hidden sm:flex flex-col items-end gap-1 w-full">
                 {room.killFeed.slice(0, 4).map((k) => (
                   <div
                     key={k.id}
                     className="bg-zinc-950/80 border border-white/10 rounded px-2.5 py-1 text-[11px] flex items-center gap-1.5 max-w-full"
                   >
-                    <span className="font-bold text-slate-100 truncate max-w-[82px]">
+                    <span className="font-bold text-slate-100 truncate max-w-[78px]">
                       {k.killerName}
                     </span>
                     <span className="font-mono-tabular text-[10px] text-amber-300 shrink-0">
                       [{k.tacticalId ? TACTICALS[k.tacticalId].shortName : WEAPONS[k.weaponId].japaneseName}]
                     </span>
                     {k.headshot && <span className="text-[10px] font-bold text-rose-400">HS</span>}
-                    <span className="text-slate-400 truncate max-w-[82px]">{k.victimName}</span>
+                    <span className="text-slate-400 truncate max-w-[78px]">{k.victimName}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Mobile-only compact killfeed under top-right scoreboard */}
+            {room.killFeed.length > 0 && (
+              <div className="flex sm:hidden flex-col items-end gap-0.5 w-full">
+                {room.killFeed.slice(0, 2).map((k) => (
+                  <div
+                    key={k.id}
+                    className="bg-zinc-950/80 border border-white/10 rounded px-2 py-0.5 text-[10px] flex items-center gap-1 max-w-full"
+                  >
+                    <span className="font-bold text-slate-100 truncate max-w-[54px]">
+                      {k.killerName}
+                    </span>
+                    <span className="font-mono-tabular text-[9px] text-amber-300 shrink-0">
+                      [{k.tacticalId ? TACTICALS[k.tacticalId].shortName : WEAPONS[k.weaponId].japaneseName}]
+                    </span>
+                    <span className="text-slate-400 truncate max-w-[54px]">{k.victimName}</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
-
-          {/* Desktop HP Bar (Bottom-left on desktop; mobile HP sits in top-left cluster below) */}
-          {!mobileControlsEnabled && (
-            <div className="pointer-events-none fixed z-10 bottom-5 left-5">
-              <div className="bg-zinc-950/85 border border-white/12 rounded-lg px-3.5 py-2.5 min-w-[168px]">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[11px] font-mono-tabular font-bold text-slate-400">HP</span>
-                  <span
-                    className={`font-display text-2xl font-extrabold font-mono-tabular leading-none ${
-                      hud.hp <= 30
-                        ? 'text-rose-400'
-                        : hud.hp <= 60
-                          ? 'text-amber-300'
-                          : 'text-emerald-400'
-                    }`}
-                  >
-                    {Math.max(0, Math.ceil(hud.hp))}
-                  </span>
-                </div>
-                <div className="mt-1.5 h-1.5 w-full bg-white/10 rounded-sm overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-100 ${
-                      hud.hp <= 30
-                        ? 'bg-rose-500'
-                        : hud.hp <= 60
-                          ? 'bg-amber-400'
-                          : 'bg-emerald-400'
-                    }`}
-                    style={{ width: `${Math.max(0, Math.min(100, hud.hp))}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* Respawn Countdown Overlay */}
           {!hud.alive && !room.winnerId && (
@@ -449,10 +557,28 @@ export function HUD({
         />
       )}
 
-      {/* Mobile Bottom-Left HP (+ 100) and Bottom-Right Ammo (38 / 210) matching screenshot layout */}
+      {/* Mobile Bottom-Left Shield + HP (+ 100) and Bottom-Right Ammo (38 / 210) */}
       {mobileControlsEnabled && (
         <>
-          <div className="pointer-events-none fixed bottom-2.5 left-3 z-[15]">
+          <div className="pointer-events-none fixed bottom-2.5 left-3 z-[15] flex flex-col items-start gap-1">
+            <div className="bg-zinc-950/80 border border-sky-400/45 rounded px-2 py-1 min-w-[84px] shadow-lg">
+              <div className="flex items-center justify-between text-[9px] font-mono-tabular font-extrabold text-cyan-300 leading-none">
+                <span>SHD</span>
+                <span>{Math.max(0, Math.ceil(hud.shield))}</span>
+              </div>
+              <div className="mt-1 h-1 w-full bg-white/15 rounded-xs overflow-hidden">
+                <div
+                  className="h-full bg-sky-400 transition-all duration-100"
+                  style={{
+                    width: `${
+                      hud.maxShield > 0
+                        ? Math.max(0, Math.min(100, (hud.shield / hud.maxShield) * 100))
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
             <div className="bg-zinc-950/80 border-t-2 border-r-2 border-cyan-400/80 rounded-tr-lg rounded-bl-sm px-2.5 py-1 flex items-baseline gap-1.5 shadow-lg">
               <span className="font-display text-lg font-black text-cyan-400 leading-none">+</span>
               <span

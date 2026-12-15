@@ -43,6 +43,8 @@ const INITIAL_HUD: HudSnapshot = {
   tacticalMax: 10,
   flashAlpha: 0,
   smokeBlindAlpha: 0,
+  damageFlashAlpha: 0,
+  damageNumbers: [],
   ammo: 30,
   reserve: 240,
   magSize: 30,
@@ -65,6 +67,8 @@ const INITIAL_HUD: HudSnapshot = {
   shotsFired: 0,
   targetsHit: 0,
   hp: 100,
+  shield: 50,
+  maxShield: 50,
   alive: true,
   respawnRemaining: 0,
   killedBy: null,
@@ -174,8 +178,8 @@ export default function App() {
       onHitFeedback: (ev: Parameters<FPSEngine['handleHitFeedback']>[0]) => {
         engineRef.current?.handleHitFeedback(ev);
       },
-      onDamageTaken: (hp: number, attackerName: string) => {
-        engineRef.current?.handleDamageTaken(hp, attackerName);
+      onDamageTaken: (hp: number, shield: number, attackerName: string) => {
+        engineRef.current?.handleDamageTaken(hp, shield, attackerName);
       },
       onKilled: (killerName: string, respawnAtMs: number) => {
         engineRef.current?.handleKilled(killerName, respawnAtMs);
@@ -419,6 +423,10 @@ export default function App() {
     engineRef.current?.toggleFireMode();
   }, []);
 
+  const getMinimapData = useCallback(() => {
+    return engineRef.current?.getMinimapFrameData() ?? null;
+  }, []);
+
   if (webglError) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-zinc-950 text-zinc-200 p-6">
@@ -508,6 +516,7 @@ export default function App() {
           onRematch={handleRematch}
           onReturnToArmory={handleReturnToArmory}
           onLeaveRoom={handleLeaveRoom}
+          getMinimapData={getMinimapData}
         />
       )}
     </div>

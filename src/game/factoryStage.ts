@@ -192,7 +192,9 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     maxY: number,
     cz: number,
     w: number,
-    d: number
+    d: number,
+    yaw?: number,
+    radius?: number
   ) => {
     colliders.push({
       minX: cx - w / 2,
@@ -201,16 +203,26 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
       maxY,
       minZ: cz - d / 2,
       maxZ: cz + d / 2,
+      ...(yaw ? { yaw } : {}),
+      ...(radius ? { radius } : {}),
     });
   };
 
-  const addFlatSurface = (minX: number, maxX: number, minZ: number, maxZ: number, y: number) => {
+  const addFlatSurface = (
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    y: number,
+    yaw?: number
+  ) => {
     surfaces.push({
       minX,
       maxX,
       minZ,
       maxZ,
       maxY: y,
+      ...(yaw ? { yaw } : {}),
       yAt: () => y,
     });
   };
@@ -476,12 +488,14 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
       const foot = new THREE.Mesh(colFootGeo, yellowSteelMat);
       foot.position.set(cx, 0.175, cz);
       group.add(foot);
+      shootables.push(foot);
     }
 
     for (const wx of [-23.4, 23.4]) {
       const wallCol = new THREE.Mesh(outerColGeo, structuralBeamMat);
       wallCol.position.set(wx, 7, cz);
       group.add(wallCol);
+      shootables.push(wallCol);
     }
 
     const bottomChord = new THREE.Mesh(trussChordGeo, structuralBeamMat);
@@ -648,6 +662,7 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
       );
       landSideRail.position.set(side * 11.45, DECK_Y + 1.02, landingCenterZ);
       group.add(landBackRail, landSideRail);
+      shootables.push(landBackRail, landSideRail);
       addColliderBox(landX, DECK_Y, DECK_Y + 1.1, railBlockZ, 3.4, 0.2);
       addColliderBox(side * 11.45, DECK_Y, DECK_Y + 1.1, landingCenterZ, 0.2, 4.5);
 
@@ -678,6 +693,7 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
         handrail.position.set(stairX + rxOffset, DECK_Y * 0.5 + 0.96, midZ);
         handrail.rotation.x = slopeRot;
         group.add(handrail);
+        shootables.push(stringer, handrail);
 
         for (const pFrac of [0.05, 0.35, 0.65, 0.95]) {
           const post = new THREE.Mesh(railPostGeo, yellowSteelMat);
@@ -687,6 +703,7 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
             THREE.MathUtils.lerp(zBottom, zTop, pFrac)
           );
           group.add(post);
+          shootables.push(post);
         }
 
         addColliderBox(
@@ -718,11 +735,13 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     const midRail = new THREE.Mesh(railGeo, yellowSteelMat);
     midRail.position.set(rx, DECK_Y + 0.52, cz);
     group.add(topRail, midRail);
+    shootables.push(topRail, midRail);
 
     for (let pz = zMin; pz <= zMax + 0.01; pz += Math.max(2.5, len / Math.ceil(len / 3.5))) {
       const post = new THREE.Mesh(railPostGeo, yellowSteelMat);
       post.position.set(rx, DECK_Y + 0.52, pz);
       group.add(post);
+      shootables.push(post);
     }
     addColliderBox(rx, DECK_Y, DECK_Y + 1.05, cz, 0.22, len);
   };
@@ -736,11 +755,13 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     const midRail = new THREE.Mesh(railGeo, yellowSteelMat);
     midRail.position.set(cx, DECK_Y + 0.52, rz);
     group.add(topRail, midRail);
+    shootables.push(topRail, midRail);
 
     for (let px = xMin; px <= xMax + 0.01; px += Math.max(2.5, len / Math.ceil(len / 3.5))) {
       const post = new THREE.Mesh(railPostGeo, yellowSteelMat);
       post.position.set(px, DECK_Y + 0.52, rz);
       group.add(post);
+      shootables.push(post);
     }
     addColliderBox(cx, DECK_Y, DECK_Y + 1.05, rz, len, 0.22);
   };
@@ -871,6 +892,7 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
   );
   reactorCollar.position.set(0, 1.45, -28);
   group.add(reactorCollar);
+  shootables.push(reactorCollar);
   const reactorCap = new THREE.Mesh(
     track(new THREE.CylinderGeometry(1.15, 1.32, 0.55, 18)),
     structuralBeamMat
@@ -884,6 +906,7 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     const fin = new THREE.Mesh(finGeo, machineBodyMat);
     fin.position.set(0, fy, -28);
     group.add(fin);
+    shootables.push(fin);
   }
 
   // Industrial Sector & High-Voltage Signage + Breaker Cabinets
@@ -958,9 +981,10 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(3.24, 0.16, 4.64)), yellowSteelMat);
     stripe.position.set(0, 0.15, 0);
     m.add(stripe);
+    shootables.push(door, win, stripe);
 
     group.add(m);
-    addColliderBox(cx, 0, 2.5, cz, 3.5, 4.7);
+    addColliderBox(cx, 0, 2.5, cz, 3.2, 4.6);
     addFlatSurface(cx - 1.6, cx + 1.6, cz - 2.3, cz + 2.3, 2.5);
   };
 
@@ -993,6 +1017,7 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     const botRail = new THREE.Mesh(railTopGeo, structuralBeamMat);
     botRail.position.set(cx, cy + 0.07, cz);
     group.add(topRail, botRail);
+    shootables.push(topRail, botRail);
 
     addColliderBox(cx, cy, cy + h, cz, w, d);
     if (registerWalkTop) {
@@ -1028,8 +1053,8 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     crate.receiveShadow = true;
     group.add(crate);
     shootables.push(crate);
-    addColliderBox(cx, cy, cy + 1.15, cz, 1.32, 1.32);
-    addFlatSurface(cx - 0.65, cx + 0.65, cz - 0.65, cz + 0.65, cy + 1.15);
+    addColliderBox(cx, cy, cy + 1.15, cz, 1.25, 1.25);
+    addFlatSurface(cx - 0.625, cx + 0.625, cz - 0.625, cz + 0.625, cy + 1.15);
   }
 
   // 13. 55-Gallon Steel Drums
@@ -1053,8 +1078,8 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     drum.receiveShadow = true;
     group.add(drum);
     shootables.push(drum);
-    addColliderBox(dx, 0, 0.94, dz, 0.72, 0.72);
-    addFlatSurface(dx - 0.35, dx + 0.35, dz - 0.35, dz + 0.35, 0.94);
+    addColliderBox(dx, 0, 0.94, dz, 0.64, 0.64, undefined, 0.32);
+    addFlatSurface(dx - 0.32, dx + 0.32, dz - 0.32, dz + 0.32, 0.94);
 
     for (const ry of [0.3, 0.64]) {
       const rib = new THREE.Mesh(drumRibGeo, structuralBeamMat);
@@ -1113,6 +1138,7 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     conduit.position.set(bx + (bx < 0 ? 0.12 : -0.12), 5.6, bz);
     group.add(cab, led, conduit);
     shootables.push(cab);
+    addColliderBox(bx, 0, 2.35, bz, 0.45, 1.15);
   }
 
   // Cable Spools in quiet side corners (x = ±21.5)
@@ -1135,8 +1161,8 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
     f2.castShadow = true;
     spool.add(f1, f2, core);
     group.add(spool);
-    shootables.push(core);
-    addColliderBox(sx, 0, 1.36, sz, 1.1, 1.36);
+    shootables.push(f1, f2, core);
+    addColliderBox(sx, 0, 1.36, sz, 1.04, 1.36);
   }
 
   // 14. Non-Enemy Shooting Targets in Open Tactical Lanes

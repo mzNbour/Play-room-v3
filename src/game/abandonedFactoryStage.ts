@@ -288,7 +288,16 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     return item;
   };
 
-  const addColliderBox = (cx: number, minY: number, maxY: number, cz: number, w: number, d: number) => {
+  const addColliderBox = (
+    cx: number,
+    minY: number,
+    maxY: number,
+    cz: number,
+    w: number,
+    d: number,
+    yaw?: number,
+    radius?: number
+  ) => {
     colliders.push({
       minX: cx - w / 2,
       maxX: cx + w / 2,
@@ -296,11 +305,28 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
       maxY,
       minZ: cz - d / 2,
       maxZ: cz + d / 2,
+      ...(yaw ? { yaw } : {}),
+      ...(radius ? { radius } : {}),
     });
   };
 
-  const addFlatSurface = (minX: number, maxX: number, minZ: number, maxZ: number, y: number) => {
-    surfaces.push({ minX, maxX, minZ, maxZ, maxY: y, yAt: () => y });
+  const addFlatSurface = (
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    y: number,
+    yaw?: number
+  ) => {
+    surfaces.push({
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      maxY: y,
+      ...(yaw ? { yaw } : {}),
+      yAt: () => y,
+    });
   };
 
   const addRampSurfaceZ = (
@@ -814,10 +840,10 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
 
     group.add(cont);
     if (withCollider) {
-      addColliderBox(cx, cy - h / 2, cy + h / 2, cz, w, d);
+      addColliderBox(cx, cy - h / 2, cy + h / 2, cz, w, d, yaw);
     }
     if (walkableTop) {
-      addFlatSurface(cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, cy + h / 2);
+      addFlatSurface(cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, cy + h / 2, yaw);
     }
   };
 
@@ -875,8 +901,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     cable.position.set(kx, 7.2, kz);
     group.add(cable);
   }
-  buildDetailedContainer(0, 4.75, -40, 6.4, 2.5, 2.6, cargoRustMat, 0.14, false, false);
-  addColliderBox(0, 3.5, 6.0, -40, 6.4, 2.7);
+  buildDetailedContainer(0, 4.75, -40, 6.4, 2.5, 2.6, cargoRustMat, 0.14, true, false);
 
   // 5. Elevated Catwalk Network (West & East Upper Decks + Dual Skybridges + 4 Broad Stairs)
   const DECK_Y = 4.2;
@@ -913,6 +938,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     const kickBar = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.12, d)), beamMat);
     kickBar.position.set(cx, DECK_Y + 0.06, cz);
     group.add(kickBar);
+    shootables.push(topBar, midBar, kickBar);
 
     const span = Math.max(w, d);
     const alongX = w > d;
@@ -922,6 +948,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
       const post = new THREE.Mesh(railPostGeo, craneYellowMat);
       post.position.set(alongX ? cx + offset : cx, DECK_Y + 0.5, alongX ? cz : cz + offset);
       group.add(post);
+      shootables.push(post);
     }
 
     addColliderBox(cx, DECK_Y, DECK_Y + 1.0, cz, Math.max(w, 0.16), Math.max(d, 0.16));
@@ -997,7 +1024,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     boiler.receiveShadow = true;
     group.add(boiler);
     shootables.push(boiler);
-    addColliderBox(-34, 0, 4.85, bz, 4.7, 12.0);
+    addColliderBox(-34, 0, 4.85, bz, 4.6, 12.0);
 
     // Domed end caps
     for (const capZ of [-6.0, 6.0]) {
@@ -1005,6 +1032,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
       cap.scale.set(1, 1, 0.45);
       cap.position.set(-34, 2.55, bz + capZ);
       group.add(cap);
+      shootables.push(cap);
     }
 
     // Vertical exhaust flue stack rising to roof trusses
@@ -1012,6 +1040,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     stack.position.set(-34, 8.2, bz - 2.2);
     stack.castShadow = true;
     group.add(stack);
+    shootables.push(stack);
 
     // Side pressure dials
     for (const gz of [-2.5, 2.5]) {
@@ -1030,6 +1059,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
       const cradle = new THREE.Mesh(track(new THREE.BoxGeometry(4.6, 1.3, 1.1)), concreteMat);
       cradle.position.set(-34, 0.65, bz + cz);
       group.add(cradle);
+      shootables.push(cradle);
     }
   }
   // Overhead pipe bridge linking the twin boilers + Red Valve Manifold Drops
@@ -1107,10 +1137,13 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
   consolePanel.position.set(-21.6, 1.5, -41.6);
   consolePanel.rotation.z = -0.35;
   group.add(consolePanel);
+  shootables.push(consolePanel);
 
   const breakerBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.55, 1.6, 1.4)), machineGreenMat);
   breakerBox.position.set(-22.7, 1.65, -37.8);
   group.add(breakerBox);
+  shootables.push(breakerBox);
+  addColliderBox(-22.7, 0.25, 2.45, -37.8, 0.55, 1.4);
 
   // 7. East Wing & Outer Side Alcoves: Detailed Containers, Machinery & Forklifts
   const containers: Array<{ x: number; y: number; z: number; w: number; h: number; d: number; mat: THREE.Material }> = [
@@ -1171,9 +1204,10 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     motor.rotation.z = Math.PI / 2;
     motor.position.set(0.8, 4.85, 0);
     press.add(motor);
+    shootables.push(crown, ram, motor);
 
     group.add(press);
-    addColliderBox(px, 0, 4.6, pz, 3.0, 3.4);
+    addColliderBox(px, 0, 4.6, pz, 3.4, 2.6, yaw);
   };
   buildStampingPress(-42.5, -14, Math.PI / 2);
   buildStampingPress(42.5, -76, -Math.PI / 2);
@@ -1221,6 +1255,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     const cageRoof = new THREE.Mesh(track(new THREE.BoxGeometry(1.2, 0.07, 1.24)), beamMat);
     cageRoof.position.set(0, 2.02, 0.14);
     fl.add(cageRoof);
+    shootables.push(seat, cageRoof);
 
     const strobe = new THREE.Mesh(track(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 10)), lampGlowMat);
     strobe.position.set(0, 2.12, 0.58);
@@ -1232,6 +1267,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
       mastRail.position.set(mx, 1.24, -1.16);
       mastRail.castShadow = true;
       fl.add(mastRail);
+      shootables.push(mastRail);
     }
     const centerCylinder = new THREE.Mesh(track(new THREE.CylinderGeometry(0.07, 0.07, 2.0, 8)), bareSteelMat);
     centerCylinder.position.set(0, 1.15, -1.14);
@@ -1258,7 +1294,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     }
 
     group.add(fl);
-    addColliderBox(fx, 0, 2.1, fz, 1.8, 2.6);
+    addColliderBox(fx, 0, 2.1, fz, 1.5, 2.6, yaw);
   };
   buildForklift(11.5, -20, 0.35);
   buildForklift(-11.5, -48, -0.5);
@@ -1274,6 +1310,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     pallet.position.set(0, 0.09, 0);
     pallet.receiveShadow = true;
     stack.add(pallet);
+    shootables.push(pallet);
 
     const c1 = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.95, 1.1)), tarpOliveMat);
     c1.position.set(-0.35, 0.65, -0.2);
@@ -1289,7 +1326,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     shootables.push(c2);
 
     group.add(stack);
-    addColliderBox(px, 0, 1.2, pz, 2.1, 1.8);
+    addColliderBox(px, 0, 1.15, pz, 2.1, 1.8, yaw);
   };
   buildCrateStack(-12.5, -18, 0.22);
   buildCrateStack(13.2, -38, -0.35);
@@ -1308,11 +1345,12 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     silo.receiveShadow = true;
     group.add(silo);
     shootables.push(silo);
-    addColliderBox(sx, 0, 13.5, -86, 6.6, 6.6);
+    addColliderBox(sx, 0, 13.5, -86, 7.2, 7.2, undefined, 3.6);
 
     const cone = new THREE.Mesh(siloConeGeo, beamMat);
     cone.position.set(sx, 14.7, -86);
     group.add(cone);
+    shootables.push(cone);
 
     for (const cy of [4.2, 8.8, 13.2]) {
       const collar = new THREE.Mesh(siloCollarGeo, craneYellowMat);
@@ -1359,8 +1397,8 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     c2.castShadow = true;
     reel.add(c1, c2, drum);
     group.add(reel);
-    shootables.push(drum);
-    addColliderBox(rx, 0, 1.56, rz, 1.2, 1.56);
+    shootables.push(c1, c2, drum);
+    addColliderBox(rx, 0, 1.56, rz, 1.1, 1.56);
   }
 
   const coverBlocks: Array<[number, number, number, number, number]> = [
@@ -1430,7 +1468,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
     drumInst.setMatrixAt(idx, dummy.matrix);
     tint.setHex(idx % 3 === 0 ? 0x7c3624 : idx % 3 === 1 ? 0x2d4459 : 0x51583e);
     drumInst.setColorAt(idx, tint);
-    addColliderBox(dx, 0, 0.96, dz, 0.74, 0.74);
+    addColliderBox(dx, 0, 0.96, dz, 0.7, 0.7, undefined, 0.35);
   });
   drumInst.instanceMatrix.needsUpdate = true;
   if (drumInst.instanceColor) drumInst.instanceColor.needsUpdate = true;
@@ -1461,6 +1499,7 @@ export function createAbandonedFactoryStage(maxAnisotropy: number): RangeStage {
   chunkInst.instanceMatrix.needsUpdate = true;
   chunkInst.computeBoundingSphere();
   group.add(chunkInst);
+  shootables.push(chunkInst);
 
   // 10. Solo-Only Shooting Targets
   const targetsGroup = new THREE.Group();

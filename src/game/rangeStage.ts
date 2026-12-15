@@ -22,6 +22,8 @@ export interface StageCollider {
   maxY: number;
   minZ: number;
   maxZ: number;
+  yaw?: number;
+  radius?: number;
 }
 
 export interface WalkableSurface {
@@ -30,6 +32,7 @@ export interface WalkableSurface {
   minZ: number;
   maxZ: number;
   maxY: number;
+  yaw?: number;
   yAt: (x: number, z: number) => number;
 }
 
@@ -348,7 +351,15 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
       board.position.set(sx, 1.35, -d);
       board.castShadow = true;
       group.add(post, board);
-      shootables.push(board);
+      shootables.push(post, board);
+      colliders.push({
+        minX: sx - 0.48,
+        maxX: sx + 0.48,
+        minY: 0,
+        maxY: 1.6,
+        minZ: -d - 0.14,
+        maxZ: -d + 0.14,
+      });
     }
   }
 
@@ -429,6 +440,7 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
         leg.position.set(bx + ox, 0.41, bz + oz);
         leg.castShadow = true;
         group.add(leg);
+        shootables.push(leg);
       }
     }
     const can = new THREE.Mesh(ammoCanGeo, ammoCanMat);
@@ -440,6 +452,7 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
     bag.position.set(bx + side * 0.35, 0.96, bz - 0.18);
     bag.castShadow = true;
     group.add(bag);
+    shootables.push(can, bag);
   }
 
   // Upgraded Bullet-Trap Backstop Berm, Timber Baffles, Tires & Flanking Earth Berms
@@ -464,6 +477,7 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
   backstop.castShadow = true;
   group.add(backstop);
   shootables.push(backstop);
+  colliders.push({ minX: -55, maxX: 55, minY: 0, maxY: 4.2, minZ: -70.6, maxZ: -65.4 });
 
   const bermSlope = new THREE.Mesh(track(new THREE.BoxGeometry(108, 1.4, 3.2)), gravelMat);
   bermSlope.position.set(0, 0.55, -65.2);
@@ -471,6 +485,7 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
   bermSlope.receiveShadow = true;
   group.add(bermSlope);
   shootables.push(bermSlope);
+  colliders.push({ minX: -54, maxX: 54, minY: 0, maxY: 1.45, minZ: -66.8, maxZ: -63.6 });
 
   // Timber acoustic baffle slats across backstop face
   const baffleGeo = track(new THREE.BoxGeometry(18, 0.24, 0.22));
@@ -479,6 +494,7 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
       const slat = new THREE.Mesh(baffleGeo, benchWoodMat);
       slat.position.set(bx, by, -65.3);
       group.add(slat);
+      shootables.push(slat);
     }
   }
 
@@ -524,6 +540,7 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
     sb.castShadow = true;
     group.add(sb);
     shootables.push(sb);
+    colliders.push({ minX: sx - 2.75, maxX: sx + 2.75, minY: 0, maxY: 2.8, minZ: -75, maxZ: 11 });
   }
   const fencePostGeo = track(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 8));
   const fencePosts: Array<[number, number]> = [];
@@ -537,10 +554,12 @@ export function createFlatRangeStage(maxAnisotropy: number): RangeStage {
     dummy.scale.setScalar(1);
     dummy.updateMatrix();
     fenceInst.setMatrixAt(idx, dummy.matrix);
+    colliders.push({ minX: px - 0.07, maxX: px + 0.07, minY: 0, maxY: 2.6, minZ: pz - 0.07, maxZ: pz + 0.07, radius: 0.07 });
   });
   fenceInst.instanceMatrix.needsUpdate = true;
   fenceInst.computeBoundingSphere();
   group.add(fenceInst);
+  shootables.push(fenceInst);
 
   // 2. Non-enemy Inanimate Range Targets (Bullseye Boards + Steel Plates - Solo Only)
   const targetsGroup = new THREE.Group();

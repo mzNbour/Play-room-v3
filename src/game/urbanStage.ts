@@ -165,7 +165,9 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
     maxY: number,
     cz: number,
     w: number,
-    d: number
+    d: number,
+    yaw?: number,
+    radius?: number
   ) => {
     colliders.push({
       minX: cx - w / 2,
@@ -174,11 +176,28 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
       maxY,
       minZ: cz - d / 2,
       maxZ: cz + d / 2,
+      ...(yaw ? { yaw } : {}),
+      ...(radius ? { radius } : {}),
     });
   };
 
-  const addFlatSurface = (minX: number, maxX: number, minZ: number, maxZ: number, y: number) => {
-    surfaces.push({ minX, maxX, minZ, maxZ, maxY: y, yAt: () => y });
+  const addFlatSurface = (
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    y: number,
+    yaw?: number
+  ) => {
+    surfaces.push({
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      maxY: y,
+      ...(yaw ? { yaw } : {}),
+      yAt: () => y,
+    });
   };
 
   const addRampSurface = (
@@ -507,6 +526,7 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
     awning.rotation.z = side * 0.22;
     awning.castShadow = true;
     group.add(awning);
+    shootables.push(awning);
 
     // Ground floor Back Alley Wall (x = ±24.5, z = -26..-10) with Alley Door at z=-17..-20.2
     addBoxBlock(xOuter, GROUND_Y, BALC_Y, -13.5, 0.4, 7.0, facadeMat);
@@ -570,6 +590,7 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
     const mastPole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05, 0.08, 3.6, 8)), steelDarkMat);
     mastPole.position.set(xOuter - side * 1.2, ROOF_Y + 2.1, -22.5);
     group.add(hvacBody, hvacVent, mastPole);
+    shootables.push(hvacBody, hvacVent, mastPole);
 
     // Storefront Signboard above awning
     const signTex = track(
@@ -588,6 +609,7 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
     const storefrontSign = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.95, 4.8)), signMat);
     storefrontSign.position.set(xInner - side * 0.28, 3.45, -18.0);
     group.add(storefrontSign);
+    shootables.push(storefrontSign);
 
     // Street-Facing 2nd Floor Balcony extending from z = -26..-11, x = ±12.5..±15.5
     const balcX = side * 14.0;
@@ -599,11 +621,13 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
       const r = new THREE.Mesh(track(new THREE.BoxGeometry(0.07, 0.07, 14.8)), yellowRailMat);
       r.position.set(railEdgeX, ry, -18.5);
       group.add(r);
+      shootables.push(r);
     }
     for (let pz = -25.8; pz <= -11.2; pz += 3.6) {
       const post = new THREE.Mesh(postGeo, yellowRailMat);
       post.position.set(railEdgeX, BALC_Y + 0.5, pz);
       group.add(post);
+      shootables.push(post);
     }
     addColliderBox(railEdgeX, BALC_Y, BALC_Y + 1.02, -18.5, 0.2, 14.8);
     addBoxBlock(balcX, BALC_Y, BALC_Y + 1.0, -11.05, 3.0, 0.14, yellowRailMat, false, false);
@@ -656,6 +680,7 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
       hrail.position.set(stairX + rxOff, (GROUND_Y + BALC_Y) * 0.5 + 0.9, -37.75);
       hrail.rotation.x = -stairSlope;
       group.add(hrail);
+      shootables.push(str, hrail);
       addColliderBox(stairX + rxOff, 0, BALC_Y + 1.1, -37.75, 0.18, 7.5);
     }
     addRampSurface(stairX - 0.98, stairX + 0.98, -41.5, -34.0, GROUND_Y, BALC_Y);
@@ -809,12 +834,9 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
     }
 
     group.add(v);
-    const swap = Math.abs(Math.sin(rotY)) > 0.7;
-    const cw = swap ? len : wid;
-    const cd = swap ? wid : len;
     const topH = 0.35 + chassisH + 0.72;
-    addColliderBox(vx, 0, topH, vz, cw, cd);
-    addFlatSurface(vx - cw / 2, vx + cw / 2, vz - cd / 2, vz + cd / 2, topH);
+    addColliderBox(vx, 0, topH, vz, wid, len, rotY);
+    addFlatSurface(vx - wid / 2, vx + wid / 2, vz - len / 2, vz + len / 2, topH, rotY);
   };
 
   buildVehicle(4.4, -14.5, -0.18, vanBodyMat, true);
@@ -875,6 +897,7 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
   coneInst.instanceMatrix.needsUpdate = true;
   coneInst.computeBoundingSphere();
   group.add(coneInst);
+  shootables.push(coneInst);
 
   const manholeGeo = track(new THREE.CylinderGeometry(0.45, 0.45, 0.02, 16));
   const manholeMat = track(
@@ -930,7 +953,8 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
     hn.position.set(0, 0.46, 0);
     hyd.add(hb, hc, hn);
     group.add(hyd);
-    addColliderBox(hx, GROUND_Y, GROUND_Y + 0.8, hz, 0.4, 0.4);
+    shootables.push(hb, hc, hn);
+    addColliderBox(hx, GROUND_Y, GROUND_Y + 0.8, hz, 0.36, 0.36, undefined, 0.18);
   }
 
   // Sidewalk Supply Crates
@@ -957,7 +981,8 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
       const head = new THREE.Mesh(lampHeadGeo, lampGlowMat);
       head.position.set(px - side * 1.55, 6.18, lz);
       group.add(pole, arm, head);
-      addColliderBox(px, GROUND_Y, 6.4, lz, 0.32, 0.32);
+      shootables.push(pole, arm, head);
+      addColliderBox(px, GROUND_Y, 6.4, lz, 0.24, 0.24, undefined, 0.12);
     }
   }
   const sigGreenMat = track(
@@ -980,6 +1005,8 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
     greenLens.rotation.x = Math.PI / 2;
     greenLens.position.set(sx - side * 4.8, 5.48, -29.2);
     group.add(mast, boom, housing, greenLens);
+    shootables.push(mast, boom, housing);
+    addColliderBox(sx, GROUND_Y, 6.4, -29.2, 0.28, 0.28, undefined, 0.14);
   }
 
   // 9. Non-Enemy Shooting Targets along the City District
