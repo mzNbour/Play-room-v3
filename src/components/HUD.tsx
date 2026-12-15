@@ -256,13 +256,9 @@ export function HUD({
         </div>
       )}
 
-      {/* Top-Left Circular Tactical Minimap (offset below mobile top-left buttons) */}
+      {/* Top-Left Circular Tactical Minimap */}
       {!editingLayout && (
-        <div
-          className={`pointer-events-none fixed left-3 sm:left-4 z-10 ${
-            mobileControlsEnabled ? 'top-13 sm:top-4' : 'top-3 sm:top-4'
-          }`}
-        >
+        <div className="pointer-events-none fixed top-3 left-3 sm:top-4 sm:left-4 z-10">
           <Minimap room={room} getMinimapData={getMinimapData} />
         </div>
       )}
@@ -323,8 +319,12 @@ export function HUD({
       {/* Multiplayer Combat HUD Elements (only visible inside a multiplayer room) */}
       {room && (
         <>
-          {/* Top-Right Compact Scoreboard + Killfeed */}
-          <div className="pointer-events-none fixed top-2 right-2 sm:top-4 sm:right-4 z-10 flex flex-col items-end gap-1.5 w-40 sm:w-56">
+          {/* Top-Right Compact Scoreboard + Killfeed (offset below mobile top-right buttons) */}
+          <div
+            className={`pointer-events-none fixed right-2 sm:right-4 z-10 flex flex-col items-end gap-1.5 w-40 sm:w-56 ${
+              mobileControlsEnabled ? 'top-13 sm:top-4' : 'top-2 sm:top-4'
+            }`}
+          >
             <div className="w-full bg-zinc-950/82 border border-white/12 rounded-lg p-2 sm:p-2.5">
               <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono-tabular text-slate-400 pb-1 mb-1 border-b border-white/10">
                 <span className="font-bold text-[#4fd1c5] truncate">{room.roomName}</span>

@@ -187,12 +187,12 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
       const localArrowColor =
         isTeamMode && localTeam === 'red' ? TEAM_RED_COLOR : TEAM_BLUE_COLOR;
 
-      // 4. Draw remote players in rotated screen-space (with edge clamping when far)
+      // 4. Draw remote players in rotated screen-space (hide any outside the circular radar)
       if (curRoom && data.remotePlayers.length > 0) {
         const cosY = Math.cos(data.playerYaw);
         const sinY = Math.sin(data.playerYaw);
-        const maxBlipR = radius - 6;
         const dotBaseR = size < 130 ? 3.5 : 4.6;
+        const maxBlipR = radius - dotBaseR - 1;
 
         for (let i = 0; i < data.remotePlayers.length; i++) {
           const rp = data.remotePlayers[i];
@@ -200,15 +200,11 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
 
           const wx = rp.x - data.playerX;
           const wz = rp.z - data.playerZ;
-          let sx = (wx * cosY - wz * sinY) * pxPerMeter;
-          let sy = (wx * sinY + wz * cosY) * pxPerMeter;
+          const sx = (wx * cosY - wz * sinY) * pxPerMeter;
+          const sy = (wx * sinY + wz * cosY) * pxPerMeter;
 
           const distPx = Math.hypot(sx, sy);
-          const clamped = distPx > maxBlipR;
-          if (clamped && distPx > 0.001) {
-            sx = (sx / distPx) * maxBlipR;
-            sy = (sy / distPx) * maxBlipR;
-          }
+          if (distPx > maxBlipR) continue;
 
           let dotColor: string;
           let strokeColor: string;
@@ -226,11 +222,9 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
             strokeColor = '#18181b';
           }
 
-          const r = clamped ? dotBaseR * 0.78 : dotBaseR;
           ctx.save();
-          if (clamped) ctx.globalAlpha = 0.82;
           ctx.beginPath();
-          ctx.arc(cx + sx, cy + sy, r, 0, Math.PI * 2);
+          ctx.arc(cx + sx, cy + sy, dotBaseR, 0, Math.PI * 2);
           ctx.fillStyle = dotColor;
           ctx.fill();
           ctx.lineWidth = 1.3;

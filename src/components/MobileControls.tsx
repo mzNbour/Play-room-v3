@@ -344,9 +344,9 @@ export function MobileControls({
 
   return (
     <div className="fixed inset-0 pointer-events-none select-none touch-none z-[15]">
-      {/* Top-Left Armory & Quick Settings Buttons (hidden while editing layout) */}
+      {/* Top-Right Armory & Quick Settings Buttons (hidden while editing layout) */}
       {!editingLayout && (
-        <div className="pointer-events-auto fixed top-3 left-3 flex items-center gap-1.5 z-[28]">
+        <div className="pointer-events-auto fixed top-3 right-3 flex items-center gap-1.5 z-[28]">
           <button
             type="button"
             {...makeUiTapHandlers(() => {

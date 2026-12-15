@@ -643,17 +643,17 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
 };
 
 export const WEAPON_DAMAGE: Record<WeaponId, { body: number; head: number }> = {
-  m4: { body: 12, head: 15 },
-  ak74: { body: 15, head: 19 },
-  m11a1: { body: 9, head: 11 },
-  kar98k: { body: 45, head: 55 },
-  glock17: { body: 12, head: 15 },
-  m870: { body: 8, head: 9 }, // x8 pellets
-  stg44: { body: 15, head: 19 },
-  uzi: { body: 11, head: 13 },
-  tommy: { body: 12, head: 15 },
-  m9: { body: 12, head: 15 },
-  p90: { body: 9, head: 11 },
+  m4: { body: 9, head: 12 },
+  ak74: { body: 11, head: 15 },
+  m11a1: { body: 7, head: 9 },
+  kar98k: { body: 35, head: 45 },
+  glock17: { body: 9, head: 12 },
+  m870: { body: 6, head: 7 }, // x8 pellets
+  stg44: { body: 12, head: 15 },
+  uzi: { body: 9, head: 11 },
+  tommy: { body: 10, head: 12 },
+  m9: { body: 9, head: 12 },
+  p90: { body: 7, head: 9 },
 };
 
 export const TACTICAL_ORDER: TacticalId[] = ['frag', 'smoke', 'flash'];
