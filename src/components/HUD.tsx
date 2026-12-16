@@ -1,14 +1,19 @@
-import { Crown, HeartPulse, RotateCcw, ShieldCheck, Skull, Trophy } from 'lucide-react';
+import { Crown, RotateCcw, Shield, ShieldCheck, Skull, Trophy } from 'lucide-react';
 import { useRef } from 'react';
 import type { HudControlId, HudControlPlacement, HudLayoutMap } from '../game/hudLayout';
 import type { HudSnapshot, MinimapFrameData, WeaponId } from '../game/types';
 import { TACTICALS, WEAPONS } from '../game/weaponsData';
 import { Minimap } from './Minimap';
 import { MobileControls } from './MobileControls';
-import { TacticalSilhouette, WeaponSilhouette } from './WeaponSilhouette';
+import {
+  MedkitRealisticIcon,
+  TacticalRealisticIcon,
+  WeaponSilhouette,
+} from './WeaponSilhouette';
 
 interface HUDProps {
   hud: HudSnapshot;
+  weaponThumbnails: Partial<Record<WeaponId, string>>;
   mobileControlsEnabled: boolean;
   sensitivity: number;
   muted: boolean;
@@ -46,6 +51,7 @@ function clamp(val: number, min: number, max: number): number {
 
 export function HUD({
   hud,
+  weaponThumbnails,
   mobileControlsEnabled,
   sensitivity,
   muted,
@@ -286,58 +292,32 @@ export function HUD({
         </div>
       )}
 
-      {/* Desktop Bottom-Left Medkit + Shield + HP Bar */}
+      {/* Desktop Bottom-Left Shield + HP Bars (Reference Style) */}
       {!mobileControlsEnabled && (
-        <div className="pointer-events-none fixed z-10 bottom-5 left-5 flex flex-col gap-2">
-          <div
-            className={`bg-zinc-950/85 border rounded-lg px-3 py-2 min-w-[178px] ${
-              hud.medkitHealTimeRemaining > 0
-                ? 'border-emerald-400/70'
-                : canUseMedkit
-                  ? 'border-emerald-400/35'
-                  : 'border-white/12'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-              <div className="flex items-center gap-1.5 text-emerald-300">
-                <HeartPulse className="w-3.5 h-3.5" />
-                <span>救急キット</span>
+        <div className="pointer-events-none fixed z-10 bottom-5 left-5 flex flex-col gap-1.5 select-none">
+          {hud.medkitHealTimeRemaining > 0 && (
+            <div className="w-[228px] bg-zinc-950/85 border border-emerald-400/60 rounded px-2.5 py-1 shadow-md">
+              <div className="flex items-center justify-between text-[10px] font-mono-tabular font-bold text-emerald-300 leading-none">
+                <span>救急回復中 (超過分→SHIELD)</span>
+                <span>{hud.medkitHealTimeRemaining.toFixed(1)}s</span>
               </div>
-              <div className="flex items-center gap-1.5 font-mono-tabular">
-                <span className="px-1 py-0.5 rounded bg-white/10 text-[9px] text-amber-300">H</span>
-                <span className={hud.medkits > 0 ? 'text-white font-extrabold' : 'text-zinc-500'}>
-                  ×{hud.medkits}
-                </span>
+              <div className="mt-1 h-1 w-full bg-white/15 rounded-xs overflow-hidden">
+                <div
+                  className="h-full bg-emerald-400 transition-all duration-100"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (hud.medkitHealTimeRemaining / 20) * 100))}%`,
+                  }}
+                />
               </div>
             </div>
-            {hud.medkitHealTimeRemaining > 0 && (
-              <div className="mt-1.5">
-                <div className="flex items-center justify-between text-[9px] font-mono-tabular text-emerald-300">
-                  <span>回復中 (超過分→SHIELD)</span>
-                  <span>{hud.medkitHealTimeRemaining.toFixed(1)}s</span>
-                </div>
-                <div className="mt-0.5 h-1 w-full bg-white/10 rounded-sm overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-400 transition-all duration-100"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, (hud.medkitHealTimeRemaining / 20) * 100))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
+          )}
 
-          <div className="bg-zinc-950/85 border border-white/12 rounded-lg px-3.5 py-2.5 min-w-[178px]">
-            <div className="flex items-center justify-between text-[10px] font-mono-tabular font-bold text-cyan-300">
-              <span>SHIELD</span>
-              <span>
-                {Math.max(0, Math.ceil(hud.shield))} / {hud.maxShield}
-              </span>
-            </div>
-            <div className="mt-1 h-1.5 w-full bg-white/10 rounded-sm overflow-hidden">
+          {/* Shield Bar */}
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 text-white fill-white shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
+            <div className="relative w-[228px] h-[21px] bg-[#1e2638]/82 border border-white/12 rounded-[2px] overflow-hidden shadow-md">
               <div
-                className="h-full bg-sky-400 transition-all duration-100"
+                className="h-full bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#60a5fa] transition-all duration-100"
                 style={{
                   width: `${
                     hud.maxShield > 0
@@ -346,33 +326,45 @@ export function HUD({
                   }%`,
                 }}
               />
-            </div>
-
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-[11px] font-mono-tabular font-bold text-slate-400">HP</span>
-              <span
-                className={`font-display text-2xl font-extrabold font-mono-tabular leading-none ${
-                  hud.hp <= 30
-                    ? 'text-rose-400'
-                    : hud.hp <= 60
-                      ? 'text-amber-300'
-                      : 'text-emerald-400'
-                }`}
+              <div
+                className="absolute inset-0 flex items-center px-2 font-display text-[13px] font-black font-mono-tabular leading-none tracking-tight"
+                style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.92)' }}
               >
-                {Math.max(0, Math.ceil(hud.hp))}
-              </span>
+                <span className="text-white">{Math.max(0, Math.ceil(hud.shield))}</span>
+                <span className="mx-1 text-white/60 font-semibold">|</span>
+                <span className="text-white/80 text-[12px] font-bold">{hud.maxShield}</span>
+              </div>
             </div>
-            <div className="mt-1 h-1.5 w-full bg-white/10 rounded-sm overflow-hidden">
+          </div>
+
+          {/* Health Bar */}
+          <div className="flex items-center gap-2">
+            <svg
+              viewBox="0 0 16 16"
+              className="w-4 h-4 text-white shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+              aria-hidden="true"
+            >
+              <path d="M6.2 2h3.6v4.2H14v3.6H9.8V14H6.2V9.8H2V6.2h4.2V2z" fill="currentColor" />
+            </svg>
+            <div className="relative w-[228px] h-[21px] bg-[#19281f]/82 border border-white/12 rounded-[2px] overflow-hidden shadow-md">
               <div
                 className={`h-full transition-all duration-100 ${
-                  hud.hp <= 30
-                    ? 'bg-rose-500'
-                    : hud.hp <= 60
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-400'
+                  hud.hp <= 25
+                    ? 'bg-gradient-to-r from-rose-600 to-rose-400'
+                    : hud.hp <= 55
+                      ? 'bg-gradient-to-r from-amber-500 to-lime-400'
+                      : 'bg-gradient-to-r from-[#4ade80] to-[#65e856]'
                 }`}
                 style={{ width: `${Math.max(0, Math.min(100, hud.hp))}%` }}
               />
+              <div
+                className="absolute inset-0 flex items-center px-2 font-display text-[13px] font-black font-mono-tabular leading-none tracking-tight"
+                style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.92)' }}
+              >
+                <span className="text-white">{Math.max(0, Math.ceil(hud.hp))}</span>
+                <span className="mx-1 text-white/60 font-semibold">|</span>
+                <span className="text-white/80 text-[12px] font-bold">100</span>
+              </div>
             </div>
           </div>
         </div>
@@ -634,14 +626,14 @@ export function HUD({
       {/* Mobile Bottom-Left Shield + HP and Bottom-Right Ammo */}
       {mobileControlsEnabled && (
         <>
-          <div className="pointer-events-none fixed bottom-2.5 left-3 z-[15] flex flex-col items-start gap-1">
+          <div className="pointer-events-none fixed bottom-2.5 left-3 z-[15] flex flex-col items-start gap-1 select-none">
             {hud.medkitHealTimeRemaining > 0 && (
-              <div className="bg-zinc-950/85 border border-emerald-400/70 rounded px-2 py-1 min-w-[92px] shadow-lg">
+              <div className="w-[144px] bg-zinc-950/85 border border-emerald-400/70 rounded px-2 py-0.5 shadow-lg">
                 <div className="flex items-center justify-between text-[9px] font-mono-tabular font-bold text-emerald-300 leading-none">
                   <span>回復</span>
                   <span>{hud.medkitHealTimeRemaining.toFixed(1)}s</span>
                 </div>
-                <div className="mt-1 h-1 w-full bg-white/15 rounded-xs overflow-hidden">
+                <div className="mt-0.5 h-1 w-full bg-white/15 rounded-xs overflow-hidden">
                   <div
                     className="h-full bg-emerald-400 transition-all duration-100"
                     style={{
@@ -651,14 +643,11 @@ export function HUD({
                 </div>
               </div>
             )}
-            <div className="bg-zinc-950/80 border border-sky-400/45 rounded px-2 py-1 min-w-[84px] shadow-lg">
-              <div className="flex items-center justify-between text-[9px] font-mono-tabular font-extrabold text-cyan-300 leading-none">
-                <span>SHD</span>
-                <span>{Math.max(0, Math.ceil(hud.shield))}</span>
-              </div>
-              <div className="mt-1 h-1 w-full bg-white/15 rounded-xs overflow-hidden">
+            <div className="flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-white fill-white shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
+              <div className="relative w-[134px] h-[16px] bg-[#1e2638]/85 border border-white/12 rounded-[2px] overflow-hidden shadow-md">
                 <div
-                  className="h-full bg-sky-400 transition-all duration-100"
+                  className="h-full bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#60a5fa] transition-all duration-100"
                   style={{
                     width: `${
                       hud.maxShield > 0
@@ -667,73 +656,50 @@ export function HUD({
                     }%`,
                   }}
                 />
+                <div
+                  className="absolute inset-0 flex items-center px-1.5 font-display text-[10px] font-black font-mono-tabular leading-none"
+                  style={{ textShadow: '0 1px 2px rgba(0, 0, 0, 0.92)' }}
+                >
+                  <span className="text-white">{Math.max(0, Math.ceil(hud.shield))}</span>
+                  <span className="mx-0.5 text-white/60">|</span>
+                  <span className="text-white/80 text-[9px]">{hud.maxShield}</span>
+                </div>
               </div>
             </div>
-            <div className="bg-zinc-950/80 border-t-2 border-r-2 border-cyan-400/80 rounded-tr-lg rounded-bl-sm px-2.5 py-1 flex items-baseline gap-1.5 shadow-lg">
-              <span className="font-display text-lg font-black text-cyan-400 leading-none">+</span>
-              <span
-                className={`font-display text-xl font-extrabold font-mono-tabular leading-none ${
-                  hud.hp <= 30
-                    ? 'text-rose-400'
-                    : hud.hp <= 60
-                      ? 'text-amber-300'
-                      : 'text-white'
-                }`}
+            <div className="flex items-center gap-1.5">
+              <svg
+                viewBox="0 0 16 16"
+                className="w-3.5 h-3.5 text-white shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                aria-hidden="true"
               >
-                {Math.max(0, Math.ceil(hud.hp))}
-              </span>
-            </div>
-          </div>
-
-          <div className="pointer-events-none fixed bottom-2.5 right-3 z-[15]">
-            <div className="bg-zinc-950/80 border-t-2 border-l-2 border-violet-400/80 rounded-tl-lg rounded-br-sm px-3 py-1 text-right shadow-lg">
-              {hud.activeSlotIsTactical ? (
-                <>
-                  <div className="text-[9px] font-bold tracking-wider text-slate-300 uppercase leading-none mb-0.5">
-                    {tacticalSpec.shortName} · <span className="text-amber-300">THROW</span>
-                  </div>
-                  <div className="flex items-baseline justify-end gap-1">
-                    <span
-                      className={`font-display text-xl font-extrabold font-mono-tabular leading-none ${
-                        hud.tacticalAmmo === 0 ? 'text-red-400' : 'text-white'
-                      }`}
-                    >
-                      {hud.tacticalAmmo}
-                    </span>
-                    <span className="text-slate-400 font-mono-tabular text-[11px] font-bold">
-                      / {hud.tacticalMax}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-[9px] font-bold tracking-wider text-slate-300 uppercase leading-none mb-0.5">
-                    {spec.japaneseName} · <span className="text-[#4fd1c5]">{fireModeLabel}</span>
-                  </div>
-                  <div className="flex items-baseline justify-end gap-1">
-                    <span
-                      className={`font-display text-xl font-extrabold font-mono-tabular leading-none ${
-                        hud.ammo === 0
-                          ? 'text-red-400'
-                          : hud.ammo <= Math.ceil(hud.magSize * 0.25)
-                            ? 'text-amber-300'
-                            : 'text-white'
-                      }`}
-                    >
-                      {hud.ammo}
-                    </span>
-                    <span className="text-slate-400 font-mono-tabular text-[11px] font-bold">
-                      / {hud.reserve}
-                    </span>
-                  </div>
-                </>
-              )}
+                <path d="M6.2 2h3.6v4.2H14v3.6H9.8V14H6.2V9.8H2V6.2h4.2V2z" fill="currentColor" />
+              </svg>
+              <div className="relative w-[134px] h-[16px] bg-[#19281f]/85 border border-white/12 rounded-[2px] overflow-hidden shadow-md">
+                <div
+                  className={`h-full transition-all duration-100 ${
+                    hud.hp <= 25
+                      ? 'bg-gradient-to-r from-rose-600 to-rose-400'
+                      : hud.hp <= 55
+                        ? 'bg-gradient-to-r from-amber-500 to-lime-400'
+                        : 'bg-gradient-to-r from-[#4ade80] to-[#65e856]'
+                  }`}
+                  style={{ width: `${Math.max(0, Math.min(100, hud.hp))}%` }}
+                />
+                <div
+                  className="absolute inset-0 flex items-center px-1.5 font-display text-[10px] font-black font-mono-tabular leading-none"
+                  style={{ textShadow: '0 1px 2px rgba(0, 0, 0, 0.92)' }}
+                >
+                  <span className="text-white">{Math.max(0, Math.ceil(hud.hp))}</span>
+                  <span className="mx-0.5 text-white/60">|</span>
+                  <span className="text-white/80 text-[9px]">100</span>
+                </div>
+              </div>
             </div>
           </div>
         </>
       )}
 
-      {/* Bottom Weapon Switch Bar */}
+      {/* Bottom Weapon Switch Hotbar (Square Tiles + Realistic Color Artwork) */}
       {hud.alive && !room?.winnerId && (
         <div
           style={
@@ -745,14 +711,14 @@ export function HUD({
                 }
               : undefined
           }
-          className={`pointer-events-auto fixed touch-none flex items-center gap-1.5 bg-zinc-950/85 border border-white/15 rounded-xl p-1 shadow-xl backdrop-blur-xs ${
+          className={`pointer-events-auto fixed touch-none flex items-end gap-1.5 sm:gap-2 p-1 select-none ${
             mobileControlsEnabled
               ? editingLayout
                 ? selectedControlId === 'weaponBar'
-                  ? 'z-[24] ring-2 ring-amber-400 ring-offset-2 ring-offset-black/70 cursor-grab active:cursor-grabbing'
-                  : 'z-[24] ring-1 ring-dashed ring-[#4fd1c5]/80 cursor-grab active:cursor-grabbing'
+                  ? 'z-[24] ring-2 ring-amber-400 ring-offset-2 ring-offset-black/70 rounded-lg cursor-grab active:cursor-grabbing'
+                  : 'z-[24] ring-1 ring-dashed ring-[#4fd1c5]/80 rounded-lg cursor-grab active:cursor-grabbing'
                 : 'z-[24]'
-              : 'z-[24] bottom-4 left-1/2 -translate-x-1/2'
+              : 'z-[24] bottom-3.5 left-1/2 -translate-x-1/2'
           }`}
           onPointerDown={
             editingLayout
@@ -803,163 +769,240 @@ export function HUD({
               : undefined
           }
         >
+          {/* Clean White Ammo Readout Directly Above Weapon Bar */}
+          <div
+            className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 sm:mb-1.5 flex items-center justify-center whitespace-nowrap select-none"
+            style={{ textShadow: '0 2px 6px rgba(0, 0, 0, 0.96), 0 0 2px rgba(0, 0, 0, 0.95)' }}
+          >
+            {hud.activeSlotIsTactical ? (
+              <div className="flex items-center gap-1.5 font-display text-lg sm:text-[24px] font-bold font-mono-tabular leading-none tracking-tight">
+                <span className={hud.tacticalAmmo === 0 ? 'text-red-400' : 'text-white'}>
+                  {hud.tacticalAmmo}
+                </span>
+                <span
+                  className="inline-block w-[1.5px] h-3.5 sm:h-[19px] bg-white/50 mx-0.5 shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                  aria-hidden="true"
+                />
+                <span className="text-white/95">{hud.tacticalMax}</span>
+                <svg
+                  viewBox="0 0 20 20"
+                  className="w-4 h-4 sm:w-5 sm:h-5 ml-0.5 text-white drop-shadow-[0_1.5px_3px_rgba(0,0,0,0.95)]"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 2h4v2.5h1.5V6l-1.5.5v1.2a4.8 4.8 0 1 1-4 0V6.5L6.5 6V4.5H8V2z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 font-display text-lg sm:text-[24px] font-bold font-mono-tabular leading-none tracking-tight">
+                <span
+                  className={
+                    hud.ammo === 0
+                      ? 'text-red-400'
+                      : hud.ammo <= Math.ceil(hud.magSize * 0.25)
+                        ? 'text-amber-300'
+                        : 'text-white'
+                  }
+                >
+                  {hud.ammo}
+                </span>
+                <span
+                  className="inline-block w-[1.5px] h-3.5 sm:h-[19px] bg-white/50 mx-0.5 shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                  aria-hidden="true"
+                />
+                <span className="text-white/95">{hud.reserve}</span>
+                {/* Three Slanted Ascending Bullets Icon */}
+                <svg
+                  viewBox="0 0 26 24"
+                  className="w-[18px] h-[18px] sm:w-[22px] sm:h-[22px] ml-0.5 text-white drop-shadow-[0_1.5px_3px_rgba(0,0,0,0.95)]"
+                  aria-hidden="true"
+                >
+                  <g transform="rotate(11 13 12)" fill="currentColor">
+                    <path d="M4.2 12.2 C4.2 10.6 5.2 9.4 5.8 9.4 C6.4 9.4 7.4 10.6 7.4 12.2 L7.4 19.8 L4.2 19.8 Z M4.0 20.4 L7.6 20.4 L7.6 21.4 L4.0 21.4 Z" />
+                    <path d="M10.8 9.4 C10.8 7.8 11.8 6.6 12.4 6.6 C13.0 6.6 14.0 7.8 14.0 9.4 L14.0 17.0 L10.8 17.0 Z M10.6 17.6 L14.2 17.6 L14.2 18.6 L10.6 18.6 Z" />
+                    <path d="M17.4 6.6 C17.4 5.0 18.4 3.8 19.0 3.8 C19.6 3.8 20.6 5.0 20.6 6.6 L20.6 14.2 L17.4 14.2 Z M17.2 14.8 L20.8 14.8 L20.8 15.8 L17.2 15.8 Z" />
+                  </g>
+                </svg>
+              </div>
+            )}
+          </div>
+
           {hud.equippedWeapons.map((eqId, idx) => {
             const wSpec = WEAPONS[eqId];
             const active = !hud.activeSlotIsTactical && hud.weaponId === eqId;
+            const thumbUrl = weaponThumbnails[eqId];
+            const slotAmmo = hud.equippedAmmo[idx];
             return (
-              <button
-                key={`${eqId}-${idx}`}
-                type="button"
-                onTouchStart={
-                  editingLayout
-                    ? undefined
-                    : (e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        barTouchTapRef.current = performance.now();
-                        onSelectWeapon(eqId);
-                      }
-                }
-                onClick={
-                  editingLayout
-                    ? undefined
-                    : (e) => {
-                        e.stopPropagation();
-                        if (performance.now() - barTouchTapRef.current < 450) return;
-                        onSelectWeapon(eqId);
-                      }
-                }
-                className={`touch-none flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg transition-colors cursor-pointer select-none whitespace-nowrap ${
-                  active
-                    ? 'bg-[#4fd1c5] text-slate-950 font-extrabold shadow-sm'
-                    : 'bg-[#171324] hover:bg-white/10 text-slate-200 font-semibold border border-white/10'
-                }`}
-              >
-                <span
-                  className={`font-mono-tabular text-[10px] font-extrabold px-1 rounded ${
-                    active ? 'bg-slate-950/20 text-slate-950' : 'bg-white/10 text-amber-300'
+              <div key={`${eqId}-${idx}`} className="flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  title={wSpec.japaneseName}
+                  onTouchStart={
+                    editingLayout
+                      ? undefined
+                      : (e) => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          barTouchTapRef.current = performance.now();
+                          onSelectWeapon(eqId);
+                        }
+                  }
+                  onClick={
+                    editingLayout
+                      ? undefined
+                      : (e) => {
+                          e.stopPropagation();
+                          if (performance.now() - barTouchTapRef.current < 450) return;
+                          onSelectWeapon(eqId);
+                        }
+                  }
+                  className={`touch-none relative w-13 h-13 sm:w-[66px] sm:h-[66px] rounded-[4px] overflow-hidden flex items-center justify-center transition-all cursor-pointer select-none ${
+                    active
+                      ? 'bg-[#1c172e]/95 border-2 border-white shadow-[0_0_12px_rgba(255,255,255,0.42)] -translate-y-1 scale-[1.06]'
+                      : 'bg-[#171324]/92 border border-white/18 hover:border-white/40'
                   }`}
                 >
+                  {thumbUrl ? (
+                    <img
+                      src={thumbUrl}
+                      alt={wSpec.japaneseName}
+                      draggable={false}
+                      className="w-[92%] h-[78%] object-contain -rotate-12 pointer-events-none select-none drop-shadow-[0_3px_5px_rgba(0,0,0,0.85)]"
+                    />
+                  ) : (
+                    <WeaponSilhouette
+                      id={eqId}
+                      active={false}
+                      className="w-10 h-5 -rotate-12 shrink-0"
+                    />
+                  )}
+                  <div
+                    className="absolute bottom-1 right-1.5 flex items-center gap-0.5 font-display text-[11px] sm:text-[13px] font-black font-mono-tabular leading-none text-white"
+                    style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.96)' }}
+                  >
+                    <span>{slotAmmo}</span>
+                    <svg viewBox="0 0 8 12" className="w-2 h-2.5 text-white/90" aria-hidden="true">
+                      <path d="M2 11h4V5L4 1 2 5v6z" fill="currentColor" />
+                    </svg>
+                  </div>
+                </button>
+                <span className="px-1.5 py-[1px] rounded-[3px] bg-zinc-950/90 border border-white/25 text-[9px] font-mono-tabular font-extrabold text-white/90 leading-none">
                   {idx + 1}
                 </span>
-                <WeaponSilhouette
-                  id={eqId}
-                  active={active}
-                  className="w-7 h-3 sm:w-10 sm:h-4 shrink-0"
-                />
-                <span className="text-[10px] sm:text-xs max-w-[58px] sm:max-w-[106px] truncate">
-                  {wSpec.japaneseName}
-                </span>
-              </button>
+              </div>
             );
           })}
 
           {/* Slot 3: Throwable Tactical Gear */}
-          <button
-            type="button"
-            onTouchStart={
-              editingLayout
-                ? undefined
-                : (e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    barTouchTapRef.current = performance.now();
-                    onSelectTacticalSlot();
-                  }
-            }
-            onClick={
-              editingLayout
-                ? undefined
-                : (e) => {
-                    e.stopPropagation();
-                    if (performance.now() - barTouchTapRef.current < 450) return;
-                    onSelectTacticalSlot();
-                  }
-            }
-            className={`touch-none flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg transition-colors cursor-pointer select-none whitespace-nowrap ${
-              hud.activeSlotIsTactical
-                ? 'bg-[#4fd1c5] text-slate-950 font-extrabold shadow-sm'
-                : hud.tacticalAmmo <= 0 && hud.room
-                  ? 'bg-[#171324]/70 text-slate-500 border border-white/5 opacity-65'
-                  : 'bg-[#171324] hover:bg-white/10 text-slate-200 font-semibold border border-white/10'
-            }`}
-          >
-            <span
-              className={`font-mono-tabular text-[10px] font-extrabold px-1 rounded ${
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              title={tacticalSpec.name}
+              onTouchStart={
+                editingLayout
+                  ? undefined
+                  : (e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      barTouchTapRef.current = performance.now();
+                      onSelectTacticalSlot();
+                    }
+              }
+              onClick={
+                editingLayout
+                  ? undefined
+                  : (e) => {
+                      e.stopPropagation();
+                      if (performance.now() - barTouchTapRef.current < 450) return;
+                      onSelectTacticalSlot();
+                    }
+              }
+              className={`touch-none relative w-13 h-13 sm:w-[66px] sm:h-[66px] rounded-[4px] overflow-hidden flex items-center justify-center transition-all cursor-pointer select-none ${
                 hud.activeSlotIsTactical
-                  ? 'bg-slate-950/20 text-slate-950'
-                  : 'bg-white/10 text-amber-300'
+                  ? 'bg-[#1c172e]/95 border-2 border-white shadow-[0_0_12px_rgba(255,255,255,0.42)] -translate-y-1 scale-[1.06]'
+                  : hud.tacticalAmmo <= 0 && hud.room
+                    ? 'bg-[#171324]/70 border border-white/10 opacity-60'
+                    : 'bg-[#171324]/92 border border-white/18 hover:border-white/40'
               }`}
             >
+              <TacticalRealisticIcon
+                id={hud.equippedTactical}
+                className="w-9 h-9 sm:w-11 sm:h-11 drop-shadow-[0_3px_5px_rgba(0,0,0,0.85)]"
+              />
+              <span
+                className="absolute bottom-1 right-1.5 font-display text-[11px] sm:text-[13px] font-black font-mono-tabular leading-none text-white"
+                style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.96)' }}
+              >
+                {hud.tacticalAmmo}
+              </span>
+            </button>
+            <span className="px-1.5 py-[1px] rounded-[3px] bg-zinc-950/90 border border-white/25 text-[9px] font-mono-tabular font-extrabold text-white/90 leading-none">
               3
             </span>
-            <TacticalSilhouette
-              id={hud.equippedTactical}
-              active={hud.activeSlotIsTactical}
-              className="w-4 h-4 shrink-0"
-            />
-            <span className="text-[10px] sm:text-xs max-w-[56px] sm:max-w-[90px] truncate">
-              {tacticalSpec.shortName}
-            </span>
-            <span
-              className={`font-mono-tabular text-[10px] font-extrabold px-1 rounded ${
-                hud.activeSlotIsTactical
-                  ? 'bg-slate-950/20 text-slate-950'
-                  : 'bg-white/10 text-[#4fd1c5]'
+          </div>
+
+          {/* Slot 4: Medkit (H) */}
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              title="救急キット (H)"
+              onTouchStart={
+                editingLayout
+                  ? undefined
+                  : (e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      barTouchTapRef.current = performance.now();
+                      onUseMedkit?.();
+                    }
+              }
+              onClick={
+                editingLayout
+                  ? undefined
+                  : (e) => {
+                      e.stopPropagation();
+                      if (performance.now() - barTouchTapRef.current < 450) return;
+                      onUseMedkit?.();
+                    }
+              }
+              className={`touch-none relative w-13 h-13 sm:w-[66px] sm:h-[66px] rounded-[4px] overflow-hidden flex items-center justify-center transition-all cursor-pointer select-none ${
+                hud.medkitHealTimeRemaining > 0
+                  ? 'bg-[#171324]/95 border-2 border-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.45)]'
+                  : hud.medkits <= 0
+                    ? 'bg-[#171324]/70 border border-white/10 opacity-55'
+                    : canUseMedkit
+                      ? 'bg-[#171324]/92 border border-white/25 hover:border-white/55'
+                      : 'bg-[#171324]/92 border border-white/18'
               }`}
             >
-              ×{hud.tacticalAmmo}
+              <MedkitRealisticIcon className="w-9 h-9 sm:w-11 sm:h-11 drop-shadow-[0_3px_5px_rgba(0,0,0,0.85)]" />
+              <span
+                className="absolute bottom-1 right-1.5 font-display text-[11px] sm:text-[13px] font-black font-mono-tabular leading-none text-white"
+                style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.96)' }}
+              >
+                {hud.medkits}
+              </span>
+            </button>
+            <span className="px-1.5 py-[1px] rounded-[3px] bg-zinc-950/90 border border-white/25 text-[9px] font-mono-tabular font-extrabold text-white/90 leading-none">
+              H
             </span>
-          </button>
-        </div>
-      )}
-
-      {/* Desktop Bottom-Right Ammo */}
-      {!mobileControlsEnabled && (
-        <div className="pointer-events-none fixed inset-0 z-10 flex flex-col items-end justify-end p-5 gap-2">
-          <div className="bg-zinc-950/85 border border-white/12 rounded-lg text-right px-4 py-2.5 min-w-[158px]">
-            {hud.activeSlotIsTactical ? (
-              <>
-                <div className="flex items-baseline justify-end gap-1.5">
-                  <span
-                    className={`font-display text-3xl font-bold font-mono-tabular leading-none ${
-                      hud.tacticalAmmo === 0 ? 'text-red-400' : 'text-white'
-                    }`}
-                  >
-                    {hud.tacticalAmmo}
-                  </span>
-                  <span className="text-zinc-500 font-mono-tabular text-sm">
-                    / {hud.tacticalMax}
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[11px] text-zinc-400 font-mono-tabular">
-                  {tacticalSpec.shortName} · [G] / クリック投擲
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-baseline justify-end gap-1.5">
-                  <span
-                    className={`font-display text-3xl font-bold font-mono-tabular leading-none ${
-                      hud.ammo === 0
-                        ? 'text-red-400'
-                        : hud.ammo <= Math.ceil(hud.magSize * 0.25)
-                          ? 'text-amber-400'
-                          : 'text-white'
-                    }`}
-                  >
-                    {hud.ammo}
-                  </span>
-                  <span className="text-zinc-500 font-mono-tabular text-sm">/ {hud.reserve}</span>
-                </div>
-                <div className="mt-0.5 text-[11px] text-zinc-400 font-mono-tabular">
-                  {fireModeLabel} · MAG {hud.magSize} · {spec.country}
-                </div>
-              </>
-            )}
           </div>
         </div>
       )}
+
+      {/* Subtle Desktop Fire-Mode Hint when multi-mode weapon is equipped */}
+      {!mobileControlsEnabled &&
+        !hud.activeSlotIsTactical &&
+        spec.availableFireModes.length > 1 && (
+          <div
+            className="pointer-events-none fixed bottom-4 right-5 z-10 text-[11px] font-mono-tabular font-bold text-white/75 select-none"
+            style={{ textShadow: '0 1px 4px rgba(0, 0, 0, 0.95)' }}
+          >
+            [B] {fireModeLabel}
+          </div>
+        )}
     </>
   );
 }

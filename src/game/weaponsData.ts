@@ -17,6 +17,7 @@ import type {
   StockSpec,
   TacticalId,
   TacticalSpec,
+  TimeOfDay,
   WeaponId,
   WeaponLoadout,
   WeaponSpec,
@@ -52,7 +53,7 @@ export const SKIN_ORDER: SkinId[] = [
   'carbon',
   'voltage',
 ];
-export const OPTIC_ORDER: OpticId[] = ['none', 'reddot', 'acog', 'sniper'];
+export const OPTIC_ORDER: OpticId[] = ['none', 'scope1x', 'reddot', 'acog', 'sniper'];
 export const STOCK_ORDER: StockId[] = ['standard', 'lightweight', 'heavy'];
 export const GRIP_ORDER: GripId[] = ['none', 'vertical', 'angled'];
 export const MAG_ORDER: MagId[] = ['standard', 'extended', 'drum'];
@@ -114,6 +115,16 @@ export const OPTICS: Record<OpticId, OpticSpec> = {
     sightOffsetY: 0,
     adsZOffset: 0,
     description: '標準の機械式照準器。視界切替が最速。',
+  },
+  scope1x: {
+    id: 'scope1x',
+    name: '等倍スコープ',
+    zoomLabel: '1.0×',
+    adsFov: 62,
+    spreadMult: 0.9,
+    sightOffsetY: 0.036,
+    adsZOffset: 0.06,
+    description: '倍率1.0×の等倍プリズムスコープ。広い視野を保ったまま精密レティクルで素早く狙える。',
   },
   reddot: {
     id: 'reddot',
@@ -889,10 +900,10 @@ export const TACTICALS: Record<TacticalId, TacticalSpec> = {
     englishName: 'M67 FRAG',
     fuseTime: 1.75,
     maxCount: 10,
-    radius: 7.5,
-    maxDamage: 78,
+    radius: 12.5,
+    maxDamage: 88,
     duration: 0,
-    description: '高威力破片手榴弾。壁や床に反射し、爆発範囲内の敵に大ダメージを与える。',
+    description: '高威力破片手榴弾。壁や床に反射し、広範囲の敵に大ダメージを与える。',
   },
   smoke: {
     id: 'smoke',
@@ -901,10 +912,10 @@ export const TACTICALS: Record<TacticalId, TacticalSpec> = {
     englishName: 'M18 SMOKE',
     fuseTime: 1.15,
     maxCount: 10,
-    radius: 5.4,
+    radius: 8.5,
     maxDamage: 0,
-    duration: 11.5,
-    description: '濃密な発煙幕を約11秒展開し、射線やスナイパーの視界を遮断する。',
+    duration: 12.5,
+    description: '広範囲に濃密な発煙幕を約12秒展開し、射線やスナイパーの視界を遮断する。',
   },
   flash: {
     id: 'flash',
@@ -913,10 +924,10 @@ export const TACTICALS: Record<TacticalId, TacticalSpec> = {
     englishName: 'M84 STUN',
     fuseTime: 1.25,
     maxCount: 10,
-    radius: 15.0,
+    radius: 22.0,
     maxDamage: 0,
-    duration: 3.2,
-    description: '炸裂時の閃光と爆音で、範囲内の敵の視界を真っ白に奪うタクティカル・フラッシュ。',
+    duration: 3.6,
+    description: '炸裂時の強烈な閃光と爆音で、広範囲の敵の視界を真っ白に奪うタクティカル・フラッシュ。',
   },
 };
 
@@ -936,6 +947,18 @@ export const ALL_STAGE_LABELS: Record<StageId, string> = {
   military_base: '軍の基地',
   shinjuku_ruins: '新宿廃駅',
   mountain: '山岳地帯',
+};
+
+export const TIME_OF_DAY_OPTIONS: ReadonlyArray<{ id: TimeOfDay; label: string }> = [
+  { id: 'normal', label: 'ノーマル' },
+  { id: 'morning', label: '朝' },
+  { id: 'night', label: '夜' },
+];
+
+export const TIME_OF_DAY_LABELS: Record<TimeOfDay, string> = {
+  normal: 'ノーマル',
+  morning: '朝',
+  night: '夜',
 };
 
 export const STAGE_SPAWNS: Record<StageId, SpawnPoint[]> = {

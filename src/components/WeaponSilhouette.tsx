@@ -45,6 +45,108 @@ export function TacticalSilhouette({
   );
 }
 
+export function TacticalRealisticIcon({
+  id,
+  className = 'w-9 h-9 shrink-0',
+}: {
+  id: TacticalId;
+  className?: string;
+}) {
+  if (id === 'frag') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <defs>
+          <radialGradient id="fragBodyGrad" cx="38%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#657b47" />
+            <stop offset="60%" stopColor="#465730" />
+            <stop offset="100%" stopColor="#26311a" />
+          </radialGradient>
+        </defs>
+        <g transform="rotate(-14 20 20)">
+          <rect x="16.5" y="5" width="7" height="4.5" rx="1" fill="#71717a" />
+          <path d="M23 6.5h4.5l2.2 10.5-2.6.5-1.6-8.4H23z" fill="#52525b" />
+          <circle cx="13.5" cy="8.2" r="3" fill="none" stroke="#d4d4d8" strokeWidth="1.8" />
+          <ellipse cx="20" cy="22.5" rx="9" ry="10.5" fill="url(#fragBodyGrad)" stroke="#1f2915" strokeWidth="0.9" />
+          <rect x="11.8" y="16" width="16.4" height="2.6" rx="1" fill="#eab308" />
+          <path d="M12.5 22.5h15M13.5 26.5h13" stroke="#2a351d" strokeWidth="1" opacity="0.65" />
+          <ellipse cx="16.5" cy="19.5" rx="2.2" ry="4" fill="#a3be7c" opacity="0.28" />
+        </g>
+      </svg>
+    );
+  }
+  if (id === 'smoke') {
+    return (
+      <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+        <defs>
+          <linearGradient id="smokeBodyGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#94a3b8" />
+            <stop offset="45%" stopColor="#cbd5e1" />
+            <stop offset="100%" stopColor="#475569" />
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-12 20 20)">
+          <rect x="16" y="4.5" width="8" height="4" rx="1" fill="#64748b" />
+          <path d="M24 6h4l1.5 9-2.2.4-1.2-7.2H24z" fill="#475569" />
+          <circle cx="13" cy="7.5" r="2.7" fill="none" stroke="#e2e8f0" strokeWidth="1.6" />
+          <rect x="13" y="9" width="14" height="24" rx="2.4" fill="url(#smokeBodyGrad)" stroke="#334155" strokeWidth="0.9" />
+          <rect x="13" y="14.5" width="14" height="4.2" fill="#06b6d4" />
+          <rect x="13" y="28" width="14" height="2" fill="#334155" />
+        </g>
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="flashBodyGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#64748b" />
+          <stop offset="42%" stopColor="#94a3b8" />
+          <stop offset="100%" stopColor="#334155" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-12 20 20)">
+        <rect x="16.5" y="4.5" width="7" height="4" rx="1" fill="#71717a" />
+        <path d="M23.5 6h3.8l1.4 8.5-2.1.4-1.1-6.8h-2z" fill="#52525b" />
+        <circle cx="13.5" cy="7.5" r="2.6" fill="none" stroke="#e2e8f0" strokeWidth="1.6" />
+        <rect x="14" y="9" width="12" height="24" rx="2" fill="url(#flashBodyGrad)" stroke="#1e293b" strokeWidth="0.9" />
+        <rect x="14" y="13.5" width="12" height="3.2" fill="#3b82f6" />
+        <circle cx="17.5" cy="21" r="1.5" fill="#0f172a" />
+        <circle cx="22.5" cy="21" r="1.5" fill="#0f172a" />
+        <circle cx="20" cy="25.5" r="1.5" fill="#0f172a" />
+        <circle cx="17.5" cy="29.5" r="1.5" fill="#0f172a" />
+        <circle cx="22.5" cy="29.5" r="1.5" fill="#0f172a" />
+      </g>
+    </svg>
+  );
+}
+
+export function MedkitRealisticIcon({ className = 'w-10 h-10 shrink-0' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 44 44" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="medTopRed" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ef4444" />
+          <stop offset="100%" stopColor="#b91c1c" />
+        </linearGradient>
+        <linearGradient id="medCaseWhite" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#cbd5e1" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-12 22 22)">
+        <rect x="16" y="7.5" width="12" height="4.5" rx="2" fill="none" stroke="#334155" strokeWidth="2.4" />
+        <rect x="6.5" y="11" width="31" height="22" rx="4" fill="url(#medCaseWhite)" stroke="#475569" strokeWidth="1" />
+        <path d="M6.5 15a4 4 0 0 1 4-4h23a4 4 0 0 1 4 4v5.5h-31V15z" fill="url(#medTopRed)" />
+        <rect x="6.5" y="20" width="31" height="2.4" fill="#1e293b" />
+        <rect x="19.5" y="12.5" width="5" height="6.2" rx="0.6" fill="#ffffff" />
+        <rect x="18" y="14" width="8" height="3.2" rx="0.6" fill="#ffffff" />
+        <rect x="12" y="20.6" width="4.2" height="3.6" rx="0.7" fill="#94a3b8" />
+        <rect x="27.8" y="20.6" width="4.2" height="3.6" rx="0.7" fill="#94a3b8" />
+      </g>
+    </svg>
+  );
+}
+
 export function WeaponSilhouette({
   id,
   active,

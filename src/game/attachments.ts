@@ -83,7 +83,92 @@ export function buildOpticAttachment(
   const group = new THREE.Group();
   const centerY = OPTICS[opticId].sightOffsetY;
 
-  if (opticId === 'reddot') {
+  if (opticId === 'scope1x') {
+    const lensMat = makeLensMaterial(0x34d399, 0.14);
+    const reticleMat = makeReticleMaterial(0x22c55e);
+    const dotMat = makeReticleMaterial(0xef4444);
+
+    // Compact Cantilever 1x Prism Scope Mount Base + QD Cross-Bolts
+    const mountBase = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.013, 0.072), mats.anodizedReceiver);
+    mountBase.position.set(0, 0.0065, 0.004);
+    group.add(mountBase);
+
+    const riserNeck = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.015, 0.044), mats.anodizedReceiver);
+    riserNeck.position.set(0, 0.017, 0.002);
+    group.add(riserNeck);
+
+    for (const bz of [-0.018, 0.022]) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0044, 0.0044, 0.027, 12), mats.knurledSteel);
+      bolt.rotation.z = Math.PI / 2;
+      bolt.position.set(0, 0.0065, bz);
+      group.add(bolt);
+    }
+
+    // Hollow 1x Prismatic Cylindrical Tube (open-ended sleeve for clear 1.0x view)
+    const tubeMat = mats.anodizedReceiver.clone();
+    tubeMat.side = THREE.DoubleSide;
+
+    const mainTube = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0152, 0.0152, 0.076, 24, 1, true),
+      tubeMat
+    );
+    mainTube.rotation.x = Math.PI / 2;
+    mainTube.position.set(0, centerY, 0.002);
+    group.add(mainTube);
+
+    // Front & Rear Bezel Flanges
+    const frontCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0172, 0.0155, 0.018, 24, 1, true),
+      tubeMat
+    );
+    frontCollar.rotation.x = Math.PI / 2;
+    frontCollar.position.set(0, centerY, -0.042);
+    group.add(frontCollar);
+
+    const rearDiopter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0155, 0.017, 0.016, 24, 1, true),
+      mats.knurledSteel
+    );
+    rearDiopter.rotation.x = Math.PI / 2;
+    rearDiopter.position.set(0, centerY, 0.045);
+    group.add(rearDiopter);
+
+    // Top Elevation & Right Windage Low-Profile Turrets + Left Brightness Dial
+    const elevTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.0056, 0.0056, 0.007, 14), mats.knurledSteel);
+    elevTurret.position.set(0, centerY + 0.0175, 0.002);
+    group.add(elevTurret);
+
+    const windTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.0056, 0.0056, 0.007, 14), mats.knurledSteel);
+    windTurret.rotation.z = Math.PI / 2;
+    windTurret.position.set(0.0175, centerY, 0.002);
+    group.add(windTurret);
+
+    const illuDial = new THREE.Mesh(new THREE.CylinderGeometry(0.0064, 0.0064, 0.008, 14), mats.mattePolymer);
+    illuDial.rotation.z = Math.PI / 2;
+    illuDial.position.set(-0.018, centerY + 0.003, 0.006);
+    group.add(illuDial);
+
+    // Multi-Coated Front & Rear Lenses + Illuminated Etched 1x Circle-Dot Reticle
+    const frontLens = new THREE.Mesh(new THREE.CircleGeometry(0.0155, 20), lensMat);
+    frontLens.position.set(0, centerY, -0.048);
+    frontLens.userData.noShadow = true;
+    group.add(frontLens);
+
+    const rearLens = new THREE.Mesh(new THREE.CircleGeometry(0.015, 20), lensMat);
+    rearLens.position.set(0, centerY, 0.05);
+    rearLens.userData.noShadow = true;
+    group.add(rearLens);
+
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.005, 0.0058, 28), reticleMat);
+    outerRing.position.set(0, centerY, 0.002);
+    outerRing.userData.noShadow = true;
+    group.add(outerRing);
+
+    const centerDot = new THREE.Mesh(new THREE.CircleGeometry(0.00075, 12), dotMat);
+    centerDot.position.set(0, centerY, 0.0022);
+    centerDot.userData.noShadow = true;
+    group.add(centerDot);
+  } else if (opticId === 'reddot') {
     const lensMat = makeLensMaterial(0x38bdf8, 0.22);
     const rubyLensMat = makeLensMaterial(0xf43f5e, 0.16);
     const reticleMat = makeReticleMaterial(0xff2a2a);

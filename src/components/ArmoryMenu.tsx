@@ -12,6 +12,7 @@ import type {
   StageId,
   StockId,
   TacticalId,
+  TimeOfDay,
   WeaponId,
   WeaponLoadout,
 } from '../game/types';
@@ -33,6 +34,7 @@ import {
   STOCKS,
   TACTICAL_ORDER,
   TACTICALS,
+  TIME_OF_DAY_OPTIONS,
   WEAPON_ORDER,
   WEAPONS,
 } from '../game/weaponsData';
@@ -49,6 +51,7 @@ interface ArmoryMenuProps {
   onSetEquippedSlot: (slotIndex: 0 | 1, id: WeaponId) => void;
   onSelectTactical: (id: TacticalId) => void;
   onSelectStage: (stage: StageId) => void;
+  onSelectTimeOfDay: (timeOfDay: TimeOfDay) => void;
   onSetAttachment: (
     weaponId: WeaponId,
     slot: keyof WeaponLoadout,
@@ -80,6 +83,15 @@ function AttachmentGlyph({ slot, id }: { slot: AttachmentSlot; id: string }) {
       return (
         <svg viewBox="0 0 28 20" className="w-8 h-6 shrink-0" aria-hidden="true">
           <path d="M4 14h20v2H4zM7 9h3v5H7zM18 9h3v5h-3zM13.5 10h1v4h-1z" fill="#94a3b8" />
+        </svg>
+      );
+    }
+    if (id === 'scope1x') {
+      return (
+        <svg viewBox="0 0 28 20" className="w-8 h-6 shrink-0" aria-hidden="true">
+          <rect x="6" y="13" width="16" height="3" rx="0.8" fill="#94a3b8" />
+          <rect x="6" y="6" width="16" height="6.5" rx="1.6" fill={c} />
+          <circle cx="14" cy="9.2" r="1.4" fill="#22c55e" />
         </svg>
       );
     }
@@ -181,6 +193,7 @@ export function ArmoryMenu({
   onSetEquippedSlot,
   onSelectTactical,
   onSelectStage,
+  onSelectTimeOfDay,
   onSetAttachment,
   onToggleExplodedView,
   onEnterRange,
@@ -423,6 +436,28 @@ export function ArmoryMenu({
                   } ${disabled ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   {stage.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 pt-0.5 border-t border-white/10">
+            {TIME_OF_DAY_OPTIONS.map((tod) => {
+              const active = hud.timeOfDay === tod.id;
+              const disabled = Boolean(hud.room && !hud.room.isHost);
+              return (
+                <button
+                  key={tod.id}
+                  type="button"
+                  disabled={disabled}
+                  {...makeTapProps(() => onSelectTimeOfDay(tod.id), disabled)}
+                  className={`touch-manipulation px-1.5 py-1 rounded-md text-[10px] font-bold transition-colors whitespace-nowrap text-center ${
+                    active
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-[#141020] text-slate-300 hover:text-white hover:bg-white/10'
+                  } ${disabled ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
+                >
+                  {tod.label}
                 </button>
               );
             })}

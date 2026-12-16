@@ -10,6 +10,7 @@ import type {
   StageId,
   TacticalId,
   TeamId,
+  TimeOfDay,
   WeaponId,
 } from './types';
 import { STAGE_SPAWNS, WEAPON_DAMAGE, WEAPONS } from './weaponsData';
@@ -630,6 +631,7 @@ export class MultiplayerClient {
 
   // Host authoritative state
   private stageId: StageId = 'factory';
+  private timeOfDay: TimeOfDay = 'normal';
   private maxPlayers = 4;
   private scoreLimit = 15;
   private teamScores: { red: number; blue: number } = { red: 0, blue: 0 };
@@ -671,6 +673,7 @@ export class MultiplayerClient {
     roomName?: string;
     gameMode?: GameMode;
     stageId: StageId;
+    timeOfDay?: TimeOfDay;
     maxPlayers: number;
     scoreLimit: number;
     callbacks: MultiplayerCallbacks;
@@ -681,6 +684,7 @@ export class MultiplayerClient {
     const mode: GameMode = params.gameMode ?? 'ffa';
     const client = new MultiplayerClient(params.username, code, safeName, mode, true, params.callbacks);
     client.stageId = params.stageId;
+    client.timeOfDay = params.timeOfDay ?? 'normal';
     client.maxPlayers = Math.max(2, Math.min(6, params.maxPlayers));
     client.scoreLimit = params.scoreLimit;
 
@@ -755,6 +759,7 @@ export class MultiplayerClient {
       roomName: this.roomName,
       hostName: this.username,
       stageId: this.stageId,
+      timeOfDay: this.timeOfDay,
       gameMode: this.gameMode,
       playerCount: this.hostPlayers.size,
       maxPlayers: this.maxPlayers,
@@ -1098,6 +1103,7 @@ export class MultiplayerClient {
       isHost: true,
       localPlayerId: this.localPlayerId,
       stageId: this.stageId,
+      timeOfDay: this.timeOfDay,
       maxPlayers: this.maxPlayers,
       scoreLimit: this.scoreLimit,
       players,
@@ -1904,6 +1910,13 @@ export class MultiplayerClient {
     this.broadcastMessage({ type: 'rematch', spawns }, this.localPlayerId);
     const localSp = spawns[this.localPlayerId];
     if (localSp) this.callbacks.onSpawn(localSp);
+    this.broadcastSnapshot();
+    this.publishListing();
+  }
+
+  public setTimeOfDayAsHost(timeOfDay: TimeOfDay): void {
+    if (!this.isHost || this.timeOfDay === timeOfDay) return;
+    this.timeOfDay = timeOfDay;
     this.broadcastSnapshot();
     this.publishListing();
   }

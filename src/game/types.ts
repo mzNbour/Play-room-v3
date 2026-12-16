@@ -22,7 +22,7 @@ export type WeaponId =
 export type FireMode = 'auto' | 'semi' | 'bolt' | 'pump';
 
 export type SkinId = 'standard' | 'tactical_od' | 'desert_fde' | 'frostbite' | 'carbon' | 'voltage';
-export type OpticId = 'none' | 'reddot' | 'acog' | 'sniper';
+export type OpticId = 'none' | 'scope1x' | 'reddot' | 'acog' | 'sniper';
 export type StockId = 'standard' | 'lightweight' | 'heavy';
 export type GripId = 'none' | 'vertical' | 'angled';
 export type MagId = 'standard' | 'extended' | 'drum';
@@ -189,6 +189,8 @@ export type StageId =
   | 'shinjuku_ruins'
   | 'mountain';
 
+export type TimeOfDay = 'normal' | 'morning' | 'night';
+
 export type GameMode = 'ffa' | 'team';
 export type TeamId = 'red' | 'blue';
 
@@ -197,6 +199,7 @@ export interface PublicRoomListing {
   roomName: string;
   hostName: string;
   stageId: StageId;
+  timeOfDay?: TimeOfDay;
   gameMode: GameMode;
   playerCount: number;
   maxPlayers: number;
@@ -265,6 +268,7 @@ export interface RoomSnapshot {
   isHost: boolean;
   localPlayerId: string;
   stageId: StageId;
+  timeOfDay?: TimeOfDay;
   maxPlayers: number;
   scoreLimit: number;
   players: PlayerMatchState[];
@@ -338,6 +342,7 @@ export interface MinimapFrameData {
 export interface HudSnapshot {
   weaponId: WeaponId;
   equippedWeapons: [WeaponId, WeaponId];
+  equippedAmmo: [number, number];
   equippedTactical: TacticalId;
   activeSlotIsTactical: boolean;
   tacticalAmmo: number;
@@ -347,6 +352,7 @@ export interface HudSnapshot {
   damageFlashAlpha: number;
   damageNumbers: DamageNumberEvent[];
   stageId: StageId;
+  timeOfDay: TimeOfDay;
   ammo: number;
   reserve: number;
   magSize: number;

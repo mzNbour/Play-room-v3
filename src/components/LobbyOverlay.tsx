@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { normalizeRoomCode, roomDirectory } from '../game/network';
-import type { GameMode, PublicRoomListing, StageId } from '../game/types';
-import { STAGE_OPTIONS } from '../game/weaponsData';
+import type { GameMode, PublicRoomListing, StageId, TimeOfDay } from '../game/types';
+import { STAGE_OPTIONS, TIME_OF_DAY_LABELS, TIME_OF_DAY_OPTIONS } from '../game/weaponsData';
 
 interface LobbyOverlayProps {
   username: string;
@@ -25,6 +25,7 @@ interface LobbyOverlayProps {
     roomName: string;
     gameMode: GameMode;
     stageId: StageId;
+    timeOfDay: TimeOfDay;
     maxPlayers: number;
     scoreLimit: number;
   }) => void;
@@ -47,6 +48,7 @@ export function LobbyOverlay({
   const [roomName, setRoomName] = useState<string>('');
   const [gameMode, setGameMode] = useState<GameMode>('team');
   const [stageId, setStageId] = useState<StageId>('factory');
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('normal');
   const [maxPlayers, setMaxPlayers] = useState<number>(4);
   const [scoreLimit, setScoreLimit] = useState<number>(20);
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode);
@@ -205,6 +207,26 @@ export function LobbyOverlay({
                 </div>
               </div>
 
+              <div>
+                <div className="text-[11px] font-semibold text-slate-400 mb-1.5">ゲームタイム</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {TIME_OF_DAY_OPTIONS.map((tod) => (
+                    <button
+                      key={tod.id}
+                      type="button"
+                      onClick={() => setTimeOfDay(tod.id)}
+                      className={`py-1.5 px-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        timeOfDay === tod.id
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-[#1a1529] text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {tod.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 mb-1">
@@ -255,6 +277,7 @@ export function LobbyOverlay({
                   roomName: effectiveRoomName,
                   gameMode,
                   stageId,
+                  timeOfDay,
                   maxPlayers,
                   scoreLimit,
                 })
@@ -327,6 +350,14 @@ export function LobbyOverlay({
                         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="text-amber-300 font-bold">{stageLabel}</span>
+                            {rm.timeOfDay && rm.timeOfDay !== 'normal' && (
+                              <>
+                                <span className="text-slate-500">·</span>
+                                <span className="text-cyan-300 font-bold">
+                                  {TIME_OF_DAY_LABELS[rm.timeOfDay]}
+                                </span>
+                              </>
+                            )}
                             <span className="text-slate-500">·</span>
                             <span className="truncate text-slate-400">Host: {rm.hostName}</span>
                             <span className="text-slate-500">·</span>

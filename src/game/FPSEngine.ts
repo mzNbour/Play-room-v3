@@ -38,9 +38,11 @@ import type {
   StageId,
   StockId,
   TacticalId,
+  TimeOfDay,
   WeaponId,
   WeaponLoadout,
 } from './types';
+import { WeaponThumbnailRenderer } from './weaponThumbnails';
 import { createTacticalAssetKit, type TacticalAssetKit } from './tacticalModels';
 import { buildWeaponModel } from './weaponModels';
 import {
@@ -168,6 +170,10 @@ const _aimForward = new THREE.Vector3();
 const _aimToTarget = new THREE.Vector3();
 const _aimBestPos = new THREE.Vector3();
 const _aimCandidatePos = new THREE.Vector3();
+const _sparkVel = new THREE.Vector3();
+const _normalTmp = new THREE.Vector3();
+const _dawnTint = new THREE.Color(0xf2ab78);
+const _nightSky = new THREE.Color(0x091020);
 
 const EYE_HEIGHT = 1.68;
 const CROUCH_EYE_HEIGHT = 1.04;
@@ -307,6 +313,13 @@ export class FPSEngine {
   private sharedMats: Set<THREE.Material>;
   private stages: Record<StageId, RangeStage>;
   private stageId: StageId = 'factory';
+  private timeOfDay: TimeOfDay = 'normal';
+  private activeShootables: THREE.Object3D[] = [];
+  private rayTargetsScratch: THREE.Object3D[] = [];
+  private thumbRenderer: WeaponThumbnailRenderer | null = null;
+  private weaponThumbCache = new Map<string, string>();
+  private weaponThumbById: Partial<Record<WeaponId, string>> = {};
+  private onWeaponThumbnails?: (thumbs: Partial<Record<WeaponId, string>>) => void;
 
   private weaponPivot: THREE.Group;
   private supportHand: THREE.Group;
@@ -510,14 +523,14 @@ export class FPSEngine {
     this.renderer.toneMappingExposure = 1.16;
     const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isCoarsePointer ? 1.5 : 2)
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isCoarsePointer ? 1.0 : 1.5)
     );
     this.renderer.setSize(
       container.clientWidth || window.innerWidth,
       container.clientHeight || window.innerHeight
     );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -554,10 +567,11 @@ export class FPSEngine {
     this.scene.add(this.sunLight.target);
     if (!this.isSoftwareGl) {
       this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(2048, 2048);
+      const shadowSize = isCoarsePointer ? 512 : 1024;
+      this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
       this.sunLight.shadow.camera.near = 2;
-      this.sunLight.shadow.camera.far = 210;
-      const d = 85;
+      this.sunLight.shadow.camera.far = 175;
+      const d = 68;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
@@ -588,9 +602,25 @@ export class FPSEngine {
       shinjuku_ruins: createShinjukuStage(maxAniso),
       mountain: createMountainStage(maxAniso),
     };
-    for (const st of Object.values(this.stages)) {
+    for (const [id, st] of Object.entries(this.stages)) {
       st.group.visible = false;
       this.scene.add(st.group);
+      st.group.updateMatrixWorld(true);
+      if (id !== 'mountain') {
+        const dynamicAncestors = new Set<THREE.Object3D>();
+        for (const targetObj of st.targetMeta.keys()) {
+          let cur: THREE.Object3D | null = targetObj;
+          while (cur) {
+            dynamicAncestors.add(cur);
+            cur = cur.parent;
+          }
+        }
+        st.group.traverse((obj) => {
+          if (!dynamicAncestors.has(obj)) {
+            obj.matrixAutoUpdate = false;
+          }
+        });
+      }
     }
     this.syncTargetsVisibility();
 
@@ -645,6 +675,11 @@ export class FPSEngine {
     const startSpec = WEAPONS[this.currentWeaponId];
     this.weaponPos.set(...startSpec.hipPos);
     this.enterArmorySceneSetup();
+
+    this.thumbRenderer = new WeaponThumbnailRenderer(this.scene.environment);
+    for (const eqId of this.equippedWeapons) {
+      this.refreshWeaponThumbnail(eqId, false);
+    }
 
     // 9. Muzzle Flash & Light
     this.muzzleFlashGroup = new THREE.Group();
@@ -853,6 +888,38 @@ export class FPSEngine {
     this.onArmorySlotSelect = cb;
   }
 
+  public setOnWeaponThumbnails(
+    cb?: (thumbs: Partial<Record<WeaponId, string>>) => void
+  ): void {
+    this.onWeaponThumbnails = cb;
+    if (cb) {
+      cb({ ...this.weaponThumbById });
+    }
+  }
+
+  public getWeaponThumbnails(): Partial<Record<WeaponId, string>> {
+    return { ...this.weaponThumbById };
+  }
+
+  private refreshWeaponThumbnail(id: WeaponId, notify = true): void {
+    if (!this.thumbRenderer) return;
+    const state = this.weaponStates.get(id);
+    const model = this.weaponModels.get(id);
+    if (!state || !model) return;
+    const l = state.loadout;
+    const cacheKey = `${id}|${l.skin}|${l.optic}|${l.stock}|${l.grip}|${l.mag}|${l.muzzle}`;
+    let dataUrl = this.weaponThumbCache.get(cacheKey);
+    if (!dataUrl) {
+      this.resetWeaponSubPartTransforms(id, model);
+      dataUrl = this.thumbRenderer.capture(this.renderer, model.root);
+      this.weaponThumbCache.set(cacheKey, dataUrl);
+    }
+    this.weaponThumbById[id] = dataUrl;
+    if (notify) {
+      this.onWeaponThumbnails?.({ ...this.weaponThumbById });
+    }
+  }
+
   private clearMedkitDrops(): void {
     for (const item of this.medkitDropMeshes.values()) {
       this.medkitDropsGroup.remove(item.group);
@@ -997,11 +1064,21 @@ export class FPSEngine {
     this.remoteAvatars.clear();
   }
 
+  private rebuildActiveShootables(): void {
+    const st = this.rangeStage;
+    if (!this.roomSnapshot) {
+      this.activeShootables = st.shootables;
+    } else {
+      this.activeShootables = st.shootables.filter((o) => !st.targetMeta.has(o));
+    }
+  }
+
   private syncTargetsVisibility(): void {
     const soloOnly = !this.roomSnapshot;
     for (const st of Object.values(this.stages)) {
       st.setTargetsVisible(soloOnly);
     }
+    this.rebuildActiveShootables();
   }
 
   public setMultiplayerClient(client: MultiplayerClient | null): void {
@@ -1077,6 +1154,9 @@ export class FPSEngine {
 
     if (snapshot.stageId !== this.stageId) {
       this.setStage(snapshot.stageId);
+    }
+    if (snapshot.timeOfDay && snapshot.timeOfDay !== this.timeOfDay) {
+      this.setTimeOfDay(snapshot.timeOfDay);
     }
 
     this.syncMedkitDrops(snapshot.medkitDrops ?? []);
@@ -1385,7 +1465,7 @@ export class FPSEngine {
 
     this.syncTargetsVisibility();
     if (this.viewMode === 'fps') {
-      this.applyStageAtmosphere(stageId);
+      this.applyStageAtmosphere(stageId, this.timeOfDay);
       this.camera.position.copy(this.savedFpsCamPos);
       this.camera.quaternion.copy(this.savedFpsCamQuat);
     }
@@ -1394,12 +1474,25 @@ export class FPSEngine {
     this.emitHud(true);
   }
 
-  private applyStageAtmosphere(stageId: StageId): void {
+  public setTimeOfDay(timeOfDay: TimeOfDay): void {
+    if (this.timeOfDay === timeOfDay) return;
+    this.timeOfDay = timeOfDay;
+    if (this.viewMode === 'fps') {
+      this.applyStageAtmosphere(this.stageId, timeOfDay);
+    }
+    ballisticAudio.playMechanicalClick(860, 0.03, 0.12);
+    this.emitHud(true);
+  }
+
+  private applyStageAtmosphere(
+    stageId: StageId,
+    timeOfDay: TimeOfDay = this.timeOfDay
+  ): void {
     for (const [id, st] of Object.entries(this.stages)) {
       st.group.visible = id === stageId;
     }
 
-    const bgHex =
+    const baseBgHex =
       stageId === 'factory'
         ? FACTORY_BG
         : stageId === 'urban'
@@ -1411,9 +1504,7 @@ export class FPSEngine {
               : stageId === 'shinjuku_ruins'
                 ? SHINJUKU_RUINS_BG
                 : MOUNTAIN_BG;
-    this.scene.background = new THREE.Color(bgHex);
-    this.rangeFog.color.setHex(bgHex);
-    this.rangeFog.density =
+    const baseDensity =
       stageId === 'factory'
         ? 0.006
         : stageId === 'urban'
@@ -1425,9 +1516,63 @@ export class FPSEngine {
               : stageId === 'shinjuku_ruins'
                 ? 0.0026
                 : 0.0028;
+
+    const skyColor = new THREE.Color(baseBgHex);
+    if (timeOfDay === 'morning') {
+      if (stageId === 'factory') {
+        skyColor.setHex(0x282634);
+      } else {
+        skyColor.lerp(_dawnTint, 0.56);
+      }
+      this.rangeFog.density = baseDensity * 1.12;
+    } else if (timeOfDay === 'night') {
+      if (stageId === 'factory') {
+        skyColor.setHex(0x05070d);
+      } else {
+        skyColor.copy(_nightSky);
+        if (stageId === 'ruined_city') skyColor.setHex(0x0c101b);
+        else if (stageId === 'mountain') skyColor.setHex(0x070d1c);
+      }
+      this.rangeFog.density = baseDensity * 1.24;
+    } else {
+      this.rangeFog.density = baseDensity;
+    }
+
+    this.scene.background = skyColor;
+    this.rangeFog.color.copy(skyColor);
     this.scene.fog = this.rangeFog;
 
-    // Realistic per-stage natural lighting
+    if (timeOfDay === 'morning') {
+      this.renderer.toneMappingExposure = 1.14;
+      this.hemiLight.color.setHex(0xffdfbf);
+      this.hemiLight.groundColor.setHex(0x4b4259);
+      this.hemiLight.intensity = stageId === 'factory' ? 0.72 : 0.94;
+      this.sunLight.color.setHex(0xffb56b);
+      this.sunLight.intensity = stageId === 'factory' ? 1.85 : 2.55;
+      this.sunLight.position.set(62, 24, -22);
+      this.rimLight.color.setHex(0xc4b5fd);
+      this.rimLight.intensity = 0.55;
+      this.rimLight.position.set(-28, 18, 28);
+      return;
+    }
+
+    if (timeOfDay === 'night') {
+      this.renderer.toneMappingExposure = 1.08;
+      this.hemiLight.color.setHex(0x2d4268);
+      this.hemiLight.groundColor.setHex(0x0e1422);
+      this.hemiLight.intensity = stageId === 'factory' ? 0.55 : 0.68;
+      this.sunLight.color.setHex(0x8cb8ff);
+      this.sunLight.intensity = stageId === 'factory' ? 0.95 : 1.18;
+      this.sunLight.position.set(-36, 58, 22);
+      this.rimLight.color.setHex(0x60a5fa);
+      this.rimLight.intensity = 0.68;
+      this.rimLight.position.set(24, 16, -28);
+      return;
+    }
+
+    this.renderer.toneMappingExposure = 1.16;
+
+    // Realistic per-stage natural lighting (Normal)
     if (stageId === 'mountain') {
       this.hemiLight.color.setHex(0xdcf1ff);
       this.hemiLight.groundColor.setHex(0x3f5433);
@@ -1495,6 +1640,7 @@ export class FPSEngine {
     const model = this.weaponModels.get(this.currentWeaponId)!;
     const framing = getArmoryFraming(this.currentWeaponId);
 
+    this.renderer.toneMappingExposure = 1.16;
     this.scene.background = new THREE.Color(ARMORY_BG);
     this.scene.fog = null;
     this.hemiLight.color.setHex(0xdbeafe);
@@ -2136,6 +2282,7 @@ export class FPSEngine {
       this.equippedWeapons[otherIndex] = this.equippedWeapons[slotIndex];
     }
     this.equippedWeapons[slotIndex] = weaponId;
+    this.refreshWeaponThumbnail(weaponId);
     ballisticAudio.playMechanicalClick(920, 0.035, 0.14);
     this.emitHud(true);
   }
@@ -2281,7 +2428,7 @@ export class FPSEngine {
       currentModel.root.visible = !this.activeSlotIsTactical;
       this.tacticalHandGroup.visible = this.activeSlotIsTactical;
 
-      this.applyStageAtmosphere(this.stageId);
+      this.applyStageAtmosphere(this.stageId, this.timeOfDay);
 
       this.playerGroundY = Math.max(0, this.savedFpsCamPos.y - EYE_HEIGHT);
       this.camera.position.copy(this.savedFpsCamPos);
@@ -2510,6 +2657,9 @@ export class FPSEngine {
     }
 
     this.applyWeaponLoadout(weaponId);
+    if (this.equippedWeapons.includes(weaponId)) {
+      this.refreshWeaponThumbnail(weaponId);
+    }
     ballisticAudio.playMechanicalClick(960, 0.035, 0.14);
     this.emitHud(true);
   }
@@ -2755,18 +2905,20 @@ export class FPSEngine {
       THREE.MathUtils.lerp(hipSpread, adsSpread, adsFactor) +
       (1 - adsFactor) * this.spreadBoost * 0.35;
 
-    const remoteHitMeshes: THREE.Object3D[] = [];
+    const rayTargets = this.rayTargetsScratch;
+    rayTargets.length = 0;
+    const shootables = this.activeShootables;
+    for (let i = 0; i < shootables.length; i++) {
+      rayTargets.push(shootables[i]);
+    }
     for (const [pid, avatar] of this.remoteAvatars.entries()) {
       if (avatar.root.visible && !this.isTeammate(pid)) {
         avatar.root.updateMatrixWorld(true);
-        remoteHitMeshes.push(...avatar.hitMeshes);
+        for (let h = 0; h < avatar.hitMeshes.length; h++) {
+          rayTargets.push(avatar.hitMeshes[h]);
+        }
       }
     }
-    const visibleShootables = this.roomSnapshot
-      ? this.rangeStage.shootables.filter((o) => o.visible)
-      : this.rangeStage.shootables;
-    const rayTargets =
-      remoteHitMeshes.length > 0 ? [...visibleShootables, ...remoteHitMeshes] : visibleShootables;
 
     const pelletCount = spec.pellets ?? 1;
     const pelletHits = new Map<string, { body: number; head: number }>();
@@ -2797,8 +2949,8 @@ export class FPSEngine {
         hitPoint = hits[0].point;
         const hitObj = hits[0].object;
         const normal = hits[0].face?.normal
-          ? hits[0].face.normal.clone().transformDirection(hitObj.matrixWorld)
-          : _up.clone();
+          ? _normalTmp.copy(hits[0].face.normal).transformDirection(hitObj.matrixWorld)
+          : _normalTmp.copy(_up);
 
         const targetPlayerId = hitObj.userData?.playerId as string | undefined;
         if (targetPlayerId) {
@@ -2903,28 +3055,30 @@ export class FPSEngine {
     if (!spark) {
       const oldest = this.particles.shift();
       if (!oldest) return;
-      spark = oldest.mesh;
+      oldest.mesh.position.copy(pos);
+      oldest.mesh.scale.setScalar(1);
+      oldest.mesh.visible = true;
+      oldest.vel.copy(vel);
+      oldest.life = life;
+      this.particles.push(oldest);
+      return;
     }
     spark.position.copy(pos);
     spark.scale.setScalar(1);
     spark.visible = true;
-    this.particles.push({ mesh: spark, vel, life });
+    this.particles.push({ mesh: spark, vel: vel.clone(), life });
   }
 
   private spawnImpactSparks(point: THREE.Vector3, normal: THREE.Vector3): void {
     for (let i = 0; i < 4; i++) {
       const pos = _vecC.copy(point).addScaledVector(normal, 0.02);
-      const vel = normal
-        .clone()
-        .multiplyScalar(1.5 + Math.random() * 2.5)
-        .add(
-          new THREE.Vector3(
-            (Math.random() - 0.5) * 3,
-            Math.random() * 2.4,
-            (Math.random() - 0.5) * 3
-          )
-        );
-      this.spawnPooledSpark(pos, vel, 0.24 + Math.random() * 0.14);
+      _sparkVel
+        .copy(normal)
+        .multiplyScalar(1.5 + Math.random() * 2.5);
+      _sparkVel.x += (Math.random() - 0.5) * 3;
+      _sparkVel.y += Math.random() * 2.4;
+      _sparkVel.z += (Math.random() - 0.5) * 3;
+      this.spawnPooledSpark(pos, _sparkVel, 0.24 + Math.random() * 0.14);
     }
   }
 
@@ -4418,28 +4572,28 @@ export class FPSEngine {
 
     if (id === 'frag') {
       ballisticAudio.playExplosion(distToCam);
-      if (distToCam < 18) {
-        this.explosionShake = Math.max(this.explosionShake, Math.min(1.0, (18 - distToCam) / 14));
+      if (distToCam < 26) {
+        this.explosionShake = Math.max(this.explosionShake, Math.min(1.0, (26 - distToCam) / 18));
       }
 
-      this.spawnBlastFlash(pos, 0xff8a2b, 0.36, 3.3, 15);
+      this.spawnBlastFlash(pos, 0xff8a2b, 0.42, 5.2, 20);
 
       // Pooled shrapnel sparks (zero allocations)
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 18; i++) {
         const sparkPos = _vecC.copy(pos).addScaledVector(_up, 0.15);
-        const speed = 5 + Math.random() * 11;
+        const speed = 7 + Math.random() * 14;
         const theta = Math.random() * Math.PI * 2;
-        const elev = 0.2 + Math.random() * 1.1;
+        const elev = 0.18 + Math.random() * 1.1;
         const vel = new THREE.Vector3(
           Math.cos(theta) * Math.cos(elev) * speed,
-          Math.sin(elev) * speed + 2.5,
+          Math.sin(elev) * speed + 2.8,
           Math.sin(theta) * Math.cos(elev) * speed
         );
-        this.spawnPooledSpark(sparkPos, vel, 0.32 + Math.random() * 0.25);
+        this.spawnPooledSpark(sparkPos, vel, 0.36 + Math.random() * 0.28);
       }
 
-      // Subtle dark blast smoke wisps using pooled sprites
-      for (let i = 0; i < 2; i++) {
+      // Blast smoke wisps using pooled sprites
+      for (let i = 0; i < 3; i++) {
         while (this.smokePuffs.length >= 18) {
           const oldest = this.smokePuffs.shift();
           if (!oldest) break;
@@ -4451,27 +4605,27 @@ export class FPSEngine {
         if (!slot) break;
         const angle = Math.random() * Math.PI * 2;
         slot.sprite.position.set(
-          pos.x + Math.cos(angle) * (0.2 + Math.random() * 0.4),
-          pos.y + 0.55 + Math.random() * 0.35,
-          pos.z + Math.sin(angle) * (0.2 + Math.random() * 0.4)
+          pos.x + Math.cos(angle) * (0.4 + Math.random() * 0.9),
+          pos.y + 0.65 + Math.random() * 0.5,
+          pos.z + Math.sin(angle) * (0.4 + Math.random() * 0.9)
         );
-        const startScale = 0.7;
-        const peakScale = 1.9 + Math.random() * 0.6;
+        const startScale = 0.95;
+        const peakScale = 2.7 + Math.random() * 0.8;
         slot.sprite.scale.setScalar(startScale);
         slot.mat.color.setHex(0x4b5158);
-        slot.mat.opacity = 0.48;
+        slot.mat.opacity = 0.52;
         slot.mat.rotation = Math.random() * Math.PI * 2;
         slot.sprite.visible = true;
         this.smokePuffs.push({
           sprite: slot.sprite,
           mat: slot.mat,
           vel: new THREE.Vector3(
-            Math.cos(angle) * 0.35,
-            0.55 + Math.random() * 0.3,
-            Math.sin(angle) * 0.35
+            Math.cos(angle) * 0.5,
+            0.7 + Math.random() * 0.35,
+            Math.sin(angle) * 0.5
           ),
           age: 0,
-          maxAge: 1.8,
+          maxAge: 2.1,
           startScale,
           peakScale,
           rotSpeed: (Math.random() - 0.5) * 0.6,
@@ -4480,9 +4634,7 @@ export class FPSEngine {
 
       if (isLocal) {
         const radius = TACTICALS.frag.radius;
-        const visibleShootables = this.roomSnapshot
-          ? this.rangeStage.shootables.filter((o) => o.visible)
-          : this.rangeStage.shootables;
+        const visibleShootables = this.activeShootables;
 
         // Solo practice: trigger hits on shooting targets within blast radius
         if (!this.roomSnapshot) {
@@ -4502,8 +4654,8 @@ export class FPSEngine {
               this.lastHitZone = meta.kind;
               _vecA.setFromMatrixPosition(obj.matrixWorld);
               const tDist = _vecA.distanceTo(pos);
-              const falloff = Math.pow(Math.max(0, 1 - tDist / radius), 1.2);
-              const damage = Math.max(10, Math.round(TACTICALS.frag.maxDamage * falloff));
+              const falloff = Math.pow(Math.max(0, 1 - tDist / radius), 1.15);
+              const damage = Math.max(12, Math.round(TACTICALS.frag.maxDamage * falloff));
               this.pushDamagePopup(damage, false, false, _vecA);
             }
           }
@@ -4529,8 +4681,8 @@ export class FPSEngine {
           }
           if (blocked) continue;
 
-          const falloff = Math.pow(Math.max(0, 1 - dist / radius), 1.2);
-          const damage = Math.max(10, Math.round(TACTICALS.frag.maxDamage * falloff));
+          const falloff = Math.pow(Math.max(0, 1 - dist / radius), 1.15);
+          const damage = Math.max(12, Math.round(TACTICALS.frag.maxDamage * falloff));
           this.mpClient?.sendTacticalHitClaim(targetId, 'frag', damage);
         }
       }
@@ -4544,13 +4696,13 @@ export class FPSEngine {
         this.smokeClouds.shift();
       }
       this.smokeClouds.push({
-        pos: pos.clone().addScaledVector(_up, 1.35),
+        pos: pos.clone().addScaledVector(_up, 1.55),
         life: duration,
         maxLife: duration,
         radius: TACTICALS.smoke.radius,
       });
 
-      const puffCount = 6;
+      const puffCount = 7;
       for (let i = 0; i < puffCount; i++) {
         while (this.smokePuffs.length >= 18) {
           const oldest = this.smokePuffs.shift();
@@ -4562,15 +4714,15 @@ export class FPSEngine {
         const slot = this.smokeSpritePool.pop();
         if (!slot) break;
         const angle = (i / puffCount) * Math.PI * 2 + Math.random() * 0.4;
-        const spreadR = i === 0 ? 0 : 0.65 + Math.random() * 1.65;
-        const hOff = 0.8 + Math.random() * 1.55;
+        const spreadR = i === 0 ? 0 : 1.0 + Math.random() * 2.8;
+        const hOff = 0.9 + Math.random() * 1.9;
         slot.sprite.position.set(
           pos.x + Math.cos(angle) * spreadR,
           pos.y + hOff,
           pos.z + Math.sin(angle) * spreadR
         );
-        const startScale = 0.75;
-        const peakScale = 2.35 + Math.random() * 0.75;
+        const startScale = 0.95;
+        const peakScale = 3.4 + Math.random() * 1.1;
         slot.sprite.scale.setScalar(startScale);
         slot.mat.color.setHex(i % 2 === 0 ? 0xd2dae2 : 0xc0cad4);
         slot.mat.opacity = 0.25;
@@ -4581,9 +4733,9 @@ export class FPSEngine {
           sprite: slot.sprite,
           mat: slot.mat,
           vel: new THREE.Vector3(
-            Math.cos(angle) * (0.2 + Math.random() * 0.18),
-            0.1 + Math.random() * 0.12,
-            Math.sin(angle) * (0.2 + Math.random() * 0.18)
+            Math.cos(angle) * (0.28 + Math.random() * 0.24),
+            0.12 + Math.random() * 0.14,
+            Math.sin(angle) * (0.28 + Math.random() * 0.24)
           ),
           age: 0,
           maxAge: duration * (0.9 + Math.random() * 0.14),
@@ -4598,9 +4750,7 @@ export class FPSEngine {
     // Flashbang ('flash')
     let flashIntensity = 0;
     if (this.viewMode === 'fps' && distToCam < TACTICALS.flash.radius) {
-      const visibleShootables = this.roomSnapshot
-        ? this.rangeStage.shootables.filter((o) => o.visible)
-        : this.rangeStage.shootables;
+      const visibleShootables = this.activeShootables;
 
       _rayOrigin.copy(pos).addScaledVector(_up, 0.2);
       _rayDir.copy(this.camera.position).sub(_rayOrigin);
@@ -4618,11 +4768,11 @@ export class FPSEngine {
         const camForward = _vecA.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
         const dirToFlash = _vecB.copy(pos).sub(this.camera.position).normalize();
         const dot = camForward.dot(dirToFlash);
-        const facingMult = dot > 0.25 ? 1.0 : dot > -0.15 ? 0.55 : 0.26;
+        const facingMult = dot > 0.25 ? 1.0 : dot > -0.15 ? 0.6 : 0.32;
         const distMult = THREE.MathUtils.clamp(1 - distToCam / TACTICALS.flash.radius, 0, 1);
-        flashIntensity = THREE.MathUtils.clamp(distMult * 1.38 * facingMult, 0, 1);
-      } else if (distToCam < 3.4) {
-        flashIntensity = 0.16;
+        flashIntensity = THREE.MathUtils.clamp(distMult * 1.45 * facingMult, 0, 1);
+      } else if (distToCam < 5.0) {
+        flashIntensity = 0.2;
       }
     }
 
@@ -4632,7 +4782,7 @@ export class FPSEngine {
       this.emitHud(true);
     }
 
-    this.spawnBlastFlash(pos, 0xffffff, 0.22, 2.2, 20);
+    this.spawnBlastFlash(pos, 0xffffff, 0.26, 3.4, 26);
   }
 
   private clearTacticalEffects(): void {
@@ -5100,6 +5250,10 @@ export class FPSEngine {
     this.onHudUpdate({
       weaponId: this.currentWeaponId,
       equippedWeapons: [...this.equippedWeapons] as [WeaponId, WeaponId],
+      equippedAmmo: [
+        this.weaponStates.get(this.equippedWeapons[0])?.ammo ?? 0,
+        this.weaponStates.get(this.equippedWeapons[1])?.ammo ?? 0,
+      ],
       equippedTactical: this.equippedTactical,
       activeSlotIsTactical: this.activeSlotIsTactical,
       tacticalAmmo: this.tacticalAmmo,
@@ -5109,6 +5263,7 @@ export class FPSEngine {
       damageFlashAlpha: this.damageFlashAlpha,
       damageNumbers: this.damagePopups.map((d) => ({ ...d })),
       stageId: this.stageId,
+      timeOfDay: this.timeOfDay,
       ammo: state.ammo,
       reserve: this.getWeaponReserveCount(this.currentWeaponId),
       magSize: getEffectiveMagSize(spec, state.loadout.mag),
@@ -5242,23 +5397,6 @@ export class FPSEngine {
     };
   }
 
-  private afterDraw(cb: () => void): void {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    const poll = () => {
-      if (this.disposed) return;
-      const status = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-      if (status === gl.UNSIGNALED) {
-        this.frameId = window.setTimeout(poll, 5);
-      } else {
-        if (sync) gl.deleteSync(sync);
-        this.frameId = window.setTimeout(cb, 16);
-      }
-    };
-    this.frameId = window.setTimeout(poll, 5);
-  }
-
   private updateAimAssist(dt: number): void {
     if (this.recentLookTimer > 0) {
       this.recentLookTimer = Math.max(0, this.recentLookTimer - dt);
@@ -5360,10 +5498,7 @@ export class FPSEngine {
       _rayDir.copy(_aimBestPos).sub(_rayOrigin).normalize();
       this.raycaster.set(_rayOrigin, _rayDir);
       this.raycaster.far = Math.max(0.2, bestDist - 0.35);
-      const visibleShootables = this.roomSnapshot
-        ? this.rangeStage.shootables.filter((o) => o.visible)
-        : this.rangeStage.shootables;
-      const hits = this.raycaster.intersectObjects(visibleShootables, false);
+      const hits = this.raycaster.intersectObjects(this.activeShootables, false);
       this.aimAssistLosValid =
         hits.length === 0 || (!this.roomSnapshot && this.rangeStage.targetMeta.has(hits[0].object));
     }
@@ -5515,20 +5650,15 @@ export class FPSEngine {
     }
 
     this.renderer.render(this.scene, this.camera);
-
-    if (this.isSoftwareGl) {
-      this.afterDraw(this.tick);
-    } else {
-      this.frameId = requestAnimationFrame(this.tick);
-    }
+    this.frameId = requestAnimationFrame(this.tick);
   };
 
   public dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
-    clearTimeout(this.frameId);
     this.unbindEvents();
     this.controls.dispose();
+    this.thumbRenderer?.dispose();
     this.clearRemoteAvatars();
     this.clearMedkitDrops();
     this.clearTacticalEffects();

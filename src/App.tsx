@@ -27,6 +27,7 @@ import type {
   StageId,
   StockId,
   TacticalId,
+  TimeOfDay,
   WeaponId,
   WeaponLoadout,
 } from './game/types';
@@ -37,6 +38,7 @@ const USERNAME_STORAGE_KEY = 'tactical_range_username_v1';
 const INITIAL_HUD: HudSnapshot = {
   weaponId: 'm4',
   equippedWeapons: ['m4', 'glock17'],
+  equippedAmmo: [30, 17],
   equippedTactical: 'frag',
   activeSlotIsTactical: false,
   tacticalAmmo: 10,
@@ -60,6 +62,7 @@ const INITIAL_HUD: HudSnapshot = {
   isPointerLocked: false,
   viewMode: 'armory',
   stageId: 'factory',
+  timeOfDay: 'normal',
   explodedView: true,
   spreadAngle: 0.018,
   lastHitDistance: null,
@@ -110,6 +113,7 @@ export default function App() {
   const mpClientRef = useRef<MultiplayerClient | null>(null);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
+  const [weaponThumbnails, setWeaponThumbnails] = useState<Partial<Record<WeaponId, string>>>({});
   const [activeSlot, setActiveSlot] = useState<AttachmentSlot>('skin');
   const [muted, setMuted] = useState(false);
   const [sensitivity, setSensitivity] = useState<number>(loadSavedSensitivity);
@@ -139,6 +143,9 @@ export default function App() {
       engine.setPreferTouchMode(mobileControlsEnabled);
       engine.setOnArmorySlotSelect((slot) => {
         setActiveSlot(slot);
+      });
+      engine.setOnWeaponThumbnails((thumbs) => {
+        setWeaponThumbnails(thumbs);
       });
       engineRef.current = engine;
       return () => {
@@ -214,6 +221,7 @@ export default function App() {
       roomName: string;
       gameMode: GameMode;
       stageId: StageId;
+      timeOfDay: TimeOfDay;
       maxPlayers: number;
       scoreLimit: number;
     }) => {
@@ -227,12 +235,14 @@ export default function App() {
           roomName: opts.roomName,
           gameMode: opts.gameMode,
           stageId: opts.stageId,
+          timeOfDay: opts.timeOfDay,
           maxPlayers: opts.maxPlayers,
           scoreLimit: opts.scoreLimit,
           callbacks: makeCallbacks(),
         });
         mpClientRef.current = client;
         engineRef.current?.setStage(opts.stageId);
+        engineRef.current?.setTimeOfDay(opts.timeOfDay);
         engineRef.current?.setMultiplayerClient(client);
         setShowLobby(false);
       } catch (err) {
@@ -357,6 +367,17 @@ export default function App() {
       return;
     }
     engineRef.current?.setStage(stageId);
+  }, []);
+
+  const handleSelectTimeOfDay = useCallback((timeOfDay: TimeOfDay) => {
+    if (mpClientRef.current) {
+      if (mpClientRef.current.isHost) {
+        mpClientRef.current.setTimeOfDayAsHost(timeOfDay);
+        engineRef.current?.setTimeOfDay(timeOfDay);
+      }
+      return;
+    }
+    engineRef.current?.setTimeOfDay(timeOfDay);
   }, []);
 
   const handleEnterRange = useCallback(() => {
@@ -490,6 +511,7 @@ export default function App() {
           onSetEquippedSlot={handleSetEquippedSlot}
           onSelectTactical={handleSelectTactical}
           onSelectStage={handleSelectStage}
+          onSelectTimeOfDay={handleSelectTimeOfDay}
           onSetAttachment={handleSetAttachment}
           onToggleExplodedView={handleToggleExplodedView}
           onEnterRange={handleEnterRange}
@@ -506,6 +528,7 @@ export default function App() {
       {!showLobby && (
         <HUD
           hud={hud}
+          weaponThumbnails={weaponThumbnails}
           mobileControlsEnabled={mobileControlsEnabled}
           sensitivity={sensitivity}
           muted={muted}
