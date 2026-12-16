@@ -37,7 +37,7 @@ function createNameplateTexture(
 
   const shieldFrac = Math.max(0, Math.min(1, shield / 50));
   if (shieldFrac > 0) {
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.fillRect(24, 39, 208, 6);
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(24, 39, Math.round(208 * shieldFrac), 6);
@@ -683,7 +683,13 @@ export class RemotePlayerAvatar {
     const key = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${Math.ceil(shield)}|${relation ?? 'none'}`;
     if (key !== this.lastLabelKey) {
       this.lastLabelKey = key;
-      const newTex = createNameplateTexture(state.name, state.color, state.hp, shield, relation);
+      const newTex = createNameplateTexture(
+        state.name,
+        state.color,
+        state.hp,
+        shield,
+        relation
+      );
       (this.nameplateSprite.material as THREE.SpriteMaterial).map = newTex;
       (this.nameplateSprite.material as THREE.SpriteMaterial).needsUpdate = true;
       this.nameplateTex.dispose();

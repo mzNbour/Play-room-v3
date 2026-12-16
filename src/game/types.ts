@@ -181,7 +181,9 @@ export type StageId =
   | 'flat'
   | 'abandoned_factory'
   | 'ruined_city'
-  | 'military_base';
+  | 'military_base'
+  | 'shinjuku_ruins'
+  | 'mountain';
 
 export type GameMode = 'ffa' | 'team';
 export type TeamId = 'red' | 'blue';

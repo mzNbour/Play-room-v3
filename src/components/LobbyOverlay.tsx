@@ -167,8 +167,8 @@ export function LobbyOverlay({
                         : 'bg-[#1a1529] text-slate-300 hover:bg-white/10'
                     }`}
                   >
-                    <Shield className="w-3.5 h-3.5" />
-                    <span>チーム戦 (赤 vs 青)</span>
+                    <Shield className="w-3.5 h-3.5 shrink-0" />
+                    <span>チーム戦</span>
                   </button>
                   <button
                     type="button"
@@ -179,21 +179,21 @@ export function LobbyOverlay({
                         : 'bg-[#1a1529] text-slate-300 hover:bg-white/10'
                     }`}
                   >
-                    <Swords className="w-3.5 h-3.5" />
-                    <span>個人戦 (FFA)</span>
+                    <Swords className="w-3.5 h-3.5 shrink-0" />
+                    <span>個人戦</span>
                   </button>
                 </div>
               </div>
 
               <div>
                 <div className="text-[11px] font-semibold text-slate-400 mb-1.5">ステージ</div>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {STAGE_OPTIONS.map((st) => (
                     <button
                       key={st.id}
                       type="button"
                       onClick={() => setStageId(st.id)}
-                      className={`py-1.5 px-1 rounded-md text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`py-1.5 px-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         stageId === st.id
                           ? 'bg-[#4fd1c5] text-slate-950'
                           : 'bg-[#1a1529] text-slate-300 hover:bg-white/10'
@@ -216,10 +216,14 @@ export function LobbyOverlay({
                     onChange={(e) => setMaxPlayers(Number(e.target.value))}
                     className="w-full bg-[#1a1529] border border-white/15 rounded-md px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[#4fd1c5]"
                   >
-                    <option value={2}>{gameMode === 'team' ? '2人 (1v1)' : '2人 (1v1)'}</option>
+                    <option value={2}>2人 (1v1)</option>
                     {gameMode === 'ffa' && <option value={3}>3人 (個人戦)</option>}
-                    <option value={4}>{gameMode === 'team' ? '4人 (2v2)' : '4人 (個人戦)'}</option>
-                    <option value={6}>{gameMode === 'team' ? '6人 (3v3)' : '6人 (個人戦)'}</option>
+                    <option value={4}>
+                      {gameMode === 'team' ? '4人 (2v2)' : '4人 (個人戦)'}
+                    </option>
+                    <option value={6}>
+                      {gameMode === 'team' ? '6人 (3v3)' : '6人 (個人戦)'}
+                    </option>
                   </select>
                 </div>
 
@@ -383,10 +387,13 @@ export function LobbyOverlay({
 
         {/* Footer Note */}
         <div className="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>ルームを押すだけで参加可能（個人戦・チーム戦対応）</span>
-          <span className="font-mono-tabular">PC: WASD/Shift/R · スマホ: 画面タッチ操作対応</span>
+          <span>チーム戦・個人戦対応（新宿廃駅ほか全7ステージ）</span>
+          <span className="font-mono-tabular">
+            PC: WASD/Shift/Ctrl/1-3 · スマホ: 画面タッチ操作対応
+          </span>
         </div>
       </div>
     </div>
   );
 }
+

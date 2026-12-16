@@ -10,6 +10,120 @@ const RADAR_RANGE_METERS = 30;
 const TEAM_RED_COLOR = '#ef4444';
 const TEAM_BLUE_COLOR = '#3b9eff';
 
+function drawArenaGeometry(
+  ctx: CanvasRenderingContext2D,
+  data: MinimapFrameData,
+  invScale: number
+): void {
+  const { bounds } = data;
+  const bw = bounds.maxX - bounds.minX;
+  const bd = bounds.maxZ - bounds.minZ;
+  const isMountain = data.stageId === 'mountain';
+  ctx.fillStyle = isMountain ? '#48663a' : '#756d63';
+  ctx.fillRect(bounds.minX, bounds.minZ, bw, bd);
+
+  if (isMountain) {
+    // Draw alpine stream ribbon across mountain valley
+    ctx.save();
+    ctx.strokeStyle = '#2c7e8c';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let x = bounds.minX; x <= bounds.maxX - 4; x += 4) {
+      const z = -21.0 + Math.sin(x * 0.07) * 3.6;
+      if (x === bounds.minX) ctx.moveTo(x, z);
+      else ctx.lineTo(x, z);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Elevated catwalks / platforms / ramps / bridges
+  for (let i = 0; i < data.surfaces.length; i++) {
+    const s = data.surfaces[i];
+    if (s.maxY <= 0.25) continue;
+    // Skip the whole-mountain terrain surface slab so it doesn't cover structures
+    if (isMountain && s.maxX - s.minX > 80) continue;
+    const sw = s.maxX - s.minX;
+    const sd = s.maxZ - s.minZ;
+    if (sw <= 0.1 || sd <= 0.1) continue;
+    ctx.fillStyle = isMountain ? '#8c7256' : '#8b8275';
+    ctx.strokeStyle = 'rgba(218, 210, 196, 0.45)';
+    ctx.lineWidth = 0.85 * invScale;
+    if (s.yaw) {
+      ctx.save();
+      ctx.translate((s.minX + s.maxX) * 0.5, (s.minZ + s.maxZ) * 0.5);
+      ctx.rotate(-s.yaw);
+      ctx.fillRect(-sw * 0.5, -sd * 0.5, sw, sd);
+      ctx.strokeRect(-sw * 0.5, -sd * 0.5, sw, sd);
+      ctx.restore();
+    } else {
+      ctx.fillRect(s.minX, s.minZ, sw, sd);
+      ctx.strokeRect(s.minX, s.minZ, sw, sd);
+    }
+  }
+
+  // Tall walls & buildings
+  for (let i = 0; i < data.colliders.length; i++) {
+    const c = data.colliders[i];
+    if (c.minY >= 1.8 || c.maxY < 2.6) continue;
+    const cw = c.maxX - c.minX;
+    const cd = c.maxZ - c.minZ;
+    if (cw <= 0.05 || cd <= 0.05) continue;
+    ctx.fillStyle = '#7a4b13';
+    ctx.strokeStyle = '#b9b0a1';
+    ctx.lineWidth = 1.05 * invScale;
+    if (c.radius !== undefined) {
+      ctx.beginPath();
+      ctx.arc((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5, c.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (c.yaw) {
+      ctx.save();
+      ctx.translate((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5);
+      ctx.rotate(-c.yaw);
+      ctx.fillRect(-cw * 0.5, -cd * 0.5, cw, cd);
+      ctx.strokeRect(-cw * 0.5, -cd * 0.5, cw, cd);
+      ctx.restore();
+    } else {
+      ctx.fillRect(c.minX, c.minZ, cw, cd);
+      ctx.strokeRect(c.minX, c.minZ, cw, cd);
+    }
+  }
+
+  // Low & medium cover, pillars, barriers
+  for (let i = 0; i < data.colliders.length; i++) {
+    const c = data.colliders[i];
+    if (c.minY >= 1.8 || c.maxY >= 2.6) continue;
+    const cw = c.maxX - c.minX;
+    const cd = c.maxZ - c.minZ;
+    if (cw <= 0.05 || cd <= 0.05) continue;
+    ctx.fillStyle = '#331c07';
+    ctx.strokeStyle = 'rgba(130, 96, 56, 0.55)';
+    ctx.lineWidth = 0.65 * invScale;
+    if (c.radius !== undefined) {
+      ctx.beginPath();
+      ctx.arc((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5, c.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (c.yaw) {
+      ctx.save();
+      ctx.translate((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5);
+      ctx.rotate(-c.yaw);
+      ctx.fillRect(-cw * 0.5, -cd * 0.5, cw, cd);
+      ctx.strokeRect(-cw * 0.5, -cd * 0.5, cw, cd);
+      ctx.restore();
+    } else {
+      ctx.fillRect(c.minX, c.minZ, cw, cd);
+      ctx.strokeRect(c.minX, c.minZ, cw, cd);
+    }
+  }
+
+  ctx.strokeStyle = '#c4bbb0';
+  ctx.lineWidth = 1.6 * invScale;
+  ctx.strokeRect(bounds.minX, bounds.minZ, bw, bd);
+}
+
 export function Minimap({ room, getMinimapData }: MinimapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const roomRef = useRef<RoomSnapshot | null>(room);
@@ -24,10 +138,15 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
     const draw = () => {
       rafId = requestAnimationFrame(draw);
       const canvas = canvasRef.current;
-      if (!canvas) return;
-
       const data = getterRef.current();
-      if (!data) return;
+      if (!canvas || !data) return;
+
+      const curRoom = roomRef.current;
+      const isTeamMode = curRoom?.gameMode === 'team';
+      const localPlayerState = curRoom?.players.find((pl) => pl.id === curRoom.localPlayerId);
+      const localTeam = localPlayerState?.team ?? null;
+      const localArrowColor =
+        isTeamMode && localTeam === 'red' ? TEAM_RED_COLOR : TEAM_BLUE_COLOR;
 
       const rect = canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
@@ -54,115 +173,22 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, size, size);
 
-      // Clip everything inside circular radar
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.clip();
 
-      // 1. Deep warm-brown outer backdrop (outside playable arena)
-      ctx.fillStyle = '#3b250b';
+      ctx.fillStyle = data.stageId === 'mountain' ? '#24361d' : '#3b250b';
       ctx.fillRect(0, 0, size, size);
 
-      // 2. Transform into player-centered, camera-yaw-rotated world coordinates
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(data.playerYaw);
       ctx.scale(pxPerMeter, pxPerMeter);
       ctx.translate(-data.playerX, -data.playerZ);
 
-      // Playable ground bounds
-      const { bounds } = data;
-      const bw = bounds.maxX - bounds.minX;
-      const bd = bounds.maxZ - bounds.minZ;
-      ctx.fillStyle = '#756d63';
-      ctx.fillRect(bounds.minX, bounds.minZ, bw, bd);
+      drawArenaGeometry(ctx, data, invScale);
 
-      // Elevated catwalks / platforms / ramps
-      for (let i = 0; i < data.surfaces.length; i++) {
-        const s = data.surfaces[i];
-        if (s.maxY <= 0.25) continue;
-        const sw = s.maxX - s.minX;
-        const sd = s.maxZ - s.minZ;
-        if (sw <= 0.1 || sd <= 0.1) continue;
-        ctx.fillStyle = '#8b8275';
-        ctx.strokeStyle = 'rgba(218, 210, 196, 0.45)';
-        ctx.lineWidth = 0.85 * invScale;
-        if (s.yaw) {
-          ctx.save();
-          ctx.translate((s.minX + s.maxX) * 0.5, (s.minZ + s.maxZ) * 0.5);
-          ctx.rotate(-s.yaw);
-          ctx.fillRect(-sw * 0.5, -sd * 0.5, sw, sd);
-          ctx.strokeRect(-sw * 0.5, -sd * 0.5, sw, sd);
-          ctx.restore();
-        } else {
-          ctx.fillRect(s.minX, s.minZ, sw, sd);
-          ctx.strokeRect(s.minX, s.minZ, sw, sd);
-        }
-      }
-
-      // Tall walls & buildings (tan/ochre blocks with light edges)
-      for (let i = 0; i < data.colliders.length; i++) {
-        const c = data.colliders[i];
-        if (c.minY >= 1.8 || c.maxY < 2.6) continue;
-        const cw = c.maxX - c.minX;
-        const cd = c.maxZ - c.minZ;
-        if (cw <= 0.05 || cd <= 0.05) continue;
-        ctx.fillStyle = '#7a4b13';
-        ctx.strokeStyle = '#b9b0a1';
-        ctx.lineWidth = 1.15 * invScale;
-        if (c.radius !== undefined) {
-          ctx.beginPath();
-          ctx.arc((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5, c.radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        } else if (c.yaw) {
-          ctx.save();
-          ctx.translate((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5);
-          ctx.rotate(-c.yaw);
-          ctx.fillRect(-cw * 0.5, -cd * 0.5, cw, cd);
-          ctx.strokeRect(-cw * 0.5, -cd * 0.5, cw, cd);
-          ctx.restore();
-        } else {
-          ctx.fillRect(c.minX, c.minZ, cw, cd);
-          ctx.strokeRect(c.minX, c.minZ, cw, cd);
-        }
-      }
-
-      // Low & medium cover, pillars, barriers (dark espresso blocks)
-      for (let i = 0; i < data.colliders.length; i++) {
-        const c = data.colliders[i];
-        if (c.minY >= 1.8 || c.maxY >= 2.6) continue;
-        const cw = c.maxX - c.minX;
-        const cd = c.maxZ - c.minZ;
-        if (cw <= 0.05 || cd <= 0.05) continue;
-        ctx.fillStyle = '#331c07';
-        ctx.strokeStyle = 'rgba(130, 96, 56, 0.55)';
-        ctx.lineWidth = 0.65 * invScale;
-        if (c.radius !== undefined) {
-          ctx.beginPath();
-          ctx.arc((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5, c.radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        } else if (c.yaw) {
-          ctx.save();
-          ctx.translate((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5);
-          ctx.rotate(-c.yaw);
-          ctx.fillRect(-cw * 0.5, -cd * 0.5, cw, cd);
-          ctx.strokeRect(-cw * 0.5, -cd * 0.5, cw, cd);
-          ctx.restore();
-        } else {
-          ctx.fillRect(c.minX, c.minZ, cw, cd);
-          ctx.strokeRect(c.minX, c.minZ, cw, cd);
-        }
-      }
-
-      // Arena perimeter wall outline
-      ctx.strokeStyle = '#c4bbb0';
-      ctx.lineWidth = 1.6 * invScale;
-      ctx.strokeRect(bounds.minX, bounds.minZ, bw, bd);
-
-      // Solo practice targets (amber markers)
-      if (!roomRef.current && data.soloTargets.length > 0) {
+      if (!curRoom && data.soloTargets.length > 0) {
         const markerR = Math.max(2.3, size * 0.02) * invScale;
         for (let i = 0; i < data.soloTargets.length; i++) {
           const t = data.soloTargets[i];
@@ -176,18 +202,8 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
         }
       }
 
-      ctx.restore(); // end world transform
+      ctx.restore();
 
-      // 3. Determine local & enemy team colors
-      const curRoom = roomRef.current;
-      const isTeamMode = curRoom?.gameMode === 'team';
-      const localPlayerState = curRoom?.players.find((pl) => pl.id === curRoom.localPlayerId);
-      const localTeam = localPlayerState?.team ?? null;
-
-      const localArrowColor =
-        isTeamMode && localTeam === 'red' ? TEAM_RED_COLOR : TEAM_BLUE_COLOR;
-
-      // 4. Draw remote players in rotated screen-space (hide any outside the circular radar)
       if (curRoom && data.remotePlayers.length > 0) {
         const cosY = Math.cos(data.playerYaw);
         const sinY = Math.sin(data.playerYaw);
@@ -209,13 +225,9 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
           let dotColor: string;
           let strokeColor: string;
           if (isTeamMode) {
-            if (rp.team === 'red') {
-              dotColor = TEAM_RED_COLOR;
-            } else if (rp.team === 'blue') {
-              dotColor = TEAM_BLUE_COLOR;
-            } else {
-              dotColor = rp.relation === 'ally' ? localArrowColor : TEAM_RED_COLOR;
-            }
+            if (rp.team === 'red') dotColor = TEAM_RED_COLOR;
+            else if (rp.team === 'blue') dotColor = TEAM_BLUE_COLOR;
+            else dotColor = rp.relation === 'ally' ? localArrowColor : TEAM_RED_COLOR;
             strokeColor = rp.relation === 'ally' ? '#ffffff' : '#18181b';
           } else {
             dotColor = TEAM_RED_COLOR;
@@ -234,14 +246,12 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
         }
       }
 
-      // 5. Subtle circular inner edge shading
       const rimGrad = ctx.createRadialGradient(cx, cy, radius * 0.78, cx, cy, radius);
       rimGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
       rimGrad.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
       ctx.fillStyle = rimGrad;
       ctx.fillRect(0, 0, size, size);
 
-      // 6. Local Player Center Triangle (pointing straight up in facing direction)
       const triSize = size < 130 ? 5.8 : 7.5;
       ctx.beginPath();
       ctx.moveTo(cx, cy - triSize * 1.15);
@@ -267,7 +277,10 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
 
   return (
     <div className="pointer-events-none flex flex-col items-center gap-1">
-      <div className="relative w-[104px] h-[104px] sm:w-[160px] sm:h-[160px] rounded-full border-2 border-[#d4cbbd]/85 shadow-[0_4px_18px_rgba(0,0,0,0.65)] overflow-hidden bg-[#3b250b]">
+      <div
+        className="relative w-[104px] h-[104px] sm:w-[160px] sm:h-[160px] rounded-full border-2 border-[#d4cbbd]/85 shadow-[0_4px_18px_rgba(0,0,0,0.65)] overflow-hidden bg-[#3b250b]"
+        aria-label="ミニマップ"
+      >
         <canvas ref={canvasRef} className="w-full h-full block" />
       </div>
       {isTeam && (

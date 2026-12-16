@@ -813,7 +813,7 @@ export class MultiplayerClient {
       });
     });
 
-    this.callbacks.onSpawn(firstSpawn);
+    this.callbacks.onSpawn(STAGE_SPAWNS[this.stageId][0]);
     this.broadcastSnapshot();
     this.publishListing();
 
@@ -936,6 +936,7 @@ export class MultiplayerClient {
       yaw: p.yaw,
       pitch: p.pitch,
     }));
+
     return {
       roomCode: this.roomCode,
       roomName: this.roomName,
@@ -964,9 +965,15 @@ export class MultiplayerClient {
 
   private applyDamage(
     target: HostInternalPlayer,
-    dmg: number
-  ): { hitShield: boolean; shieldBroken: boolean } {
+    rawDmg: number,
+    bypassShield = false
+  ): { hitShield: boolean; shieldBroken: boolean; actualDmg: number } {
     target.lastDamagedAt = Date.now();
+    const dmg = rawDmg;
+    if (bypassShield) {
+      target.hp = Math.max(0, target.hp - dmg);
+      return { hitShield: false, shieldBroken: false, actualDmg: dmg };
+    }
     const prevShield = target.shield;
     const hitShield = prevShield > 0;
     let remaining = dmg;
@@ -979,7 +986,15 @@ export class MultiplayerClient {
     if (remaining > 0) {
       target.hp = Math.max(0, target.hp - remaining);
     }
-    return { hitShield, shieldBroken };
+    return { hitShield, shieldBroken, actualDmg: dmg };
+  }
+
+  private applyDamageLegacy(
+    target: HostInternalPlayer,
+    dmg: number
+  ): { hitShield: boolean; shieldBroken: boolean } {
+    const res = this.applyDamage(target, dmg, false);
+    return { hitShield: res.hitShield, shieldBroken: res.shieldBroken };
   }
 
   private applyKillScoring(
@@ -1166,6 +1181,9 @@ export class MultiplayerClient {
       const attacker = this.hostPlayers.get(msg.attackerId);
       const target = this.hostPlayers.get(msg.targetId);
       if (!attacker || !target || !target.alive || target.inArmory) return;
+
+      const dmg = Math.max(1, Math.min(82, Math.round(msg.damage)));
+
       if (
         this.gameMode === 'team' &&
         attacker.team &&
@@ -1175,8 +1193,7 @@ export class MultiplayerClient {
         return;
       }
 
-      const dmg = Math.max(1, Math.min(82, Math.round(msg.damage)));
-      const { hitShield, shieldBroken } = this.applyDamage(target, dmg);
+      const { hitShield, shieldBroken } = this.applyDamageLegacy(target, dmg);
       const isKill = target.hp <= 0;
 
       this.sendToPlayer(attacker.id, {
@@ -1211,14 +1228,6 @@ export class MultiplayerClient {
       const attacker = this.hostPlayers.get(msg.attackerId);
       const target = this.hostPlayers.get(msg.targetId);
       if (!attacker || !target || !attacker.alive || !target.alive || target.inArmory) return;
-      if (
-        this.gameMode === 'team' &&
-        attacker.team &&
-        attacker.team === target.team &&
-        attacker.id !== target.id
-      ) {
-        return;
-      }
 
       const dmgSpec = WEAPON_DAMAGE[msg.weaponId];
       const maxPellets = WEAPONS[msg.weaponId]?.pellets ?? 1;
@@ -1229,7 +1238,17 @@ export class MultiplayerClient {
       );
       const dmg = bodyHits * dmgSpec.body + headHits * dmgSpec.head;
       if (dmg <= 0) return;
-      const { hitShield, shieldBroken } = this.applyDamage(target, dmg);
+
+      if (
+        this.gameMode === 'team' &&
+        attacker.team &&
+        attacker.team === target.team &&
+        attacker.id !== target.id
+      ) {
+        return;
+      }
+
+      const { hitShield, shieldBroken } = this.applyDamageLegacy(target, dmg);
       const isKill = target.hp <= 0;
 
       this.sendToPlayer(attacker.id, {
@@ -1347,7 +1366,11 @@ export class MultiplayerClient {
         this.bc.postMessage({
           target: 'host',
           fromId: this.localPlayerId,
-          msg: { type: 'join_req', playerId: this.localPlayerId, name: this.username } satisfies WireMessage,
+          msg: {
+            type: 'join_req',
+            playerId: this.localPlayerId,
+            name: this.username,
+          } satisfies WireMessage,
         });
       }
 
@@ -1582,6 +1605,7 @@ export class MultiplayerClient {
 
   public requestRematchAsHost(): void {
     if (!this.isHost) return;
+
     this.winnerId = null;
     this.winnerName = null;
     this.winnerTeam = null;

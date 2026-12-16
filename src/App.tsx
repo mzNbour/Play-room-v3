@@ -485,7 +485,7 @@ export default function App() {
         />
       )}
 
-      {/* Tactical Range / FFA Combat HUD */}
+      {/* Tactical Range / FFA / Team Combat HUD */}
       {!showLobby && (
         <HUD
           hud={hud}

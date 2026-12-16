@@ -1,3 +1,4 @@
+import { mountainHeightAt } from './mountainStage';
 import type {
   AttachmentSlot,
   GripId,
@@ -704,7 +705,20 @@ export const STAGE_OPTIONS: ReadonlyArray<{ id: StageId; label: string }> = [
   { id: 'abandoned_factory', label: '廃工場' },
   { id: 'ruined_city', label: '廃墟の都市' },
   { id: 'military_base', label: '軍の基地' },
+  { id: 'shinjuku_ruins', label: '新宿廃駅' },
+  { id: 'mountain', label: '山岳地帯' },
 ];
+
+export const ALL_STAGE_LABELS: Record<StageId, string> = {
+  factory: '工場',
+  urban: '市街地',
+  flat: 'フラット',
+  abandoned_factory: '廃工場',
+  ruined_city: '廃墟の都市',
+  military_base: '軍の基地',
+  shinjuku_ruins: '新宿廃駅',
+  mountain: '山岳地帯',
+};
 
 export const STAGE_SPAWNS: Record<StageId, SpawnPoint[]> = {
   factory: [
@@ -765,5 +779,26 @@ export const STAGE_SPAWNS: Record<StageId, SpawnPoint[]> = {
     { x: -26, y: 4.0, z: -47, yaw: -Math.PI / 2 },
     { x: 30, y: 0, z: -48, yaw: Math.PI / 2 },
   ],
+  shinjuku_ruins: [
+    { x: -2, y: 0.72, z: 12, yaw: 0 },
+    { x: 2, y: 0.72, z: -58, yaw: Math.PI },
+    { x: -26.5, y: 4.2, z: -26, yaw: -Math.PI / 2 },
+    { x: 24, y: 4.4, z: -26, yaw: Math.PI / 2 },
+    { x: -26, y: 0.72, z: -2, yaw: -Math.PI * 0.35 },
+    { x: 27, y: 0.72, z: -48, yaw: Math.PI * 0.7 },
+    { x: 24, y: 4.4, z: 2, yaw: Math.PI * 0.15 },
+    { x: -20, y: 0.72, z: -58, yaw: -Math.PI * 0.8 },
+  ],
+  mountain: [
+    { x: 0, y: mountainHeightAt(0, 2), z: 2, yaw: 0 },
+    { x: 1, y: mountainHeightAt(1, -78), z: -78, yaw: Math.PI },
+    { x: -24, y: mountainHeightAt(-24, -48), z: -48, yaw: -Math.PI / 2 },
+    { x: 25, y: mountainHeightAt(25, -48), z: -48, yaw: Math.PI / 2 },
+    { x: -16, y: 1.05, z: -2.0, yaw: Math.PI },
+    { x: 2, y: mountainHeightAt(2, -46) + 3.2, z: -45.2, yaw: 0 },
+    { x: 24, y: mountainHeightAt(24, -10.5), z: -10.5, yaw: 0 },
+    { x: 0, y: mountainHeightAt(0, -58), z: -58, yaw: Math.PI * 0.1 },
+  ],
 };
+
 

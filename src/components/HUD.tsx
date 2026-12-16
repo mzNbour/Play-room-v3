@@ -110,8 +110,15 @@ export function HUD({
     : [];
 
   const weaponBarPlacement = hudLayout.weaponBar;
-
   const tacticalSpec = TACTICALS[hud.equippedTactical];
+
+  const showCrosshair =
+    hud.alive &&
+    !editingLayout &&
+    (hud.isPointerLocked || mobileControlsEnabled) &&
+    !hud.isAiming &&
+    hud.adsBlend < 0.25 &&
+    !hud.isInspecting;
 
   return (
     <>
@@ -158,13 +165,8 @@ export function HUD({
         />
       )}
 
-      {/* Center Dynamic Hip-Fire Crosshair (or Grenade Throw Dot when Slot 3 is active) */}
-      {hud.alive &&
-        !editingLayout &&
-        (hud.isPointerLocked || mobileControlsEnabled) &&
-        !hud.isAiming &&
-        hud.adsBlend < 0.25 &&
-        !hud.isInspecting &&
+      {/* Center Dynamic Hip-Fire Crosshair */}
+      {showCrosshair &&
         (hud.activeSlotIsTactical ? (
           <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
             <div className="w-5 h-5 rounded-full border border-amber-300/80 flex items-center justify-center">
@@ -263,9 +265,9 @@ export function HUD({
         </div>
       )}
 
-      {/* Desktop Shield + HP Bar (always visible in FPS on desktop) */}
+      {/* Desktop Bottom-Left Shield + HP Bar */}
       {!mobileControlsEnabled && (
-        <div className="pointer-events-none fixed z-10 bottom-5 left-5">
+        <div className="pointer-events-none fixed z-10 bottom-5 left-5 flex flex-col gap-2">
           <div className="bg-zinc-950/85 border border-white/12 rounded-lg px-3.5 py-2.5 min-w-[178px]">
             <div className="flex items-center justify-between text-[10px] font-mono-tabular font-bold text-cyan-300">
               <span>SHIELD</span>
@@ -316,63 +318,71 @@ export function HUD({
         </div>
       )}
 
-      {/* Multiplayer Combat HUD Elements (only visible inside a multiplayer room) */}
+      {/* Multiplayer Combat HUD Elements */}
       {room && (
         <>
-          {/* Top-Right Compact Scoreboard + Killfeed (offset below mobile top-right buttons) */}
+          {/* Top-Right Compact Scoreboard + Killfeed */}
           <div
-            className={`pointer-events-none fixed right-2 sm:right-4 z-10 flex flex-col items-end gap-1.5 w-40 sm:w-56 ${
+            className={`pointer-events-none fixed right-2 sm:right-4 z-10 flex flex-col items-end gap-1.5 w-44 sm:w-60 ${
               mobileControlsEnabled ? 'top-13 sm:top-4' : 'top-2 sm:top-4'
             }`}
           >
             <div className="w-full bg-zinc-950/82 border border-white/12 rounded-lg p-2 sm:p-2.5">
-              <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono-tabular text-slate-400 pb-1 mb-1 border-b border-white/10">
-                <span className="font-bold text-[#4fd1c5] truncate">{room.roomName}</span>
-                <span className="shrink-0">
-                  {room.scoreLimit > 0 ? `目標 ${room.scoreLimit}` : room.gameMode === 'team' ? 'TEAM' : 'FFA'}
-                </span>
-              </div>
-
-              {room.gameMode === 'team' && (
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 mb-1.5 bg-black/40 border border-white/10 rounded-md px-2 py-0.5 sm:py-1">
-                  <div className="flex items-center justify-between text-xs font-extrabold text-rose-400">
-                    <span className="text-[10px]">RED</span>
-                    <span className="font-mono-tabular text-xs sm:text-sm">{room.teamScores.red}</span>
-                  </div>
-                  <span className="text-[10px] font-mono-tabular text-slate-500">VS</span>
-                  <div className="flex items-center justify-between text-xs font-extrabold text-blue-400">
-                    <span className="font-mono-tabular text-xs sm:text-sm">{room.teamScores.blue}</span>
-                    <span className="text-[10px]">BLUE</span>
-                  </div>
+                <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono-tabular text-slate-400 pb-1 mb-1 border-b border-white/10">
+                  <span className="font-bold text-[#4fd1c5] truncate">{room.roomName}</span>
+                  <span className="shrink-0">
+                    {room.scoreLimit > 0
+                      ? `目標 ${room.scoreLimit}`
+                      : room.gameMode === 'team'
+                        ? 'TEAM'
+                        : 'FFA'}
+                  </span>
                 </div>
-              )}
 
-              <div className="flex flex-col gap-0.5 sm:gap-1">
-                {sortedPlayers.map((p) => {
-                  const isMe = p.id === room.localPlayerId;
-                  return (
-                    <div
-                      key={p.id}
-                      className={`flex items-center justify-between px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[11px] sm:text-xs ${
-                        isMe ? 'bg-[#4fd1c5]/15 text-white font-bold' : 'text-slate-200'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className="w-2 h-2 rounded-xs shrink-0"
-                          style={{ backgroundColor: p.color }}
-                        />
-                        <span className="truncate">{p.name}</span>
-                        {p.isHost && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
-                      </div>
-                      <span className="font-mono-tabular text-[10px] sm:text-[11px] shrink-0">
-                        {p.kills}K / {p.deaths}D
+                {room.gameMode === 'team' && (
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 mb-1.5 bg-black/40 border border-white/10 rounded-md px-2 py-0.5 sm:py-1">
+                    <div className="flex items-center justify-between text-xs font-extrabold text-rose-400">
+                      <span className="text-[10px]">RED</span>
+                      <span className="font-mono-tabular text-xs sm:text-sm">
+                        {room.teamScores.red}
                       </span>
                     </div>
-                  );
-                })}
+                    <span className="text-[10px] font-mono-tabular text-slate-500">VS</span>
+                    <div className="flex items-center justify-between text-xs font-extrabold text-blue-400">
+                      <span className="font-mono-tabular text-xs sm:text-sm">
+                        {room.teamScores.blue}
+                      </span>
+                      <span className="text-[10px]">BLUE</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-0.5 sm:gap-1">
+                  {sortedPlayers.map((p) => {
+                    const isMe = p.id === room.localPlayerId;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center justify-between px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[11px] sm:text-xs ${
+                          isMe ? 'bg-[#4fd1c5]/15 text-white font-bold' : 'text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="w-2 h-2 rounded-xs shrink-0"
+                            style={{ backgroundColor: p.color }}
+                          />
+                          <span className="truncate">{p.name}</span>
+                          {p.isHost && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
+                        </div>
+                        <span className="font-mono-tabular text-[10px] sm:text-[11px] shrink-0">
+                          {p.kills}K / {p.deaths}D
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
             {/* Desktop Killfeed under Top-Right Scoreboard */}
             {room.killFeed.length > 0 && (
@@ -395,7 +405,7 @@ export function HUD({
               </div>
             )}
 
-            {/* Mobile-only compact killfeed under top-right scoreboard */}
+            {/* Mobile-only compact killfeed */}
             {room.killFeed.length > 0 && (
               <div className="flex sm:hidden flex-col items-end gap-0.5 w-full">
                 {room.killFeed.slice(0, 2).map((k) => (
@@ -557,7 +567,7 @@ export function HUD({
         />
       )}
 
-      {/* Mobile Bottom-Left Shield + HP (+ 100) and Bottom-Right Ammo (38 / 210) */}
+      {/* Mobile Bottom-Left Shield + HP and Bottom-Right Ammo */}
       {mobileControlsEnabled && (
         <>
           <div className="pointer-events-none fixed bottom-2.5 left-3 z-[15] flex flex-col items-start gap-1">
@@ -643,7 +653,7 @@ export function HUD({
         </>
       )}
 
-      {/* Bottom Weapon Switch Bar (tap or click weapon 1 / weapon 2 to switch, repositionable in layout mode) */}
+      {/* Bottom Weapon Switch Bar */}
       {hud.alive && !room?.winnerId && (
         <div
           style={
@@ -824,10 +834,10 @@ export function HUD({
         </div>
       )}
 
-      {/* Desktop Bottom-Right Ammo Counter */}
+      {/* Desktop Bottom-Right Ammo */}
       {!mobileControlsEnabled && (
-        <div className="pointer-events-none fixed inset-0 z-10 flex items-end justify-end p-5">
-          <div className="bg-zinc-950/85 border border-white/12 rounded-lg text-right px-4 py-2.5 min-w-[148px]">
+        <div className="pointer-events-none fixed inset-0 z-10 flex flex-col items-end justify-end p-5 gap-2">
+          <div className="bg-zinc-950/85 border border-white/12 rounded-lg text-right px-4 py-2.5 min-w-[158px]">
             {hud.activeSlotIsTactical ? (
               <>
                 <div className="flex items-baseline justify-end gap-1.5">
@@ -873,3 +883,4 @@ export function HUD({
     </>
   );
 }
+

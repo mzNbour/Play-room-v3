@@ -12,10 +12,12 @@ import { createAbandonedFactoryStage } from './abandonedFactoryStage';
 import { createFactoryStage } from './factoryStage';
 import { createGunMaterialLibrary, type GunMaterialLibrary } from './materials';
 import { createMilitaryBaseStage } from './militaryBaseStage';
+import { createMountainStage } from './mountainStage';
 import { createFlatRangeStage, type RangeStage } from './rangeStage';
 import type { HitFeedbackEvent, MultiplayerClient, RemoteShotEvent } from './network';
 import { RemotePlayerAvatar, type TeamRelation } from './remotePlayer';
 import { createRuinedCityStage } from './ruinedCityStage';
+import { createShinjukuStage } from './shinjukuStage';
 import { createUrbanStage } from './urbanStage';
 import type {
   ArticulatedWeapon,
@@ -190,6 +192,8 @@ const URBAN_BG = 0x8ea8c3;
 const ABANDONED_FACTORY_BG = 0x2c333c;
 const RUINED_CITY_BG = 0x8b8478;
 const MILITARY_BASE_BG = 0x8aa8c4;
+const SHINJUKU_RUINS_BG = 0x7bc7f2;
+const MOUNTAIN_BG = 0x9ac8eb;
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
@@ -512,7 +516,7 @@ export class FPSEngine {
     const aspect =
       (container.clientWidth || window.innerWidth) /
       (container.clientHeight || window.innerHeight);
-    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.015, 320);
+    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.015, 620);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.set(0, EYE_HEIGHT + 0.15, 1.28);
     this.camera.rotation.set(0, 0, 0);
@@ -566,6 +570,8 @@ export class FPSEngine {
       abandoned_factory: createAbandonedFactoryStage(maxAniso),
       ruined_city: createRuinedCityStage(maxAniso),
       military_base: createMilitaryBaseStage(maxAniso),
+      shinjuku_ruins: createShinjukuStage(maxAniso),
+      mountain: createMountainStage(maxAniso),
     };
     for (const st of Object.values(this.stages)) {
       st.group.visible = false;
@@ -851,6 +857,7 @@ export class FPSEngine {
     this.roomSnapshot = client?.getSnapshot() ?? null;
     this.localHp = 100;
     this.localShield = 50;
+    this.localMaxShield = 50;
     this.localAlive = true;
     this.respawnAtMs = 0;
     this.killedBy = null;
@@ -858,6 +865,9 @@ export class FPSEngine {
     this.damageFlashAlpha = 0;
     this.damagePopups = [];
     this.lastTargetHitWorldPos.clear();
+    if (!this.roomSnapshot) {
+      this.refillEquippedAmmo();
+    }
     this.syncTargetsVisibility();
     if (this.roomSnapshot) {
       this.applyRoomSnapshot(this.roomSnapshot);
@@ -908,6 +918,7 @@ export class FPSEngine {
         this.localHp = p.hp;
         this.localShield = nextShield;
         this.localAlive = p.alive;
+
         if (
           !wasDead &&
           p.alive &&
@@ -1060,6 +1071,9 @@ export class FPSEngine {
       );
     }
     ballisticAudio.playHitMarker(ev.headshot);
+    if (ev.shieldBroken) {
+      ballisticAudio.playShieldBreak();
+    }
     if (ev.kill) {
       ballisticAudio.playKillConfirm();
     }
@@ -1073,6 +1087,9 @@ export class FPSEngine {
     this.localHp = hp;
     this.localShield = shield;
     const dmg = Math.max(0, prevHp - hp) + Math.max(0, prevShield - shield);
+    if (prevShield > 0 && shield <= 0) {
+      ballisticAudio.playShieldBreak();
+    }
     if (dmg > 0 || hp < 100 || shield < this.localMaxShield) {
       this.damageFlashAlpha = Math.max(
         this.damageFlashAlpha,
@@ -1131,10 +1148,11 @@ export class FPSEngine {
     this.decals.length = 0;
     this.clearTacticalEffects();
 
-    this.savedFpsCamPos.set(0, EYE_HEIGHT, 2);
+    const spawnY = this.getSupportY(0, 2, 20);
+    this.savedFpsCamPos.set(0, spawnY + EYE_HEIGHT, 2);
     this.savedFpsCamQuat.identity();
     this.playerVel.set(0, 0, 0);
-    this.playerGroundY = 0;
+    this.playerGroundY = spawnY;
     this.currentEyeHeight = EYE_HEIGHT;
     this.onGround = true;
     this.localHp = 100;
@@ -1185,7 +1203,11 @@ export class FPSEngine {
               ? RUINED_CITY_BG
               : stageId === 'military_base'
                 ? MILITARY_BASE_BG
-                : RANGE_BG;
+                : stageId === 'shinjuku_ruins'
+                  ? SHINJUKU_RUINS_BG
+                  : stageId === 'mountain'
+                    ? MOUNTAIN_BG
+                    : RANGE_BG;
     this.scene.background = new THREE.Color(bgHex);
     this.rangeFog.color.setHex(bgHex);
     this.rangeFog.density =
@@ -1199,11 +1221,35 @@ export class FPSEngine {
               ? 0.0044
               : stageId === 'military_base'
                 ? 0.0038
-                : 0.0082;
+                : stageId === 'shinjuku_ruins'
+                  ? 0.0026
+                  : stageId === 'mountain'
+                    ? 0.0028
+                    : 0.0082;
     this.scene.fog = this.rangeFog;
 
     // Realistic per-stage natural lighting
-    if (stageId === 'urban') {
+    if (stageId === 'mountain') {
+      this.hemiLight.color.setHex(0xdcf1ff);
+      this.hemiLight.groundColor.setHex(0x3f5433);
+      this.hemiLight.intensity = 1.05;
+      this.sunLight.color.setHex(0xfff6e5);
+      this.sunLight.intensity = 2.85;
+      this.sunLight.position.set(44, 74, 28);
+      this.rimLight.color.setHex(0xb8e0f8);
+      this.rimLight.intensity = 0.5;
+      this.rimLight.position.set(-32, 24, -40);
+    } else if (stageId === 'shinjuku_ruins') {
+      this.hemiLight.color.setHex(0xdff4ff);
+      this.hemiLight.groundColor.setHex(0x4b7438);
+      this.hemiLight.intensity = 1.12;
+      this.sunLight.color.setHex(0xfff7e6);
+      this.sunLight.intensity = 2.95;
+      this.sunLight.position.set(42, 76, 30);
+      this.rimLight.color.setHex(0xb4e3fc);
+      this.rimLight.intensity = 0.52;
+      this.rimLight.position.set(-28, 22, -36);
+    } else if (stageId === 'urban') {
       this.hemiLight.color.setHex(0xdbeafe);
       this.hemiLight.groundColor.setHex(0x6e6a63);
       this.hemiLight.intensity = 0.96;
@@ -1974,7 +2020,13 @@ export class FPSEngine {
 
     if (mode === 'armory') {
       this.savedFpsCamPos.copy(this.camera.position);
-      this.savedFpsCamPos.y = EYE_HEIGHT;
+      const savedGroundY = Math.max(0, this.playerGroundY);
+      const clampedGroundY = this.getSupportY(
+        this.savedFpsCamPos.x,
+        this.savedFpsCamPos.z,
+        savedGroundY + 1.5
+      );
+      this.savedFpsCamPos.y = clampedGroundY + EYE_HEIGHT;
       _camEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
       _camEuler.z = 0;
       this.savedFpsCamQuat.setFromEuler(_camEuler);
@@ -2049,6 +2101,7 @@ export class FPSEngine {
 
       this.applyStageAtmosphere(this.stageId);
 
+      this.playerGroundY = Math.max(0, this.savedFpsCamPos.y - EYE_HEIGHT);
       this.camera.position.copy(this.savedFpsCamPos);
       this.camera.quaternion.copy(this.savedFpsCamQuat);
       this.camera.fov = 70;
@@ -2289,6 +2342,18 @@ export class FPSEngine {
     this.emitHud(true);
   }
 
+  private getWeaponReserveCount(id: WeaponId): number {
+    return this.weaponStates.get(id)?.reserve ?? 0;
+  }
+
+  private consumeWeaponReserve(id: WeaponId, needed: number): number {
+    const state = this.weaponStates.get(id);
+    if (!state || needed <= 0) return 0;
+    const load = Math.min(needed, state.reserve);
+    state.reserve -= load;
+    return load;
+  }
+
   public startReload(): void {
     if (this.viewMode !== 'fps' || !this.isCombatAllowed()) return;
     if (this.activeSlotIsTactical) {
@@ -2304,7 +2369,7 @@ export class FPSEngine {
     const state = this.weaponStates.get(this.currentWeaponId)!;
     const magMax = getEffectiveMagSize(spec, state.loadout.mag);
     if (this.reloadTimer > 0 || this.boltCycleTimer > 0) return;
-    if (state.ammo >= magMax || state.reserve <= 0) return;
+    if (state.ammo >= magMax || this.getWeaponReserveCount(this.currentWeaponId) <= 0) return;
 
     this.reloadTimer = spec.reloadTime * MAGAZINES[state.loadout.mag].reloadTimeMult;
     this.reloadAudioStage = 0;
@@ -2338,7 +2403,7 @@ export class FPSEngine {
       ballisticAudio.playDryFire();
       this.fireCooldown = 0.18;
       this.triggerPull = 1;
-      if (state.reserve > 0) {
+      if (this.getWeaponReserveCount(this.currentWeaponId) > 0) {
         this.startReload();
       }
       return;
@@ -2941,8 +3006,7 @@ export class FPSEngine {
       this.playerVel.x = this.slideDir.x * slideSpeed;
       this.playerVel.z = this.slideDir.z * slideSpeed;
     } else {
-      const isCrouchingMove = this.isCrouching;
-      const moveBase = isCrouchingMove
+      const moveBase = this.isCrouching
         ? this.isAiming
           ? CROUCH_ADS_SPEED
           : CROUCH_SPEED
@@ -3048,7 +3112,7 @@ export class FPSEngine {
       }
     } else if (this.onGround && supportY < prevFootY - 0.35) {
       this.onGround = false;
-    } else if (this.onGround && supportY > prevFootY) {
+    } else if (this.onGround) {
       nextFootY = supportY;
     }
 
@@ -3074,7 +3138,11 @@ export class FPSEngine {
     this.walkBobIntensity = THREE.MathUtils.damp(this.walkBobIntensity, targetBob, 12, dt);
     this.jumpImpulseDip = THREE.MathUtils.damp(this.jumpImpulseDip, 0, 14, dt);
 
-    const targetEye = isSliding ? SLIDE_EYE_HEIGHT : isCrouching ? CROUCH_EYE_HEIGHT : EYE_HEIGHT;
+    const targetEye = isSliding
+      ? SLIDE_EYE_HEIGHT
+      : isCrouching
+        ? CROUCH_EYE_HEIGHT
+        : EYE_HEIGHT;
     this.currentEyeHeight = THREE.MathUtils.damp(
       this.currentEyeHeight,
       targetEye,
@@ -3640,9 +3708,8 @@ export class FPSEngine {
         this.reloadTimer = 0;
         this.reloadAudioStage = 0;
         const needed = magMax - state.ammo;
-        const load = Math.min(needed, state.reserve);
+        const load = this.consumeWeaponReserve(this.currentWeaponId, needed);
         state.ammo += load;
-        state.reserve -= load;
         model.magazine.position.copy(model.magRestPos);
         model.magazine.rotation.set(0, 0, 0);
         model.magazine.visible = this.currentWeaponId !== 'kar98k';
@@ -4802,7 +4869,7 @@ export class FPSEngine {
       damageNumbers: this.damagePopups.map((d) => ({ ...d })),
       stageId: this.stageId,
       ammo: state.ammo,
-      reserve: state.reserve,
+      reserve: this.getWeaponReserveCount(this.currentWeaponId),
       magSize: getEffectiveMagSize(spec, state.loadout.mag),
       fireMode: state.fireMode,
       loadout: { ...state.loadout },
@@ -4885,6 +4952,7 @@ export class FPSEngine {
       const localTeam = localPlayer?.team ?? null;
       for (const p of snapshot.players) {
         if (p.id === snapshot.localPlayerId) continue;
+        const relation = this.getTeamRelation(p, localTeam);
         const avatar = this.remoteAvatars.get(p.id);
         const rx = avatar ? avatar.root.position.x : p.x;
         const rz = avatar ? avatar.root.position.z : p.z;
@@ -4894,7 +4962,7 @@ export class FPSEngine {
           z: rz,
           color: p.color,
           team: p.team,
-          relation: this.getTeamRelation(p, localTeam),
+          relation,
           alive: p.alive,
           inArmory: p.inArmory,
         });
