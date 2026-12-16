@@ -32,7 +32,6 @@ function makeConcretePlazaTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.fillRect(rng() * 512, rng() * 512, 2, 2);
   }
 
-  // Square concrete paving slabs
   ctx.strokeStyle = 'rgba(42, 46, 42, 0.52)';
   ctx.lineWidth = 2;
   for (let g = 0; g <= 512; g += 64) {
@@ -44,7 +43,6 @@ function makeConcretePlazaTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // Moss creeping inside tile joints
   for (let i = 0; i < 55; i++) {
     const gx = Math.floor(rng() * 8) * 64;
     const gy = rng() * 512;
@@ -52,7 +50,6 @@ function makeConcretePlazaTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.fillRect(gx - 3, gy, 6, 18 + rng() * 34);
   }
 
-  // Cracks
   ctx.strokeStyle = 'rgba(28, 30, 28, 0.65)';
   ctx.lineWidth = 1.6;
   for (let i = 0; i < 10; i++) {
@@ -71,7 +68,7 @@ function makeConcretePlazaTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 6);
+  tex.repeat.set(5, 7);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   return tex;
@@ -86,7 +83,6 @@ function makeTactileTileTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillStyle = '#d5b228';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Directional braille guide bars (Tenji blocks)
   for (let x = 18; x < 246; x += 36) {
     ctx.fillStyle = '#e8c945';
     ctx.fillRect(x, 12, 16, 232);
@@ -98,7 +94,6 @@ function makeTactileTileTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.lineWidth = 3;
   ctx.strokeRect(1.5, 1.5, 253, 253);
 
-  // Subtle grime
   const rng = createSeededRng(2024);
   for (let i = 0; i < 1800; i++) {
     ctx.fillStyle = rng() > 0.5 ? 'rgba(65, 82, 28, 0.14)' : 'rgba(255,255,240,0.08)';
@@ -108,7 +103,7 @@ function makeTactileTileTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 14);
+  tex.repeat.set(1, 18);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   return tex;
@@ -153,7 +148,7 @@ function makeLushMossGrassTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(7, 10);
+  tex.repeat.set(9, 13);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   return tex;
@@ -175,7 +170,6 @@ function makeCanalBedTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.fillRect(rng() * 512, rng() * 512, 3, 3);
   }
 
-  // Submerged railway sleepers & rail grooves
   ctx.fillStyle = 'rgba(12, 36, 48, 0.65)';
   for (let y = 0; y < 512; y += 32) {
     ctx.fillRect(108, y, 296, 10);
@@ -184,7 +178,6 @@ function makeCanalBedTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillRect(148, 0, 12, 512);
   ctx.fillRect(352, 0, 12, 512);
 
-  // Algae & gravel patches
   for (let i = 0; i < 32; i++) {
     ctx.beginPath();
     ctx.arc(rng() * 512, rng() * 512, 12 + rng() * 28, 0, Math.PI * 2);
@@ -195,7 +188,7 @@ function makeCanalBedTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 12);
+  tex.repeat.set(12, 16);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   return tex;
@@ -223,7 +216,6 @@ function makeWaterCausticTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.fillRect(0, 0, 512, 512);
   }
 
-  // Sunlit shimmer streaks
   ctx.strokeStyle = 'rgba(215, 252, 255, 0.28)';
   ctx.lineWidth = 2.2;
   for (let i = 0; i < 60; i++) {
@@ -238,7 +230,7 @@ function makeWaterCausticTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(9, 12);
+  tex.repeat.set(13, 16);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   return tex;
@@ -299,7 +291,6 @@ function makeWeatheredWallTexture(
   }
 
   if (louverLines) {
-    // Horizontal architectural louver grid (Odakyu style)
     ctx.fillStyle = 'rgba(48, 52, 50, 0.42)';
     for (let y = 0; y < 512; y += 16) {
       ctx.fillRect(0, y, 512, 4);
@@ -309,7 +300,6 @@ function makeWeatheredWallTexture(
       ctx.fillRect(x, 0, 4, 512);
     }
   } else {
-    // Concrete panel joints
     ctx.strokeStyle = 'rgba(54, 56, 52, 0.38)';
     ctx.lineWidth = 2;
     for (let y = 0; y <= 512; y += 64) {
@@ -326,7 +316,6 @@ function makeWeatheredWallTexture(
     }
   }
 
-  // Moss streaks & damp stains near bottom/joints
   for (let i = 0; i < 24; i++) {
     const x = rng() * 480;
     const h = 40 + rng() * 140;
@@ -364,7 +353,6 @@ function makeSkyscraperTexture(maxAnisotropy: number): THREE.CanvasTexture {
     }
   }
 
-  // Overgrown ivy curtains along building edges
   for (let i = 0; i < 18; i++) {
     ctx.fillStyle = `rgba(92, 148, 48, ${0.32 + rng() * 0.35})`;
     ctx.fillRect(rng() * 230, rng() * 400, 14 + rng() * 26, 26 + rng() * 80);
@@ -380,18 +368,17 @@ function makeSkyscraperTexture(maxAnisotropy: number): THREE.CanvasTexture {
 }
 
 function makeStationSignTexture(
-  kind: 'odakyu' | 'lumine' | 'jr' | 'map' | 'roadsign',
+  kind: 'odakyu' | 'lumine' | 'jr' | 'map' | 'roadsign' | 'vending',
   maxAnisotropy: number
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = kind === 'roadsign' ? 256 : 1024;
-  canvas.height = kind === 'roadsign' ? 512 : 256;
+  canvas.width = kind === 'roadsign' || kind === 'vending' ? 256 : 1024;
+  canvas.height = kind === 'roadsign' || kind === 'vending' ? 512 : 256;
   const ctx = canvas.getContext('2d')!;
 
   if (kind === 'odakyu') {
     ctx.fillStyle = '#d8d7cf';
     ctx.fillRect(0, 0, 1024, 256);
-    // Faint louvers behind lettering
     ctx.fillStyle = 'rgba(70, 74, 72, 0.22)';
     for (let y = 0; y < 256; y += 16) {
       ctx.fillRect(0, y, 1024, 3);
@@ -404,7 +391,6 @@ function makeStationSignTexture(
     ctx.font = 'bold 46px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#0e4d84';
     ctx.fillText('Odakyu  Shinjuku Station', 512, 186);
-    // Moss stains
     ctx.fillStyle = 'rgba(78, 132, 42, 0.38)';
     ctx.fillRect(40, 0, 95, 110);
     ctx.fillRect(790, 130, 120, 126);
@@ -427,7 +413,6 @@ function makeStationSignTexture(
   } else if (kind === 'jr') {
     ctx.fillStyle = '#d4d5cd';
     ctx.fillRect(0, 0, 1024, 256);
-    // JR emerald green box
     ctx.fillStyle = '#0a8a43';
     ctx.fillRect(92, 34, 238, 184);
     ctx.fillStyle = '#f8fafc';
@@ -461,8 +446,28 @@ function makeStationSignTexture(
     ctx.font = 'bold 28px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('山手線  中央線  小田急線', 360, 115);
     ctx.fillText('南口 / LUMINE 2 / 甲州街道', 360, 175);
+  } else if (kind === 'vending') {
+    ctx.fillStyle = '#d9dedc';
+    ctx.fillRect(0, 0, 256, 512);
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(22, 24, 212, 250);
+    // Drink rows
+    const rowColors = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b'];
+    for (let r = 0; r < 3; r++) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(30, 36 + r * 78, 196, 58);
+      for (let c = 0; c < 6; c++) {
+        ctx.fillStyle = rowColors[(r + c) % rowColors.length];
+        ctx.fillRect(36 + c * 31, 44 + r * 78, 22, 40);
+      }
+    }
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(30, 385, 196, 62);
+    // Moss & grime
+    ctx.fillStyle = 'rgba(72, 118, 44, 0.34)';
+    ctx.fillRect(0, 445, 256, 67);
+    ctx.fillRect(160, 0, 96, 48);
   } else {
-    // Yellow road sign half submerged
     ctx.fillStyle = '#e5be2b';
     ctx.fillRect(0, 0, 256, 512);
     ctx.strokeStyle = '#1e293b';
@@ -478,7 +483,6 @@ function makeStationSignTexture(
     ctx.fillText('面', 128, 302);
     ctx.font = 'bold 34px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('徐行', 128, 392);
-    // Wet water stain on bottom
     ctx.fillStyle = 'rgba(20, 84, 72, 0.55)';
     ctx.fillRect(0, 360, 256, 152);
   }
@@ -496,7 +500,6 @@ function makeTrainSideTexture(maxAnisotropy: number): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Silver steel car body + classic Yamanote emerald band
   ctx.fillStyle = '#bcc4c2';
   ctx.fillRect(0, 0, 512, 256);
   ctx.fillStyle = '#6ea832';
@@ -504,7 +507,6 @@ function makeTrainSideTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillStyle = '#3b6d24';
   ctx.fillRect(0, 24, 512, 16);
 
-  // Dark broken passenger windows + doorways
   for (let x = 22; x < 480; x += 116) {
     ctx.fillStyle = '#19262c';
     ctx.fillRect(x, 54, 44, 76);
@@ -515,11 +517,15 @@ function makeTrainSideTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.strokeRect(x + 54, 54, 44, 76);
   }
 
-  // Rust & heavy moss growth near waterline and roof edge
   for (let i = 0; i < 42; i++) {
     ctx.fillStyle =
       rng() > 0.4 ? `rgba(74, 128, 36, ${0.35 + rng() * 0.45})` : 'rgba(92, 58, 34, 0.35)';
-    ctx.fillRect(rng() * 500, rng() > 0.5 ? rng() * 55 : 178 + rng() * 75, 16 + rng() * 38, 22 + rng() * 45);
+    ctx.fillRect(
+      rng() * 500,
+      rng() > 0.5 ? rng() * 55 : 178 + rng() * 75,
+      16 + rng() * 38,
+      22 + rng() * 45
+    );
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -576,11 +582,12 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   const targetMeta = new Map<THREE.Object3D, ShootableTarget>();
   const animatedPlates: ShootableTarget[] = [];
 
+  // Expanded Shinjuku Ruins arena: 114m x 128m
   const bounds: StageBounds = {
-    minX: -39,
-    maxX: 39,
-    minZ: -72,
-    maxZ: 17,
+    minX: -57,
+    maxX: 57,
+    minZ: -96,
+    maxZ: 32,
   };
 
   const disposables: Array<{ dispose: () => void }> = [];
@@ -681,10 +688,13 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   const jrSignTex = track(makeStationSignTexture('jr', maxAnisotropy));
   const guideMapTex = track(makeStationSignTexture('map', maxAnisotropy));
   const roadSignTex = track(makeStationSignTexture('roadsign', maxAnisotropy));
+  const vendingTex = track(makeStationSignTexture('vending', maxAnisotropy));
   const trainSideTex = track(makeTrainSideTexture(maxAnisotropy));
   const cloudTex = track(makeSkyCloudTexture(maxAnisotropy));
 
-  const plazaMat = track(new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.88, metalness: 0.04 }));
+  const plazaMat = track(
+    new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.88, metalness: 0.04 })
+  );
   const concreteMat = track(
     new THREE.MeshStandardMaterial({ map: concreteWallTex, roughness: 0.86, metalness: 0.06 })
   );
@@ -761,8 +771,12 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
       depthWrite: false,
     })
   );
-  const ironMat = track(new THREE.MeshStandardMaterial({ color: 0x252c2b, roughness: 0.5, metalness: 0.75 }));
-  const rustMat = track(new THREE.MeshStandardMaterial({ color: 0x6b3a24, roughness: 0.78, metalness: 0.55 }));
+  const ironMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x252c2b, roughness: 0.5, metalness: 0.75 })
+  );
+  const rustMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x6b3a24, roughness: 0.78, metalness: 0.55 })
+  );
   const glassMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x7cb8cc,
@@ -776,7 +790,9 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   const darkWindowVoidMat = track(
     new THREE.MeshStandardMaterial({ color: 0x101c1f, roughness: 0.9, metalness: 0.1 })
   );
-  const barkMat = track(new THREE.MeshStandardMaterial({ color: 0x4b3b2d, roughness: 0.94, metalness: 0.02 }));
+  const barkMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x4b3b2d, roughness: 0.94, metalness: 0.02 })
+  );
   const foliageSunMat = track(
     new THREE.MeshStandardMaterial({ color: 0x74b830, roughness: 0.82, metalness: 0.02 })
   );
@@ -802,7 +818,24 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
       roughness: 0.4,
     })
   );
-  const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.9, metalness: 0.08 }));
+  const busGreenMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x3b7247, roughness: 0.62, metalness: 0.25 })
+  );
+  const busWhiteMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xd7ded4, roughness: 0.58, metalness: 0.18 })
+  );
+  const vanWhiteMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xcfd4d2, roughness: 0.54, metalness: 0.24 })
+  );
+  const containerBlueMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x2c4e66, roughness: 0.65, metalness: 0.42 })
+  );
+  const containerRustMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x75402b, roughness: 0.72, metalness: 0.38 })
+  );
+  const tireMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.9, metalness: 0.08 })
+  );
   const trainSideMat = track(
     new THREE.MeshStandardMaterial({ map: trainSideTex, roughness: 0.58, metalness: 0.42 })
   );
@@ -812,8 +845,18 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   const skyTowerMat = track(
     new THREE.MeshStandardMaterial({ map: skyscraperTex, roughness: 0.68, metalness: 0.25 })
   );
-  const benchStoneMat = track(new THREE.MeshStandardMaterial({ color: 0xc2c5bd, roughness: 0.82, metalness: 0.04 }));
-  const fishMat = track(new THREE.MeshStandardMaterial({ color: 0x132732, roughness: 0.42, metalness: 0.18 }));
+  const benchStoneMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xc2c5bd, roughness: 0.82, metalness: 0.04 })
+  );
+  const vendingFaceMat = track(
+    new THREE.MeshStandardMaterial({ map: vendingTex, roughness: 0.5, metalness: 0.22 })
+  );
+  const fishMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x132732, roughness: 0.42, metalness: 0.18 })
+  );
+  const safetyOrangeMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55, metalness: 0.12 })
+  );
 
   const addShootableMesh = (
     geo: THREE.BufferGeometry,
@@ -837,105 +880,160 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     return m;
   };
 
-  // =========================================================================
-  // 1. FLOODED CANAL BED (y = 0.0) & SHIMMERING TURQUOISE WATER (y = 0.36)
-  // =========================================================================
-  const canalBedGeo = track(new THREE.PlaneGeometry(88, 102));
-  const canalBed = new THREE.Mesh(canalBedGeo, canalBedMat);
-  canalBed.rotation.x = -Math.PI / 2;
-  canalBed.position.set(0, 0, -28);
-  canalBed.receiveShadow = true;
-  group.add(canalBed);
-  shootables.push(canalBed);
+  // --- Shared Composite Cover Obstacle Helpers (3-6 Part Tactical Props) ---
+  const jerseyGeo = track(new THREE.BoxGeometry(2.6, 0.95, 0.62));
+  const jerseyBaseGeo = track(new THREE.BoxGeometry(2.65, 0.28, 0.86));
+  const addJerseyBarrier = (bx: number, by: number, bz: number, yaw = 0) => {
+    const g = new THREE.Group();
+    g.position.set(bx, by, bz);
+    g.rotation.y = yaw;
+    const base = new THREE.Mesh(jerseyBaseGeo, darkConcreteMat);
+    base.position.y = 0.14;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    const upper = new THREE.Mesh(jerseyGeo, concreteMat);
+    upper.position.y = 0.56;
+    upper.castShadow = true;
+    upper.receiveShadow = true;
+    const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(2.4, 0.1, 0.65)), yellowPaintMat);
+    stripe.position.y = 0.92;
+    g.add(base, upper, stripe);
+    group.add(g);
+    shootables.push(base, upper);
+    addColliderBox(bx, by, by + 1.05, bz, 2.68, 0.88, yaw);
+  };
 
-  // Subtle submerged rail tracks in the main canal lane
-  const railBarGeo = track(new THREE.BoxGeometry(0.14, 0.08, 76));
-  for (const rx of [-6.8, -5.2, 8.2, 9.8]) {
-    const rail = new THREE.Mesh(railBarGeo, rustMat);
-    rail.position.set(rx, 0.04, -26);
-    rail.receiveShadow = true;
-    group.add(rail);
-  }
+  const vendingBodyGeo = track(new THREE.BoxGeometry(1.18, 1.92, 0.82));
+  const vendingFrontGeo = track(new THREE.BoxGeometry(1.12, 1.82, 0.06));
+  const addVendingPair = (vx: number, vy: number, vz: number, yaw = 0) => {
+    const pair = new THREE.Group();
+    pair.position.set(vx, vy, vz);
+    pair.rotation.y = yaw;
+    for (const dx of [-0.66, 0.66]) {
+      const unit = new THREE.Group();
+      unit.position.set(dx, 0, 0);
+      const body = new THREE.Mesh(vendingBodyGeo, busWhiteMat);
+      body.position.y = 0.96;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      const front = new THREE.Mesh(vendingFrontGeo, vendingFaceMat);
+      front.position.set(0, 0.95, 0.42);
+      const canopy = new THREE.Mesh(track(new THREE.BoxGeometry(1.22, 0.1, 0.92)), ironMat);
+      canopy.position.set(0, 1.94, 0.04);
+      const mossCap = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.08, 0.72)), grassMat);
+      mossCap.position.set(0.05, 2.02, 0);
+      unit.add(body, front, canopy, mossCap);
+      pair.add(unit);
+      shootables.push(body, front, canopy);
+    }
+    group.add(pair);
+    addColliderBox(vx, vy, vy + 2.05, vz, 2.55, 0.92, yaw);
+  };
 
-  // Translucent shimmering water surface (non-shootable so bullets splash/hit bed cleanly)
-  const WATER_Y = 0.36;
-  const waterGeo = track(new THREE.PlaneGeometry(86, 98));
-  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-  waterMesh.rotation.x = -Math.PI / 2;
-  waterMesh.position.set(0, WATER_Y, -28);
-  group.add(waterMesh);
+  const addPlanterBox = (px: number, py: number, pz: number, w: number, d: number, yaw = 0) => {
+    const g = new THREE.Group();
+    g.position.set(px, py, pz);
+    g.rotation.y = yaw;
+    const wall = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.95, d)), concreteMat);
+    wall.position.y = 0.475;
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    const soil = new THREE.Mesh(track(new THREE.BoxGeometry(w - 0.25, 0.14, d - 0.25)), grassMat);
+    soil.position.y = 0.96;
+    const bush1 = new THREE.Mesh(
+      track(new THREE.DodecahedronGeometry(Math.min(w, d) * 0.44, 0)),
+      foliageSunMat
+    );
+    bush1.position.set(-w * 0.2, 1.25, 0);
+    bush1.castShadow = true;
+    const bush2 = new THREE.Mesh(
+      track(new THREE.DodecahedronGeometry(Math.min(w, d) * 0.38, 0)),
+      foliageDeepMat
+    );
+    bush2.position.set(w * 0.22, 1.18, 0.06);
+    bush2.castShadow = true;
+    g.add(wall, soil, bush1, bush2);
+    group.add(g);
+    shootables.push(wall, soil);
+    addColliderBox(px, py, py + 1.15, pz, w, d, yaw);
+  };
 
-  // =========================================================================
-  // 2. SKY CUMULUS CLOUDS & DISTANT OVERGROWN TOKYO SKYSCRAPERS
-  // =========================================================================
-  const cloudGeo = track(new THREE.PlaneGeometry(38, 19));
-  const cloudMat = track(
-    new THREE.MeshBasicMaterial({
-      map: cloudTex,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  for (const [cx, cy, cz, sc] of [
-    [-46, 44, -128, 1.2],
-    [12, 48, -135, 1.5],
-    [66, 41, -124, 1.35],
-    [82, 34, -84, 1.1],
-    [-78, 38, -108, 1.15],
-  ] as const) {
-    const cloud = new THREE.Mesh(cloudGeo, cloudMat);
-    cloud.position.set(cx, cy, cz);
-    cloud.scale.setScalar(sc);
-    cloud.lookAt(0, cy * 0.45, 0);
-    group.add(cloud);
-  }
+  const addRubblePile = (rx: number, ry: number, rz: number, scale = 1) => {
+    const pile = new THREE.Group();
+    pile.position.set(rx, ry, rz);
+    const rng = createSeededRng(Math.floor(Math.abs(rx * 31 + rz * 17)) + 101);
+    const geo = track(new THREE.DodecahedronGeometry(0.55 * scale, 0));
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(geo, i % 2 === 0 ? concreteMat : darkConcreteMat);
+      m.position.set((rng() - 0.5) * 1.4 * scale, 0.26 * scale + (i === 5 ? 0.32 * scale : 0), (rng() - 0.5) * 1.2 * scale);
+      m.scale.set(0.75 + rng() * 0.7, 0.65 + rng() * 0.4, 0.75 + rng() * 0.7);
+      m.rotation.set(rng() * 2, rng() * 2, rng() * 2);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      pile.add(m);
+      shootables.push(m);
+    }
+    group.add(pile);
+    addColliderBox(rx, ry, ry + 1.05 * scale, rz, 2.6 * scale, 2.2 * scale);
+  };
 
-  // Overgrown background high-rises framing Shinjuku skyline
-  const skylineSpecs: Array<[number, number, number, number, number]> = [
-    [-22, -96, 15, 36, 14],
-    [2, -104, 24, 42, 16],
-    [26, -98, 18, 34, 15],
-    [46, -106, 14, 30, 14],
-    [64, -95, 16, 26, 16],
-    [-44, -102, 16, 32, 15],
-  ];
-  for (const [bx, bz, bw, bh, bd] of skylineSpecs) {
-    const towerGeo = track(new THREE.BoxGeometry(bw, bh, bd));
-    const tower = new THREE.Mesh(towerGeo, skyTowerMat);
-    tower.position.set(bx, bh / 2 - 1, bz);
-    group.add(tower);
+  const addContainerObstacle = (
+    cx: number,
+    cy: number,
+    cz: number,
+    yaw: number,
+    mat: THREE.Material
+  ) => {
+    const cont = new THREE.Group();
+    cont.position.set(cx, cy, cz);
+    cont.rotation.y = yaw;
+    const shell = new THREE.Mesh(track(new THREE.BoxGeometry(2.45, 2.6, 5.8)), mat);
+    shell.position.y = 1.3;
+    shell.castShadow = true;
+    shell.receiveShadow = true;
+    const frameTop = new THREE.Mesh(track(new THREE.BoxGeometry(2.52, 0.14, 5.88)), ironMat);
+    frameTop.position.y = 2.58;
+    const mossRoof = new THREE.Mesh(track(new THREE.BoxGeometry(2.15, 0.1, 4.9)), grassMat);
+    mossRoof.position.set(0.05, 2.66, -0.1);
+    cont.add(shell, frameTop, mossRoof);
+    group.add(cont);
+    shootables.push(shell, frameTop, mossRoof);
+    addColliderBox(cx, cy, cy + 2.58, cz, 2.52, 5.9, yaw);
+    addFlatSurface(cx - 1.25, cx + 1.25, cz - 2.95, cz + 2.95, cy + 2.66, yaw);
+  };
 
-    // Mossy rooftop cap
-    const roofMoss = new THREE.Mesh(track(new THREE.BoxGeometry(bw + 0.6, 1.1, bd + 0.6)), foliageSunMat);
-    roofMoss.position.set(bx, bh - 0.6, bz);
-    group.add(roofMoss);
-  }
+  const addHeroTree = (tx: number, ty: number, tz: number, scale = 1) => {
+    const tree = new THREE.Group();
+    tree.position.set(tx, ty, tz);
+    const trunk = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.24 * scale, 0.42 * scale, 6.2 * scale, 8)),
+      barkMat
+    );
+    trunk.position.set(0, 3.1 * scale, 0);
+    trunk.rotation.z = -0.14;
+    trunk.castShadow = true;
+    const b1 = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.14 * scale, 0.22 * scale, 3.4 * scale, 7)),
+      barkMat
+    );
+    b1.position.set(1.1 * scale, 5.2 * scale, 0.4 * scale);
+    b1.rotation.z = -0.78;
+    const c1 = new THREE.Mesh(track(new THREE.DodecahedronGeometry(2.1 * scale, 1)), foliageSunMat);
+    c1.position.set(1.8 * scale, 6.6 * scale, 0.3 * scale);
+    c1.scale.set(1.3, 0.82, 1.2);
+    c1.castShadow = true;
+    const c2 = new THREE.Mesh(track(new THREE.DodecahedronGeometry(1.7 * scale, 1)), foliageDeepMat);
+    c2.position.set(-0.7 * scale, 5.9 * scale, -0.8 * scale);
+    c2.scale.set(1.25, 0.85, 1.15);
+    c2.castShadow = true;
+    const c3 = new THREE.Mesh(track(new THREE.DodecahedronGeometry(1.4 * scale, 1)), foliageSunMat);
+    c3.position.set(0.6 * scale, 7.6 * scale, -0.3 * scale);
+    tree.add(trunk, b1, c1, c2, c3);
+    group.add(tree);
+    shootables.push(trunk, b1);
+    addColliderBox(tx, ty, ty + 3.2 * scale, tz, 0.85 * scale, 0.85 * scale, undefined, 0.42 * scale);
+  };
 
-  // =========================================================================
-  // 3. CENTRAL MOSSY STATION ISLAND PLAZA (x: -11..+7, z: -34..-10, y = 0.72)
-  // =========================================================================
-  const QUAY_Y = 0.72;
-  const islandBaseGeo = track(new THREE.BoxGeometry(18, QUAY_Y, 24));
-  addShootableMesh(islandBaseGeo, darkConcreteMat, -2, QUAY_Y / 2, -22);
-
-  // Lush moss margins flanking the cracked stone plaza
-  addShootableMesh(track(new THREE.BoxGeometry(3.8, 0.08, 23.6)), grassMat, -9.0, QUAY_Y + 0.02, -22);
-  addShootableMesh(track(new THREE.BoxGeometry(3.6, 0.08, 23.6)), grassMat, 5.1, QUAY_Y + 0.02, -22);
-  addShootableMesh(track(new THREE.BoxGeometry(11.4, 0.08, 4.2)), grassMat, -2, QUAY_Y + 0.02, -12.2);
-  addShootableMesh(track(new THREE.BoxGeometry(11.4, 0.08, 4.4)), grassMat, -2, QUAY_Y + 0.02, -31.7);
-
-  // Cracked tiled plaza deck center
-  addShootableMesh(track(new THREE.BoxGeometry(10.8, 0.06, 15.8)), plazaMat, -2, QUAY_Y + 0.015, -22);
-
-  // Tactile yellow blind blocks (Tenji blocks) & faded curb line
-  addShootableMesh(track(new THREE.BoxGeometry(0.68, 0.025, 14.5)), tactileMat, -5.8, QUAY_Y + 0.045, -22);
-  addShootableMesh(track(new THREE.BoxGeometry(0.68, 0.025, 14.5)), tactileMat, 1.8, QUAY_Y + 0.045, -22);
-  addShootableMesh(track(new THREE.BoxGeometry(0.28, 0.025, 22.8)), yellowPaintMat, 6.75, QUAY_Y + 0.04, -22);
-  addFlatSurface(-11, 7, -34, -10, QUAY_Y);
-
-  // Concrete stairs dipping into canal on South, North, and West sides of central island
   const addStairFlightZ = (
     minX: number,
     maxX: number,
@@ -951,14 +1049,34 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     const totalZ = endZ - startZ;
     const stepDepth = Math.abs(totalZ) / steps;
     const minY = Math.min(startY, endY);
+    const stepRise = Math.abs(endY - startY) / steps;
+    const clearance = stepRise * (0.45 / Math.max(0.25, stepDepth)) + 0.08;
     for (let i = 0; i < steps; i++) {
       const t = (i + 0.5) / steps;
       const topY = THREE.MathUtils.lerp(startY, endY, (i + 1) / steps);
       const h = Math.max(0.08, topY - minY);
       const sz = startZ + totalZ * t;
-      addShootableMesh(track(new THREE.BoxGeometry(width, h, stepDepth + 0.04)), mat, cx, minY + h / 2, sz);
+      addShootableMesh(
+        track(new THREE.BoxGeometry(width, h, stepDepth + 0.04)),
+        mat,
+        cx,
+        minY + h / 2,
+        sz
+      );
+      const stepLowY = Math.min(THREE.MathUtils.lerp(startY, endY, i / steps), topY);
+      const underMaxY = stepLowY - clearance;
+      if (underMaxY > minY + 0.25) {
+        addColliderBox(cx, minY, underMaxY, sz, width, stepDepth);
+      }
     }
-    addRampSurfaceZ(minX, maxX, Math.min(startZ, endZ), Math.max(startZ, endZ), startZ < endZ ? startY : endY, startZ < endZ ? endY : startY);
+    addRampSurfaceZ(
+      minX,
+      maxX,
+      Math.min(startZ, endZ),
+      Math.max(startZ, endZ),
+      startZ < endZ ? startY : endY,
+      startZ < endZ ? endY : startY
+    );
   };
 
   const addStairFlightX = (
@@ -976,26 +1094,174 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     const totalX = endX - startX;
     const stepW = Math.abs(totalX) / steps;
     const minY = Math.min(startY, endY);
+    const stepRise = Math.abs(endY - startY) / steps;
+    const clearance = stepRise * (0.45 / Math.max(0.25, stepW)) + 0.08;
     for (let i = 0; i < steps; i++) {
       const t = (i + 0.5) / steps;
       const topY = THREE.MathUtils.lerp(startY, endY, (i + 1) / steps);
       const h = Math.max(0.08, topY - minY);
       const sx = startX + totalX * t;
-      addShootableMesh(track(new THREE.BoxGeometry(stepW + 0.04, h, depth)), mat, sx, minY + h / 2, cz);
+      addShootableMesh(
+        track(new THREE.BoxGeometry(stepW + 0.04, h, depth)),
+        mat,
+        sx,
+        minY + h / 2,
+        cz
+      );
+      const stepLowY = Math.min(THREE.MathUtils.lerp(startY, endY, i / steps), topY);
+      const underMaxY = stepLowY - clearance;
+      if (underMaxY > minY + 0.25) {
+        addColliderBox(sx, minY, underMaxY, cz, stepW, depth);
+      }
     }
-    addRampSurfaceX(Math.min(startX, endX), Math.max(startX, endX), minZ, maxZ, startX < endX ? startY : endY, startX < endX ? endY : startY);
+    addRampSurfaceX(
+      Math.min(startX, endX),
+      Math.max(startX, endX),
+      minZ,
+      maxZ,
+      startX < endX ? startY : endY,
+      startX < endX ? endY : startY
+    );
   };
 
-  addStairFlightZ(-5.5, 1.5, -10.0, -7.2, QUAY_Y, 0, 4, concreteMat);
-  addStairFlightZ(-5.5, 1.5, -34.0, -36.8, QUAY_Y, 0, 4, concreteMat);
-  addStairFlightX(-11.0, -13.8, -25.5, -18.5, QUAY_Y, 0, 4, concreteMat);
+  // =========================================================================
+  // 1. EXPANDED FLOODED CANAL BED (y = 0.0) & TURQUOISE WATER (y = 0.36)
+  // =========================================================================
+  const canalBedGeo = track(new THREE.PlaneGeometry(132, 148));
+  const canalBed = new THREE.Mesh(canalBedGeo, canalBedMat);
+  canalBed.rotation.x = -Math.PI / 2;
+  canalBed.position.set(0, 0, -32);
+  canalBed.receiveShadow = true;
+  group.add(canalBed);
+  shootables.push(canalBed);
 
-  // 2 Concrete Station Benches on Central Island Plaza
+  const railBarGeo = track(new THREE.BoxGeometry(0.14, 0.08, 114));
+  for (const rx of [-17.5, -15.9, -6.8, -5.2, 8.2, 9.8]) {
+    const rail = new THREE.Mesh(railBarGeo, rustMat);
+    rail.position.set(rx, 0.04, -30);
+    rail.receiveShadow = true;
+    group.add(rail);
+  }
+
+  const WATER_Y = 0.36;
+  const waterGeo = track(new THREE.PlaneGeometry(130, 144));
+  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+  waterMesh.rotation.x = -Math.PI / 2;
+  waterMesh.position.set(0, WATER_Y, -32);
+  group.add(waterMesh);
+
+  // =========================================================================
+  // 2. SKY CLOUDS & DISTANT OVERGROWN SHINJUKU SKYSCRAPERS
+  // =========================================================================
+  const cloudGeo = track(new THREE.PlaneGeometry(44, 22));
+  const cloudMat = track(
+    new THREE.MeshBasicMaterial({
+      map: cloudTex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  for (const [cx, cy, cz, sc] of [
+    [-64, 48, -154, 1.35],
+    [14, 52, -162, 1.6],
+    [82, 44, -148, 1.4],
+    [98, 38, -94, 1.2],
+    [-96, 40, -118, 1.2],
+  ] as const) {
+    const cloud = new THREE.Mesh(cloudGeo, cloudMat);
+    cloud.position.set(cx, cy, cz);
+    cloud.scale.setScalar(sc);
+    cloud.lookAt(0, cy * 0.45, -20);
+    group.add(cloud);
+  }
+
+  const skylineSpecs: Array<[number, number, number, number, number]> = [
+    [-58, -124, 18, 38, 16],
+    [-26, -130, 20, 44, 16],
+    [4, -136, 26, 48, 18],
+    [34, -128, 22, 38, 16],
+    [64, -122, 18, 32, 16],
+    [84, -92, 16, 30, 22],
+    [-80, -86, 16, 34, 22],
+    [82, 12, 16, 28, 22],
+  ];
+  for (const [bx, bz, bw, bh, bd] of skylineSpecs) {
+    const tower = new THREE.Mesh(track(new THREE.BoxGeometry(bw, bh, bd)), skyTowerMat);
+    tower.position.set(bx, bh / 2 - 1, bz);
+    group.add(tower);
+    const roofMoss = new THREE.Mesh(
+      track(new THREE.BoxGeometry(bw + 0.6, 1.2, bd + 0.6)),
+      foliageSunMat
+    );
+    roofMoss.position.set(bx, bh - 0.6, bz);
+    group.add(roofMoss);
+  }
+
+  // =========================================================================
+  // 3. CENTRAL MOSSY STATION ISLAND PLAZA (x: -14..+10, z: -38..-6, y = 0.72)
+  // =========================================================================
+  const QUAY_Y = 0.72;
+  addShootableMesh(track(new THREE.BoxGeometry(24, QUAY_Y, 32)), darkConcreteMat, -2, QUAY_Y / 2, -22);
+  addShootableMesh(track(new THREE.BoxGeometry(4.2, 0.08, 31.6)), grassMat, -11.8, QUAY_Y + 0.02, -22);
+  addShootableMesh(track(new THREE.BoxGeometry(4.0, 0.08, 31.6)), grassMat, 7.9, QUAY_Y + 0.02, -22);
+  addShootableMesh(track(new THREE.BoxGeometry(16.0, 0.08, 4.6)), grassMat, -2, QUAY_Y + 0.02, -8.3);
+  addShootableMesh(track(new THREE.BoxGeometry(16.0, 0.08, 4.6)), grassMat, -2, QUAY_Y + 0.02, -35.7);
+  addShootableMesh(track(new THREE.BoxGeometry(15.8, 0.06, 23.0)), plazaMat, -2, QUAY_Y + 0.015, -22);
+  addShootableMesh(track(new THREE.BoxGeometry(0.68, 0.025, 22.0)), tactileMat, -7.8, QUAY_Y + 0.045, -22);
+  addShootableMesh(track(new THREE.BoxGeometry(0.68, 0.025, 22.0)), tactileMat, 3.8, QUAY_Y + 0.045, -22);
+  addShootableMesh(track(new THREE.BoxGeometry(0.28, 0.025, 30.8)), yellowPaintMat, 9.7, QUAY_Y + 0.04, -22);
+  addFlatSurface(-14, 10, -38, -6, QUAY_Y);
+
+  // Quay wall perimeter colliders (with stair/bridge openings carved out cleanly)
+  const quayWallTop = QUAY_Y - 0.06;
+  addColliderBox(-13.6, 0, quayWallTop, -32.25, 0.8, 11.5);
+  addColliderBox(-13.6, 0, quayWallTop, -11.75, 0.8, 11.5);
+  addColliderBox(9.6, 0, quayWallTop, -32.25, 0.8, 11.5);
+  addColliderBox(9.6, 0, quayWallTop, -16.1, 0.8, 2.8);
+  addColliderBox(9.6, 0, quayWallTop, -8.15, 0.8, 4.3);
+  addColliderBox(-10.25, 0, quayWallTop, -6.4, 7.5, 0.8);
+  addColliderBox(6.25, 0, quayWallTop, -6.4, 7.5, 0.8);
+  addColliderBox(-9.6, 0, quayWallTop, -37.6, 8.8, 0.8);
+  addColliderBox(-1.95, 0, quayWallTop, -37.6, 0.9, 0.8);
+  addColliderBox(8.25, 0, quayWallTop, -37.6, 3.5, 0.8);
+
+  addStairFlightZ(-6.5, 2.5, -6.0, -3.2, QUAY_Y, 0, 4, concreteMat);
+  addStairFlightZ(-1.5, 6.5, -38.0, -40.8, QUAY_Y, 0, 4, concreteMat);
+  addStairFlightX(-14.0, -17.0, -26.5, -17.5, QUAY_Y, 0, 4, concreteMat);
+  addStairFlightX(10.0, 13.0, -26.5, -17.5, QUAY_Y, 0, 4, concreteMat);
+
+  // Central Ticket Booth / Kiosk Cover Building on Central Island (-2.2, -22.5)
+  const islandKiosk = new THREE.Group();
+  islandKiosk.position.set(-2.2, QUAY_Y, -22.5);
+  const kioskBase = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 2.55, 3.4)), louverMat);
+  kioskBase.position.y = 1.275;
+  kioskBase.castShadow = true;
+  kioskBase.receiveShadow = true;
+  const kioskRoof = new THREE.Mesh(track(new THREE.BoxGeometry(5.1, 0.28, 4.1)), darkConcreteMat);
+  kioskRoof.position.y = 2.66;
+  kioskRoof.castShadow = true;
+  const kioskMoss = new THREE.Mesh(track(new THREE.BoxGeometry(4.6, 0.14, 3.6)), grassMat);
+  kioskMoss.position.y = 2.86;
+  const kioskCounter = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 1.0, 0.55)), concreteMat);
+  kioskCounter.position.set(0, 0.5, 1.9);
+  islandKiosk.add(kioskBase, kioskRoof, kioskMoss, kioskCounter);
+  group.add(islandKiosk);
+  shootables.push(kioskBase, kioskRoof, kioskMoss, kioskCounter);
+  addColliderBox(-2.2, QUAY_Y, QUAY_Y + 2.55, -22.5, 4.45, 3.45);
+  addColliderBox(-2.2, QUAY_Y, QUAY_Y + 1.0, -20.6, 3.25, 0.6);
+  addColliderBox(-2.2, QUAY_Y + 2.52, QUAY_Y + 2.84, -22.5, 5.1, 4.1);
+  addFlatSurface(-4.75, 0.35, -24.55, -20.45, QUAY_Y + 2.93);
+
+  // Station Benches, Planters, Vending Machines & Jersey Barriers on Central Island
   const benchSeatGeo = track(new THREE.BoxGeometry(2.3, 0.14, 0.65));
   const benchLegGeo = track(new THREE.BoxGeometry(0.22, 0.36, 0.55));
   for (const [bx, bz, ry] of [
-    [-4.8, -19.2, 0.12],
-    [-0.4, -22.6, -0.1],
+    [-8.5, -15.5, 0.12],
+    [4.2, -16.5, -0.1],
+    [-8.4, -29.2, -0.18],
+    [4.4, -28.0, 0.22],
   ] as const) {
     const bench = new THREE.Group();
     bench.position.set(bx, QUAY_Y, bz);
@@ -1008,7 +1274,6 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     l1.position.set(-0.85, 0.18, 0);
     const l2 = new THREE.Mesh(benchLegGeo, benchStoneMat);
     l2.position.set(0.85, 0.18, 0);
-    // Moss smudge on bench corner
     const bMoss = new THREE.Mesh(track(new THREE.BoxGeometry(0.55, 0.04, 0.38)), grassMat);
     bMoss.position.set(0.6, 0.51, 0.08);
     bench.add(seat, l1, l2, bMoss);
@@ -1017,10 +1282,19 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     addColliderBox(bx, QUAY_Y, QUAY_Y + 0.52, bz, 2.35, 0.7, ry);
   }
 
-  // Station Guide Signboard (駅構内案内図) on Central Island
+  addPlanterBox(-9.5, QUAY_Y, -22.5, 2.2, 4.2);
+  addPlanterBox(5.5, QUAY_Y, -12.0, 3.2, 1.8, 0.15);
+  addJerseyBarrier(-3.5, QUAY_Y, -11.5, 0.18);
+  addJerseyBarrier(2.2, QUAY_Y, -33.0, -0.2);
+  addVendingPair(6.8, QUAY_Y, -22.5, -Math.PI / 2);
+  addRubblePile(6.8, QUAY_Y, -34.2, 1.15);
+  addRubblePile(-10.5, QUAY_Y, -9.2, 0.95);
+  addHeroTree(-11.2, QUAY_Y, -33.5, 0.88);
+
+  // Station Guide Signboard (駅構内案内図)
   const mapBoardGroup = new THREE.Group();
-  mapBoardGroup.position.set(2.4, QUAY_Y, -27.2);
-  mapBoardGroup.rotation.y = -0.25;
+  mapBoardGroup.position.set(-2.0, QUAY_Y, -30.5);
+  mapBoardGroup.rotation.y = -0.18;
   const postGeo = track(new THREE.CylinderGeometry(0.055, 0.055, 1.85, 10));
   const mPostL = new THREE.Mesh(postGeo, ironMat);
   mPostL.position.set(-0.95, 0.925, 0);
@@ -1035,39 +1309,207 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   mapBoardGroup.add(mPostL, mPostR, mPanel);
   group.add(mapBoardGroup);
   shootables.push(mPanel, mPostL, mPostR);
-  addColliderBox(2.4, QUAY_Y, QUAY_Y + 1.9, -27.2, 2.1, 0.25, -0.25);
-
-  // Stone rubble cluster on North-East edge of Central Island (matching photo rubble mound)
-  const rubbleGeo = track(new THREE.DodecahedronGeometry(0.45, 0));
-  const rubbleSpecs: Array<[number, number, number, number, number]> = [
-    [4.4, QUAY_Y + 0.28, -31.2, 1.2, 0.6],
-    [5.3, QUAY_Y + 0.22, -30.5, 0.95, 1.4],
-    [3.8, QUAY_Y + 0.24, -30.2, 0.85, 2.1],
-    [6.1, QUAY_Y + 0.18, -31.8, 1.1, 0.3],
-    [4.9, QUAY_Y + 0.45, -31.1, 0.75, 1.8],
-  ];
-  for (const [rx, ry, rz, rs, rot] of rubbleSpecs) {
-    const chunk = new THREE.Mesh(rubbleGeo, concreteMat);
-    chunk.position.set(rx, ry, rz);
-    chunk.scale.set(rs, rs * 0.72, rs * 0.9);
-    chunk.rotation.set(rot * 0.3, rot, rot * 0.2);
-    chunk.castShadow = true;
-    group.add(chunk);
-    shootables.push(chunk);
-  }
-  addColliderBox(4.9, QUAY_Y, QUAY_Y + 0.85, -31.0, 2.6, 2.2);
+  addColliderBox(-2.0, QUAY_Y, QUAY_Y + 1.9, -30.5, 2.1, 0.25, -0.18);
 
   // =========================================================================
-  // 4. SOUTH PROMENADE (y = 0.72, z = +7..+16) — Red Spawn Walkway & Stairs
+  // 4. SOUTH-CENTRAL SUNKEN PIER (Solo Spawn (0,2) Clear) & SOUTH PROMENADE
   // =========================================================================
-  addShootableMesh(track(new THREE.BoxGeometry(46, QUAY_Y, 10)), concreteMat, -1, QUAY_Y / 2, 12);
-  addShootableMesh(track(new THREE.BoxGeometry(42, 0.05, 8.8)), plazaMat, -1, QUAY_Y + 0.015, 12.2);
-  addShootableMesh(track(new THREE.BoxGeometry(1.1, 0.03, 7.5)), tactileMat, -10, QUAY_Y + 0.04, 12.2, 0, Math.PI / 2);
-  addFlatSurface(-24, 22, 7, 17, QUAY_Y);
-  addStairFlightZ(-7, 5, 7.0, 4.4, QUAY_Y, 0, 4, concreteMat);
+  // Solo spawn pier platform (x: -9..+9, z: -1..+7, y = 0.72) — keeps (0,2) clear!
+  addShootableMesh(track(new THREE.BoxGeometry(18, QUAY_Y, 8)), concreteMat, 0, QUAY_Y / 2, 3);
+  addShootableMesh(track(new THREE.BoxGeometry(16.8, 0.05, 6.8)), plazaMat, 0, QUAY_Y + 0.015, 3);
+  addFlatSurface(-9, 9, -1, 7, QUAY_Y);
+  addColliderBox(-8.6, 0, quayWallTop, 3.0, 0.8, 8.0);
+  addColliderBox(8.6, 0, quayWallTop, 3.0, 0.8, 8.0);
+  addColliderBox(-6.75, 0, quayWallTop, -0.6, 4.5, 0.8);
+  addColliderBox(6.75, 0, quayWallTop, -0.6, 4.5, 0.8);
+  addColliderBox(-6.75, 0, quayWallTop, 6.6, 4.5, 0.8);
+  addColliderBox(6.75, 0, quayWallTop, 6.6, 4.5, 0.8);
+  addStairFlightZ(-4.5, 4.5, -1.0, -3.4, QUAY_Y, 0, 4, concreteMat);
+  addStairFlightZ(-4.5, 4.5, 7.0, 9.6, QUAY_Y, 0, 4, concreteMat);
+  // Flanking tactical cover on solo pier (leaving center (0,2) open)
+  addJerseyBarrier(-6.2, QUAY_Y, 1.2, 0.25);
+  addJerseyBarrier(6.2, QUAY_Y, 1.2, -0.25);
+
+  // Expanded South Koshu-Kaido Promenade (full width x: -57..+57, z: +13..+32, y = 0.72)
+  addShootableMesh(track(new THREE.BoxGeometry(114, QUAY_Y, 19)), concreteMat, 0, QUAY_Y / 2, 22.5);
+  addShootableMesh(track(new THREE.BoxGeometry(110, 0.05, 17.5)), plazaMat, 0, QUAY_Y + 0.015, 22.5);
+  addShootableMesh(
+    track(new THREE.BoxGeometry(1.1, 0.03, 98)),
+    tactileMat,
+    0,
+    QUAY_Y + 0.04,
+    25.5,
+    0,
+    Math.PI / 2
+  );
+  addFlatSurface(-57, 57, 13, 32, QUAY_Y);
+  // Canal-facing edge colliders along South Promenade (between West Quay x=-26 and East Quay x=17)
+  addColliderBox(-23.0, 0, quayWallTop, 13.4, 6.0, 0.8);
+  addColliderBox(-1.5, 0, quayWallTop, 13.4, 17.0, 0.8);
+  // Two wide south canal stair flights
+  addStairFlightZ(-20, -10, 13.0, 10.2, QUAY_Y, 0, 4, concreteMat);
+  addStairFlightZ(7, 17, 13.0, 10.2, QUAY_Y, 0, 4, concreteMat);
+  // South retaining wall bordering arena
+  addShootableMesh(track(new THREE.BoxGeometry(114, 7.5, 2.2)), concreteMat, 0, 3.75, 32.4);
+  addColliderBox(0, 0, 7.5, 32.4, 114, 2.2);
 
   // =========================================================================
-  // 5. SUBMERGED MOSSY JR COMMUTER TRAIN CARS (Walkable Roofs + Ramps)
+  // 5. VEHICLES & OBSTACLE BUILDERS (Taxi, Bus, Utility Van, Bus Shelter)
+  // =========================================================================
+  const buildMossyTaxi = (tx: number, ty: number, tz: number, yaw: number) => {
+    const taxi = new THREE.Group();
+    taxi.position.set(tx, ty + 0.05, tz);
+    taxi.rotation.y = yaw;
+
+    const lowerBody = new THREE.Mesh(track(new THREE.BoxGeometry(1.88, 0.68, 4.35)), taxiYellowMat);
+    lowerBody.position.set(0, 0.54, 0);
+    lowerBody.castShadow = true;
+    lowerBody.receiveShadow = true;
+
+    const cabin = new THREE.Mesh(track(new THREE.BoxGeometry(1.66, 0.56, 2.25)), taxiYellowMat);
+    cabin.position.set(0, 1.14, -0.1);
+    cabin.castShadow = true;
+    const windshield = new THREE.Mesh(
+      track(new THREE.BoxGeometry(1.52, 0.44, 2.32)),
+      darkWindowVoidMat
+    );
+    windshield.position.set(0, 1.12, -0.1);
+    const lantern = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.2, 0.24)), taxiSignMat);
+    lantern.position.set(0, 1.5, -0.05);
+
+    const wheelGeo = track(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14));
+    wheelGeo.rotateZ(Math.PI / 2);
+    for (const [wx, wz] of [
+      [-0.88, 1.35],
+      [0.88, 1.35],
+      [-0.88, -1.35],
+      [0.88, -1.35],
+    ] as const) {
+      const wheel = new THREE.Mesh(wheelGeo, tireMat);
+      wheel.position.set(wx, 0.32, wz);
+      wheel.castShadow = true;
+      taxi.add(wheel);
+      shootables.push(wheel);
+    }
+
+    const hoodMoss = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.08, 1.15)), foliageSunMat);
+    hoodMoss.position.set(0.08, 0.9, 1.42);
+    const roofMoss = new THREE.Mesh(track(new THREE.BoxGeometry(1.42, 0.08, 1.5)), grassMat);
+    roofMoss.position.set(-0.06, 1.44, -0.2);
+
+    taxi.add(lowerBody, cabin, windshield, lantern, hoodMoss, roofMoss);
+    group.add(taxi);
+    shootables.push(lowerBody, cabin, windshield, lantern, hoodMoss, roofMoss);
+    const cabCenterX = tx + Math.sin(yaw) * -0.1;
+    const cabCenterZ = tz + Math.cos(yaw) * -0.1;
+    addColliderBox(tx, ty, ty + 0.88, tz, 1.92, 4.38, yaw);
+    addFlatSurface(tx - 0.94, tx + 0.94, tz - 2.18, tz + 2.18, ty + 0.93, yaw);
+    addColliderBox(cabCenterX, ty + 0.88, ty + 1.45, cabCenterZ, 1.7, 2.3, yaw);
+    addFlatSurface(
+      cabCenterX - 0.83,
+      cabCenterX + 0.83,
+      cabCenterZ - 1.15,
+      cabCenterZ + 1.15,
+      ty + 1.5,
+      yaw
+    );
+  };
+
+  const buildAbandonedBus = (bx: number, by: number, bz: number, yaw: number) => {
+    const bus = new THREE.Group();
+    bus.position.set(bx, by + 0.04, bz);
+    bus.rotation.y = yaw;
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(2.45, 2.4, 8.6)), busWhiteMat);
+    body.position.y = 1.65;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const band = new THREE.Mesh(track(new THREE.BoxGeometry(2.48, 0.65, 8.62)), busGreenMat);
+    band.position.y = 1.05;
+    const windows = new THREE.Mesh(track(new THREE.BoxGeometry(2.49, 0.88, 7.6)), darkWindowVoidMat);
+    windows.position.y = 2.05;
+    const ac = new THREE.Mesh(track(new THREE.BoxGeometry(1.6, 0.32, 3.2)), trainRoofMat);
+    ac.position.y = 3.0;
+    const roofMoss = new THREE.Mesh(track(new THREE.BoxGeometry(2.15, 0.1, 7.5)), grassMat);
+    roofMoss.position.y = 2.88;
+
+    const wGeo = track(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 14));
+    wGeo.rotateZ(Math.PI / 2);
+    for (const [wx, wz] of [
+      [-1.1, 2.6],
+      [1.1, 2.6],
+      [-1.1, -2.5],
+      [1.1, -2.5],
+    ] as const) {
+      const w = new THREE.Mesh(wGeo, tireMat);
+      w.position.set(wx, 0.45, wz);
+      w.castShadow = true;
+      bus.add(w);
+      shootables.push(w);
+    }
+    bus.add(body, band, windows, ac, roofMoss);
+    group.add(bus);
+    shootables.push(body, band, windows, ac, roofMoss);
+    addColliderBox(bx, by, by + 2.86, bz, 2.5, 8.66, yaw);
+    addFlatSurface(bx - 1.25, bx + 1.25, bz - 4.3, bz + 4.3, by + 2.92, yaw);
+    addColliderBox(bx, by + 2.88, by + 3.16, bz, 1.62, 3.22, yaw);
+    addFlatSurface(bx - 0.8, bx + 0.8, bz - 1.6, bz + 1.6, by + 3.2, yaw);
+  };
+
+  const buildUtilityVan = (vx: number, vy: number, vz: number, yaw: number) => {
+    const van = new THREE.Group();
+    van.position.set(vx, vy + 0.04, vz);
+    van.rotation.y = yaw;
+    const box = new THREE.Mesh(track(new THREE.BoxGeometry(2.05, 1.85, 3.6)), vanWhiteMat);
+    box.position.set(0, 1.38, -0.75);
+    box.castShadow = true;
+    box.receiveShadow = true;
+    const cab = new THREE.Mesh(track(new THREE.BoxGeometry(1.95, 1.45, 1.6)), vanWhiteMat);
+    cab.position.set(0, 1.18, 1.85);
+    cab.castShadow = true;
+    const cabGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.85, 0.65, 0.12)), darkWindowVoidMat);
+    cabGlass.position.set(0, 1.48, 2.62);
+    const roofMoss = new THREE.Mesh(track(new THREE.BoxGeometry(1.85, 0.08, 3.1)), grassMat);
+    roofMoss.position.set(0, 2.34, -0.75);
+    const wGeo = track(new THREE.CylinderGeometry(0.36, 0.36, 0.25, 12));
+    wGeo.rotateZ(Math.PI / 2);
+    for (const [wx, wz] of [
+      [-0.95, 1.7],
+      [0.95, 1.7],
+      [-0.95, -1.6],
+      [0.95, -1.6],
+    ] as const) {
+      const w = new THREE.Mesh(wGeo, tireMat);
+      w.position.set(wx, 0.36, wz);
+      van.add(w);
+      shootables.push(w);
+    }
+    van.add(box, cab, cabGlass, roofMoss);
+    group.add(van);
+    shootables.push(box, cab, cabGlass, roofMoss);
+    const cargoX = vx + Math.sin(yaw) * -0.75;
+    const cargoZ = vz + Math.cos(yaw) * -0.75;
+    addColliderBox(cargoX, vy, vy + 2.34, cargoZ, 2.08, 3.64, yaw);
+    addFlatSurface(cargoX - 1.02, cargoX + 1.02, cargoZ - 1.8, cargoZ + 1.8, vy + 2.4, yaw);
+    const cabX = vx + Math.sin(yaw) * 1.85;
+    const cabZ = vz + Math.cos(yaw) * 1.85;
+    addColliderBox(cabX, vy, vy + 1.88, cabZ, 1.98, 1.64, yaw);
+    addFlatSurface(cabX - 0.98, cabX + 0.98, cabZ - 0.8, cabZ + 0.8, vy + 1.94, yaw);
+  };
+
+  // South Promenade Obstacles (Spawn 0 at (0, 24) stays clear)
+  buildMossyTaxi(-14.5, QUAY_Y, 21.5, 0.42);
+  buildAbandonedBus(16.5, QUAY_Y, 19.5, -0.28);
+  addJerseyBarrier(-4.2, QUAY_Y, 18.2, 0.15);
+  addJerseyBarrier(4.4, QUAY_Y, 18.2, -0.15);
+  addJerseyBarrier(-26.0, QUAY_Y, 19.5, 0.4);
+  addPlanterBox(-8.5, QUAY_Y, 27.5, 3.2, 1.6);
+  addPlanterBox(9.2, QUAY_Y, 27.5, 3.2, 1.6);
+  addVendingPair(-22.5, QUAY_Y, 28.5, 0);
+  addContainerObstacle(-34.5, QUAY_Y, 22.0, 0.18, containerBlueMat);
+  addRubblePile(27.5, QUAY_Y, 25.0, 1.1);
+
+  // =========================================================================
+  // 6. SUBMERGED MOSSY JR COMMUTER TRAIN CARS (4 Train Wrecks across Canal!)
   // =========================================================================
   const buildSubmergedTrainCar = (tx: number, tz: number, yaw: number, len: number) => {
     const trainGroup = new THREE.Group();
@@ -1081,79 +1523,135 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     body.castShadow = true;
     body.receiveShadow = true;
 
-    // Front cab face + destination board + headlights
-    const cabGlass = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 1.05, 0.1)), darkWindowVoidMat);
+    const cabGlass = new THREE.Mesh(
+      track(new THREE.BoxGeometry(2.3, 1.05, 0.1)),
+      darkWindowVoidMat
+    );
     cabGlass.position.set(0, 1.95, len / 2 + 0.02);
-    const roofCap = new THREE.Mesh(track(new THREE.BoxGeometry(bodyW + 0.1, 0.14, len + 0.1)), trainRoofMat);
+    const roofCap = new THREE.Mesh(
+      track(new THREE.BoxGeometry(bodyW + 0.1, 0.14, len + 0.1)),
+      trainRoofMat
+    );
     roofCap.position.set(0, bodyH + 0.04, 0);
-    const roofMoss = new THREE.Mesh(track(new THREE.BoxGeometry(bodyW - 0.15, 0.12, len - 0.4)), grassMat);
+    const roofMoss = new THREE.Mesh(
+      track(new THREE.BoxGeometry(bodyW - 0.15, 0.12, len - 0.4)),
+      grassMat
+    );
     roofMoss.position.set(0, bodyH + 0.14, 0);
 
-    // Rooftop HVAC units
+    const roofTopY = -0.22 + bodyH + 0.18; // ~2.91
     for (const az of [-len * 0.28, len * 0.24]) {
       const ac = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 0.42, 2.1)), trainRoofMat);
       ac.position.set(0, bodyH + 0.34, az);
       ac.castShadow = true;
       trainGroup.add(ac);
       shootables.push(ac);
+      const acX = tx + Math.sin(yaw) * az;
+      const acZ = tz + Math.cos(yaw) * az;
+      addColliderBox(acX, roofTopY - 0.04, roofTopY + 0.32, acZ, 1.58, 2.12, yaw);
+      addFlatSurface(acX - 0.78, acX + 0.78, acZ - 1.05, acZ + 1.05, roofTopY + 0.37, yaw);
     }
 
-    // Broken lower bogies
     const bogie = new THREE.Mesh(track(new THREE.BoxGeometry(2.4, 0.55, len * 0.82)), ironMat);
     bogie.position.set(0, 0.28, 0);
 
     trainGroup.add(body, cabGlass, roofCap, roofMoss, bogie);
     group.add(trainGroup);
-    shootables.push(body, cabGlass, roofCap, roofMoss);
+    shootables.push(body, cabGlass, roofCap, roofMoss, bogie);
 
-    const roofTopY = -0.22 + bodyH + 0.18; // ~2.91
-    addColliderBox(tx, 0, roofTopY - 0.1, tz, bodyW + 0.1, len + 0.1, yaw);
-    addFlatSurface(tx - bodyW / 2 - 0.2, tx + bodyW / 2 + 0.2, tz - len / 2 - 0.2, tz + len / 2 + 0.2, roofTopY, yaw);
+    addColliderBox(tx, 0, roofTopY - 0.08, tz, bodyW + 0.1, len + 0.1, yaw);
+    addFlatSurface(
+      tx - bodyW / 2 - 0.2,
+      tx + bodyW / 2 + 0.2,
+      tz - len / 2 - 0.2,
+      tz + len / 2 + 0.2,
+      roofTopY,
+      yaw
+    );
     return roofTopY;
   };
 
-  // North-center train car (near station & north island)
-  const train1Top = buildSubmergedTrainCar(-4.2, -41.5, 0.14, 12.8);
-  // Collapsed concrete slab ramp onto train 1 roof from north island stairs side
+  // Train 1: North-center canal train (with walkable collapsed slab ramp from Central Island)
+  const train1Top = buildSubmergedTrainCar(-4.2, -49.0, 0.14, 13.6);
+  const slab1RotX = Math.atan2(train1Top - QUAY_Y, 4.8);
   const slab1 = addShootableMesh(
-    track(new THREE.BoxGeometry(2.6, 0.35, 5.2)),
+    track(new THREE.BoxGeometry(2.8, 0.34, 5.4)),
     concreteMat,
-    -5.8,
-    (QUAY_Y + train1Top) / 2 - 0.1,
-    -35.2,
-    -0.44,
-    0.14,
+    -3.8,
+    (QUAY_Y + train1Top) / 2 - 0.16,
+    -40.2,
+    slab1RotX,
+    0,
     0
   );
   slab1.castShadow = true;
-  addRampSurfaceZ(-7.2, -4.3, -37.8, -32.8, train1Top, QUAY_Y);
+  addRampSurfaceZ(-5.2, -2.4, -42.6, -37.8, train1Top, QUAY_Y);
+  addColliderBox(-3.8, 0, 1.32, -41.2, 2.8, 2.8);
 
-  // South-east canal train car (in front of waterfalls / overpass)
-  buildSubmergedTrainCar(10.0, -18.5, -0.16, 11.4);
-
-  // Tilted half-submerged yellow road sign (foreground left in canal)
-  const roadSignGroup = new THREE.Group();
-  roadSignGroup.position.set(-12.2, 0.95, -2.5);
-  roadSignGroup.rotation.set(-0.58, 0.42, 0.28);
-  const roadSignMesh = new THREE.Mesh(
-    track(new THREE.BoxGeometry(0.95, 2.35, 0.12)),
-    track(new THREE.MeshStandardMaterial({ map: roadSignTex, roughness: 0.65, metalness: 0.15 }))
+  // Train 2: East canal train car
+  buildSubmergedTrainCar(12.8, -22.5, -0.16, 12.2);
+  // Train 3: West canal train car (with aligned X-ramp from West Quay between AC units)
+  const train3Top = buildSubmergedTrainCar(-21.2, -16.0, 0.08, 12.6);
+  const slab3RotZ = Math.atan2(train3Top - QUAY_Y, 4.3);
+  const slab3 = addShootableMesh(
+    track(new THREE.BoxGeometry(4.9, 0.34, 3.0)),
+    concreteMat,
+    -24.35,
+    (QUAY_Y + train3Top) / 2 - 0.16,
+    -16.2,
+    0,
+    0,
+    slab3RotZ
   );
-  roadSignMesh.castShadow = true;
-  roadSignGroup.add(roadSignMesh);
-  group.add(roadSignGroup);
-  shootables.push(roadSignMesh);
-  addColliderBox(-12.2, 0, 1.9, -2.5, 1.0, 1.0);
+  slab3.castShadow = true;
+  addRampSurfaceX(-26.5, -22.2, -17.7, -14.7, QUAY_Y, train3Top);
+  addColliderBox(-23.4, 0, 1.35, -16.2, 2.4, 3.0);
 
-  // Animated concentric ripple ring around submerged sign
+  // Train 4: North-east canal train car
+  buildSubmergedTrainCar(11.2, -52.5, -0.22, 11.4);
+
+  // Canal concrete bridge piers & submerged rubble cover islands
+  for (const [px, pz, pw, pd] of [
+    [-16.5, -36.5, 2.2, 2.2],
+    [-14.5, 4.5, 2.4, 2.4],
+    [9.8, -4.5, 2.2, 2.2],
+    [-18.0, -56.0, 2.4, 2.4],
+    [2.5, -59.5, 2.2, 2.2],
+  ] as const) {
+    addShootableMesh(track(new THREE.BoxGeometry(pw, 1.9, pd)), concreteMat, px, 0.95, pz);
+    addShootableMesh(track(new THREE.BoxGeometry(pw - 0.2, 0.12, pd - 0.2)), grassMat, px, 1.94, pz);
+    addColliderBox(px, 0, 2.0, pz, pw + 0.1, pd + 0.1);
+  }
+  addRubblePile(-14.2, 0, -2.5, 1.25);
+  addRubblePile(10.5, 0, -37.5, 1.3);
+
+  // Tilted half-submerged yellow road signs
+  for (const [rx, rz, rxr, ryr] of [
+    [-12.6, 5.5, -0.58, 0.42],
+    [-18.5, -45.5, -0.46, -0.35],
+  ] as const) {
+    const roadSignGroup = new THREE.Group();
+    roadSignGroup.position.set(rx, 0.95, rz);
+    roadSignGroup.rotation.set(rxr, ryr, 0.28);
+    const roadSignMesh = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.95, 2.35, 0.12)),
+      track(new THREE.MeshStandardMaterial({ map: roadSignTex, roughness: 0.65, metalness: 0.15 }))
+    );
+    roadSignMesh.castShadow = true;
+    roadSignGroup.add(roadSignMesh);
+    group.add(roadSignGroup);
+    shootables.push(roadSignMesh);
+    addColliderBox(rx, 0, 1.9, rz, 1.0, 1.0);
+  }
+
   const rippleGeo = track(new THREE.RingGeometry(0.75, 1.1, 28));
   const signRipple = new THREE.Mesh(rippleGeo, foamMat);
   signRipple.rotation.x = -Math.PI / 2;
-  signRipple.position.set(-12.2, WATER_Y + 0.015, -2.5);
+  signRipple.position.set(-12.6, WATER_Y + 0.015, 5.5);
   group.add(signRipple);
 
   // =========================================================================
-  // 6. SWIMMING DARK FISH UNDER WATER (Animated in update)
+  // 7. SWIMMING DARK FISH UNDER WATER
   // =========================================================================
   interface FishSpec {
     pivot: THREE.Group;
@@ -1172,9 +1670,9 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   const fishConfigs = [
     { cx: -17.5, cz: 0.5, rx: 4.5, rz: 3.4, speed: 0.42, phase: 0.2, scale: 1.15 },
     { cx: -19.2, cz: 2.2, rx: 3.8, rz: 2.8, speed: 0.48, phase: 2.4, scale: 0.95 },
-    { cx: -16.0, cz: -5.5, rx: 3.2, rz: 4.2, speed: 0.38, phase: 4.1, scale: 1.0 },
-    { cx: 3.5, cz: -3.2, rx: 4.0, rz: 2.4, speed: 0.45, phase: 1.2, scale: 0.88 },
-    { cx: 14.5, cz: -31.0, rx: 2.6, rz: 4.6, speed: 0.4, phase: 3.5, scale: 0.92 },
+    { cx: -16.0, cz: -28.5, rx: 3.2, rz: 4.2, speed: 0.38, phase: 4.1, scale: 1.0 },
+    { cx: 5.5, cz: -10.2, rx: 4.0, rz: 2.4, speed: 0.45, phase: 1.2, scale: 0.88 },
+    { cx: 14.5, cz: -38.0, rx: 2.6, rz: 4.6, speed: 0.4, phase: 3.5, scale: 0.92 },
   ];
   for (const fc of fishConfigs) {
     const fPivot = new THREE.Group();
@@ -1198,216 +1696,274 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   }
 
   // =========================================================================
-  // 7. WEST QUAY, ODAKYU STATION WING & LUMINE 2 ARCHED PAVILION
+  // 8. EXPANDED WEST BOULEVARD, ODAKYU STATION & LUMINE 2 (x: -56..-26)
   // =========================================================================
-  // West Quay Promenade (x = -38..-23, z = -52..+12, y = 0.72)
-  addShootableMesh(track(new THREE.BoxGeometry(15, QUAY_Y, 64)), concreteMat, -30.5, QUAY_Y / 2, -20);
-  addShootableMesh(track(new THREE.BoxGeometry(13.8, 0.05, 62.5)), plazaMat, -30.5, QUAY_Y + 0.015, -20);
-  addShootableMesh(track(new THREE.BoxGeometry(0.65, 0.025, 58)), tactileMat, -24.6, QUAY_Y + 0.04, -20);
-  addFlatSurface(-38, -23, -52, 12, QUAY_Y);
+  // Wide West Quay Boulevard (x: -56..-26, z: -66..+13, y = 0.72)
+  addShootableMesh(track(new THREE.BoxGeometry(30, QUAY_Y, 79)), concreteMat, -41, QUAY_Y / 2, -26.5);
+  addShootableMesh(track(new THREE.BoxGeometry(28.4, 0.05, 78)), plazaMat, -41, QUAY_Y + 0.015, -26.5);
+  addShootableMesh(track(new THREE.BoxGeometry(0.68, 0.025, 76)), tactileMat, -27.8, QUAY_Y + 0.04, -26.5);
+  addFlatSurface(-56, -26, -66, 13, QUAY_Y);
+  // West Quay canal-edge colliders (carved around stairs & Train 3 ramp)
+  addColliderBox(-26.4, 0, quayWallTop, -61.25, 0.8, 9.5);
+  addColliderBox(-26.4, 0, quayWallTop, -42.5, 0.8, 12.0);
+  addColliderBox(-26.4, 0, quayWallTop, -23.1, 0.8, 10.8);
+  addColliderBox(-26.4, 0, quayWallTop, -12.6, 0.8, 4.2);
+  addColliderBox(-26.4, 0, quayWallTop, 5.25, 0.8, 15.5);
 
-  // Wide underwater concrete stairs descending from West Quay into canal
-  addStairFlightX(-23.0, -19.8, -14.5, -6.5, QUAY_Y, 0, 5, concreteMat);
-  addStairFlightX(-23.0, -19.8, -33.5, -26.5, QUAY_Y, 0, 5, concreteMat);
+  // West Quay stairs descending into canal
+  addStairFlightX(-26.0, -22.8, -10.5, -2.5, QUAY_Y, 0, 5, concreteMat);
+  addStairFlightX(-26.0, -22.8, -36.5, -28.5, QUAY_Y, 0, 5, concreteMat);
+  addStairFlightX(-26.0, -22.8, -56.5, -48.5, QUAY_Y, 0, 5, concreteMat);
 
-  // Odakyu Shinjuku Station Wing (x = -38..-29, z = -34..-6, height 16.5m)
-  addShootableMesh(track(new THREE.BoxGeometry(9.5, 16.5, 28)), louverMat, -33.8, 8.25, -20);
-  addColliderBox(-33.8, 0, 16.5, -20, 9.5, 28);
+  // Odakyu Shinjuku Station Wing pushed west to x = -56..-45 (leaves huge West plaza x=-45..-26!)
+  addShootableMesh(track(new THREE.BoxGeometry(11.0, 17.5, 36)), louverMat, -50.8, 8.75, -22);
+  addColliderBox(-50.8, 0, 17.5, -22, 11.0, 36);
 
-  // Odakyu Signboard facing east across canal
   const odakyuSign = addShootableMesh(
-    track(new THREE.BoxGeometry(0.24, 3.6, 17.5)),
+    track(new THREE.BoxGeometry(0.24, 3.8, 21.0)),
     track(new THREE.MeshStandardMaterial({ map: odakyuSignTex, roughness: 0.65, metalness: 0.12 })),
-    -28.95,
-    9.2,
-    -20.5,
-    0,
-    Math.PI / 2
+    -45.15,
+    9.6,
+    -22.5
   );
-  odakyuSign.rotation.y = Math.PI / 2;
-  // Wait: BoxGeometry(0.24, 3.6, 17.5) already faces +X/-X along Z; keep rotation.y = 0!
   odakyuSign.rotation.y = 0;
 
-  // Walkable Odakyu Overhanging Balcony (y = 4.2, x = -29..-23.5, z = -34..-8)
+  // Walkable Odakyu Overhanging Balcony (y = 4.2, x = -45..-35.5, z = -42..-6)
   const BALC_Y = 4.2;
-  addShootableMesh(track(new THREE.BoxGeometry(5.6, 0.45, 26)), concreteMat, -26.25, BALC_Y - 0.225, -21);
-  // Balcony front mossy parapet wall (low enough to shoot over, high enough for tactical cover)
-  addShootableMesh(track(new THREE.BoxGeometry(0.38, 1.05, 26)), concreteMat, -23.65, BALC_Y + 0.525, -21);
-  addShootableMesh(track(new THREE.BoxGeometry(0.5, 0.16, 25.8)), foliageSunMat, -23.65, BALC_Y + 1.08, -21);
-  addColliderBox(-23.65, BALC_Y, BALC_Y + 1.15, -21, 0.45, 26);
-  addFlatSurface(-29.0, -23.9, -34, -8, BALC_Y);
+  addShootableMesh(track(new THREE.BoxGeometry(9.6, 0.45, 36)), concreteMat, -40.2, BALC_Y - 0.225, -24);
+  addColliderBox(-40.2, BALC_Y - 0.45, BALC_Y - 0.14, -24, 9.6, 36);
+  addShootableMesh(track(new THREE.BoxGeometry(0.38, 1.05, 36)), concreteMat, -35.6, BALC_Y + 0.525, -24);
+  addShootableMesh(track(new THREE.BoxGeometry(0.5, 0.16, 35.8)), foliageSunMat, -35.6, BALC_Y + 1.08, -24);
+  addColliderBox(-35.6, BALC_Y, BALC_Y + 1.15, -24, 0.45, 36);
+  addFlatSurface(-45.0, -35.8, -42, -6, BALC_Y);
 
-  // Wide concrete staircase leading from West Quay (y = 0.72) up to Odakyu Balcony (y = 4.2)
-  addStairFlightZ(-29.0, -25.2, 2.0, -8.0, QUAY_Y, BALC_Y, 12, concreteMat);
-  // Support columns under balcony
-  for (const bz of [-32, -24, -16, -9]) {
-    addShootableMesh(track(new THREE.BoxGeometry(0.6, BALC_Y - QUAY_Y, 0.6)), concreteMat, -24.0, (BALC_Y + QUAY_Y) / 2, bz);
-    addColliderBox(-24.0, QUAY_Y, BALC_Y, bz, 0.65, 0.65);
+  // North & South stairs to Odakyu Balcony (North stair placed east of LUMINE 2 arch!)
+  addStairFlightZ(-44.5, -40.2, 4.0, -6.0, QUAY_Y, BALC_Y, 12, concreteMat);
+  addStairFlightZ(-39.4, -36.2, -52.0, -42.0, QUAY_Y, BALC_Y, 12, concreteMat);
+  for (const bz of [-39, -31, -23, -15, -7]) {
+    addShootableMesh(
+      track(new THREE.BoxGeometry(0.75, BALC_Y - QUAY_Y, 0.75)),
+      concreteMat,
+      -36.2,
+      (BALC_Y + QUAY_Y) / 2,
+      bz
+    );
+    addColliderBox(-36.2, QUAY_Y, BALC_Y, bz, 0.8, 0.8);
   }
 
-  // Hero Creeping Facade Tree rising from Odakyu Balcony
-  const addHeroTree = (tx: number, ty: number, tz: number, scale = 1) => {
-    const tree = new THREE.Group();
-    tree.position.set(tx, ty, tz);
-    const trunk = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24 * scale, 0.42 * scale, 6.2 * scale, 8)), barkMat);
-    trunk.position.set(0, 3.1 * scale, 0);
-    trunk.rotation.z = -0.14;
-    trunk.castShadow = true;
-    const b1 = new THREE.Mesh(track(new THREE.CylinderGeometry(0.14 * scale, 0.22 * scale, 3.4 * scale, 7)), barkMat);
-    b1.position.set(1.1 * scale, 5.2 * scale, 0.4 * scale);
-    b1.rotation.z = -0.78;
-    const c1 = new THREE.Mesh(track(new THREE.DodecahedronGeometry(2.1 * scale, 1)), foliageSunMat);
-    c1.position.set(1.8 * scale, 6.6 * scale, 0.3 * scale);
-    c1.scale.set(1.3, 0.82, 1.2);
-    c1.castShadow = true;
-    const c2 = new THREE.Mesh(track(new THREE.DodecahedronGeometry(1.7 * scale, 1)), foliageDeepMat);
-    c2.position.set(-0.7 * scale, 5.9 * scale, -0.8 * scale);
-    c2.scale.set(1.25, 0.85, 1.15);
-    c2.castShadow = true;
-    const c3 = new THREE.Mesh(track(new THREE.DodecahedronGeometry(1.4 * scale, 1)), foliageSunMat);
-    c3.position.set(0.6 * scale, 7.6 * scale, -0.3 * scale);
-    tree.add(trunk, b1, c1, c2, c3);
-    group.add(tree);
-    shootables.push(trunk, b1);
-    addColliderBox(tx, ty, ty + 3.2 * scale, tz, 0.85 * scale, 0.85 * scale, undefined, 0.42 * scale);
-  };
-  addHeroTree(-24.8, BALC_Y, -13.5, 1.15);
+  // Obstacles ON Odakyu Balcony (Spawn 2 at (-39, 4.2, -22) stays clear)
+  addJerseyBarrier(-37.2, BALC_Y, -14.5, 0.1);
+  addPlanterBox(-41.5, BALC_Y, -29.5, 2.2, 1.6);
+  addHeroTree(-37.5, BALC_Y, -35.0, 1.12);
 
-  // LUMINE 2 Arched Dark-Iron Multipane Pavilion (x = -38..-23, z = -51..-34)
-  addShootableMesh(track(new THREE.BoxGeometry(7.5, 16.5, 17)), concreteMat, -34.2, 8.25, -42.5);
-  addColliderBox(-34.2, 0, 16.5, -42.5, 7.5, 17);
-  // North & South brick/concrete arch piers flanking the tall broken arch window
-  addShootableMesh(track(new THREE.BoxGeometry(7.5, 15.8, 3.2)), concreteMat, -26.8, 7.9, -35.6);
-  addShootableMesh(track(new THREE.BoxGeometry(7.5, 15.8, 3.2)), concreteMat, -26.8, 7.9, -49.4);
-  addColliderBox(-26.8, 0, 15.8, -35.6, 7.5, 3.2);
-  addColliderBox(-26.8, 0, 15.8, -49.4, 7.5, 3.2);
-  // Top lintel & LUMINE 2 Rooftop Signboard
-  addShootableMesh(track(new THREE.BoxGeometry(7.5, 3.8, 17)), concreteMat, -26.8, 14.5, -42.5);
+  // Obstacles ON Lower West Boulevard (Spawn 4 at (-35, 0.72, 4) stays clear)
+  buildUtilityVan(-31.2, QUAY_Y, -26.0, 0.12);
+  buildMossyTaxi(-32.0, QUAY_Y, -54.0, 0.35);
+  addContainerObstacle(-31.5, QUAY_Y, -11.5, -0.08, containerRustMat);
+  addVendingPair(-44.0, QUAY_Y, -19.5, Math.PI / 2);
+  addVendingPair(-44.0, QUAY_Y, -31.5, Math.PI / 2);
+  addPlanterBox(-30.5, QUAY_Y, -40.5, 2.4, 3.6);
+  addPlanterBox(-30.5, QUAY_Y, 13.5, 3.6, 2.0);
+  addJerseyBarrier(-28.5, QUAY_Y, -2.5, Math.PI / 2);
+  addJerseyBarrier(-34.5, QUAY_Y, -34.5, 0.22);
+  addJerseyBarrier(-36.5, QUAY_Y, -60.0, -0.2);
+  addRubblePile(-29.0, QUAY_Y, -61.5, 1.15);
+
+  // LUMINE 2 Arched Pavilion (x = -56..-40, z = -66..-43)
+  addShootableMesh(track(new THREE.BoxGeometry(8.5, 16.5, 23)), concreteMat, -51.8, 8.25, -54.5);
+  addColliderBox(-51.8, 0, 16.5, -54.5, 8.5, 23);
+  addShootableMesh(track(new THREE.BoxGeometry(8.0, 15.8, 3.8)), concreteMat, -43.8, 7.9, -45.0);
+  addShootableMesh(track(new THREE.BoxGeometry(8.0, 15.8, 3.8)), concreteMat, -43.8, 7.9, -64.0);
+  addColliderBox(-43.8, 0, 15.8, -45.0, 8.0, 3.8);
+  addColliderBox(-43.8, 0, 15.8, -64.0, 8.0, 3.8);
+  addShootableMesh(track(new THREE.BoxGeometry(8.0, 3.8, 23)), concreteMat, -43.8, 14.5, -54.5);
+  addColliderBox(-43.8, 12.6, 16.4, -54.5, 8.0, 23);
   const lumineSign = new THREE.Mesh(
-    track(new THREE.BoxGeometry(0.4, 2.4, 11.2)),
+    track(new THREE.BoxGeometry(0.4, 2.5, 13.5)),
     track(new THREE.MeshStandardMaterial({ map: lumineSignTex, roughness: 0.55, metalness: 0.15 }))
   );
-  lumineSign.position.set(-22.9, 15.6, -42.5);
+  lumineSign.position.set(-39.6, 15.6, -54.5);
   group.add(lumineSign);
   shootables.push(lumineSign);
 
-  // Dark arched interior recess + iron multipane grid + broken glass shards
-  const archBackdrop = new THREE.Mesh(track(new THREE.BoxGeometry(0.4, 12.2, 10.8)), darkWindowVoidMat);
-  archBackdrop.position.set(-30.3, 6.8, -42.5);
+  const archBackdrop = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.4, 12.2, 14.5)),
+    darkWindowVoidMat
+  );
+  archBackdrop.position.set(-47.4, 6.8, -54.5);
   group.add(archBackdrop);
+  shootables.push(archBackdrop);
+  addColliderBox(-47.4, 0, 13.0, -54.5, 0.6, 15.0);
   const mullionVGeo = track(new THREE.BoxGeometry(0.22, 11.8, 0.18));
-  for (let mz = -46.8; mz <= -38.2; mz += 2.15) {
-    addShootableMesh(mullionVGeo, ironMat, -23.4, 6.7, mz);
+  for (let mz = -61.0; mz <= -48.0; mz += 2.6) {
+    addShootableMesh(mullionVGeo, ironMat, -40.2, 6.7, mz);
   }
-  const mullionHGeo = track(new THREE.BoxGeometry(0.22, 0.18, 10.6));
+  const mullionHGeo = track(new THREE.BoxGeometry(0.22, 0.18, 14.2));
   for (let my = 2.4; my <= 11.8; my += 2.2) {
-    addShootableMesh(mullionHGeo, ironMat, -23.4, my, -42.5);
+    addShootableMesh(mullionHGeo, ironMat, -40.2, my, -54.5);
   }
-  // Intact & shattered glass panes inside arch
   for (const [gy, gz, gw, gh] of [
-    [9.8, -45.7, 2.0, 2.0],
-    [9.8, -41.4, 2.0, 2.0],
-    [7.6, -43.5, 2.0, 2.0],
-    [5.4, -45.7, 2.0, 2.0],
-    [7.6, -39.3, 1.9, 1.4],
+    [9.8, -58.5, 2.2, 2.0],
+    [9.8, -53.2, 2.2, 2.0],
+    [7.6, -55.8, 2.2, 2.0],
+    [5.4, -58.5, 2.2, 2.0],
+    [7.6, -50.6, 2.1, 1.4],
   ] as const) {
     const pane = new THREE.Mesh(track(new THREE.PlaneGeometry(gw, gh)), glassMat);
-    pane.position.set(-23.4, gy, gz);
+    pane.position.set(-40.2, gy, gz);
     pane.rotation.y = Math.PI / 2;
     group.add(pane);
   }
-  addHeroTree(-24.2, QUAY_Y, -35.8, 0.92);
+  addHeroTree(-33.8, QUAY_Y, -45.5, 0.96);
+
+  // West boundary retaining wall
+  addShootableMesh(track(new THREE.BoxGeometry(2.2, 9.0, 128)), concreteMat, -57.4, 4.5, -32);
+  addColliderBox(-57.4, 0, 9.0, -32, 2.2, 128);
 
   // =========================================================================
-  // 8. NORTH JR SHINJUKU STATION CONCOURSE (Enterable, z = -72..-51)
+  // 9. EXPANDED NORTH JR SHINJUKU CONCOURSE (full width x: -57..+57, z: -96..-66)
   // =========================================================================
-  // Concourse floor (y = 0.72, x = -23..+22, z = -70..-52)
-  addShootableMesh(track(new THREE.BoxGeometry(46, QUAY_Y, 18)), concreteMat, -0.5, QUAY_Y / 2, -61);
-  addShootableMesh(track(new THREE.BoxGeometry(44, 0.05, 16.5)), plazaMat, -0.5, QUAY_Y + 0.015, -61);
-  addShootableMesh(track(new THREE.BoxGeometry(40, 0.025, 0.75)), tactileMat, -0.5, QUAY_Y + 0.04, -53.8, 0, Math.PI / 2);
-  addFlatSurface(-23.5, 22.5, -70, -52, QUAY_Y);
-  // Stairs down from JR Concourse into the canal
-  addStairFlightZ(-16, -8, -52.0, -49.5, QUAY_Y, 0, 4, concreteMat);
-  addStairFlightZ(4, 14, -52.0, -49.5, QUAY_Y, 0, 4, concreteMat);
+  addShootableMesh(track(new THREE.BoxGeometry(114, QUAY_Y, 30)), concreteMat, 0, QUAY_Y / 2, -81);
+  addShootableMesh(track(new THREE.BoxGeometry(110, 0.05, 28.5)), plazaMat, 0, QUAY_Y + 0.015, -81);
+  addShootableMesh(
+    track(new THREE.BoxGeometry(96, 0.025, 0.85)),
+    tactileMat,
+    0,
+    QUAY_Y + 0.04,
+    -68.2,
+    0,
+    Math.PI / 2
+  );
+  addFlatSurface(-57, 57, -96, -66, QUAY_Y);
+  // Canal-facing edge colliders along North Concourse (between West Quay x=-26 and East Quay x=17)
+  addColliderBox(-10.5, 0, quayWallTop, -66.4, 11.0, 0.8);
+  addColliderBox(7.5, 0, quayWallTop, -66.4, 3.0, 0.8);
 
-  // Rear station concourse wall (z = -70) & upper facade beams + JR 新宿駅 sign
-  addShootableMesh(track(new THREE.BoxGeometry(48, 13.5, 2.2)), concreteMat, -0.5, 6.75, -70.6);
-  addColliderBox(-0.5, 0, 13.5, -70.6, 48, 2.2);
-  // Roof canopy over concourse
-  addShootableMesh(track(new THREE.BoxGeometry(47, 1.4, 18.5)), concreteMat, -0.5, 5.8, -61.2);
-  // Upper station building massing & ribbed façade (y = 6.5..14.8)
-  addShootableMesh(track(new THREE.BoxGeometry(44, 7.8, 14)), louverMat, -1.5, 10.4, -63.0);
+  // Stairs descending from North JR Concourse to Canal
+  addStairFlightZ(-26, -16, -66.0, -63.0, QUAY_Y, 0, 4, concreteMat);
+  addStairFlightZ(-5, 6, -66.0, -63.0, QUAY_Y, 0, 4, concreteMat);
+  addStairFlightZ(9, 17, -66.0, -63.0, QUAY_Y, 0, 4, concreteMat);
+
+  // Rear station wall, elevated canopy & JR 新宿駅 sign
+  addShootableMesh(track(new THREE.BoxGeometry(114, 14.5, 2.4)), concreteMat, 0, 7.25, -95.2);
+  addColliderBox(0, 0, 14.5, -95.2, 114, 2.4);
+  addShootableMesh(track(new THREE.BoxGeometry(92, 1.4, 26)), concreteMat, 0, 6.1, -80.5);
+  addColliderBox(0, 5.4, 6.8, -80.5, 92, 26);
+  addShootableMesh(track(new THREE.BoxGeometry(86, 8.2, 18)), louverMat, 0, 10.9, -83.5);
+  addColliderBox(0, 6.8, 15.0, -83.5, 86, 18);
   const jrSign = new THREE.Mesh(
-    track(new THREE.BoxGeometry(19.5, 4.2, 0.35)),
+    track(new THREE.BoxGeometry(24.0, 4.6, 0.35)),
     track(new THREE.MeshStandardMaterial({ map: jrSignTex, roughness: 0.48, metalness: 0.1 }))
   );
-  jrSign.position.set(-7.5, 12.2, -55.8);
+  jrSign.position.set(-4.0, 12.8, -74.2);
   group.add(jrSign);
   shootables.push(jrSign);
 
-  // Front concourse colonnade pillars (leaving wide passages for firefights & spawns)
-  for (const px of [-21, -13, -5, 3, 11, 19]) {
-    addShootableMesh(track(new THREE.BoxGeometry(1.15, 5.2, 1.15)), concreteMat, px, QUAY_Y + 2.6, -53.0);
-    addColliderBox(px, QUAY_Y, QUAY_Y + 5.2, -53.0, 1.2, 1.2);
+  // Front concourse colonnade pillars
+  for (const px of [-40, -30, -20, -10, 0, 10, 20, 30, 40]) {
+    addShootableMesh(track(new THREE.BoxGeometry(1.25, 5.4, 1.25)), concreteMat, px, QUAY_Y + 2.7, -67.5);
+    addColliderBox(px, QUAY_Y, QUAY_Y + 5.4, -67.5, 1.3, 1.3);
   }
 
-  // Interior JR Ticket Gate (自動改札機) & Kiosk Cover Rows inside Concourse
-  const gateFlapMat = track(new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.4, metalness: 0.3 }));
-  const steelMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.85 }));
-  for (const gx of [-15.5, -13.8, -12.1, -6.5, -4.8, -3.1, 7.2, 8.9, 10.6]) {
+  // Interior Ticket Gate Banks (自動改札機) — Spawns (0,-76) & (-32,-76) stay clear
+  const gateFlapMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.4, metalness: 0.3 })
+  );
+  const steelMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.85 })
+  );
+  for (const gx of [-37.5, -35.8, -34.1, -21.5, -19.8, -18.1, -9.5, -7.8, -6.1, 7.2, 8.9, 10.6, 21.5, 23.2, 24.9]) {
     const gateBody = addShootableMesh(
       track(new THREE.BoxGeometry(0.32, 0.96, 1.95)),
       steelMat,
       gx,
       QUAY_Y + 0.48,
-      -62.5
+      -81.8
     );
     const flap = new THREE.Mesh(track(new THREE.BoxGeometry(0.38, 0.56, 0.14)), gateFlapMat);
-    flap.position.set(gx + 0.25, QUAY_Y + 0.58, -62.5);
+    flap.position.set(gx + 0.25, QUAY_Y + 0.58, -81.8);
     group.add(flap);
-    shootables.push(gateBody);
-    addColliderBox(gx, QUAY_Y, QUAY_Y + 1.0, -62.5, 0.45, 2.0);
+    shootables.push(gateBody, flap);
+    addColliderBox(gx, QUAY_Y, QUAY_Y + 1.0, -81.8, 0.45, 2.0);
   }
 
-  // Kiosk & mossy concourse planters (tactical chest-high cover)
-  addShootableMesh(track(new THREE.BoxGeometry(4.2, 2.6, 3.2)), louverMat, -18.2, QUAY_Y + 1.3, -65.2);
-  addColliderBox(-18.2, QUAY_Y, QUAY_Y + 2.6, -65.2, 4.2, 3.2);
-  addShootableMesh(track(new THREE.BoxGeometry(3.8, 1.15, 1.8)), concreteMat, 14.5, QUAY_Y + 0.575, -60.5);
-  addShootableMesh(track(new THREE.BoxGeometry(3.5, 0.25, 1.5)), foliageSunMat, 14.5, QUAY_Y + 1.2, -60.5);
-  addColliderBox(14.5, QUAY_Y, QUAY_Y + 1.3, -60.5, 3.8, 1.8);
+  // Kiosks, Vending Banks, Planters & Barriers inside North JR Concourse
+  addShootableMesh(track(new THREE.BoxGeometry(5.0, 2.6, 3.6)), louverMat, -26.5, QUAY_Y + 1.3, -86.5);
+  addColliderBox(-26.5, QUAY_Y, QUAY_Y + 2.6, -86.5, 5.0, 3.6);
+  addShootableMesh(track(new THREE.BoxGeometry(5.0, 2.6, 3.6)), louverMat, 16.5, QUAY_Y + 1.3, -86.5);
+  addColliderBox(16.5, QUAY_Y, QUAY_Y + 2.6, -86.5, 5.0, 3.6);
+  addVendingPair(-14.0, QUAY_Y, -88.0, 0);
+  addVendingPair(31.0, QUAY_Y, -87.0, 0);
+  addPlanterBox(-14.5, QUAY_Y, -72.5, 4.2, 1.8);
+  addPlanterBox(14.5, QUAY_Y, -72.5, 4.2, 1.8);
+  addJerseyBarrier(-38.0, QUAY_Y, -71.5, 0.2);
+  addJerseyBarrier(34.0, QUAY_Y, -73.0, -0.2);
+  addRubblePile(40.5, QUAY_Y, -82.0, 1.1);
 
   // =========================================================================
-  // 9. EAST COLLAPSED LUSH GRASSY OVERPASS, TAXI & WATERFALLS (y = 4.4)
+  // 10. EXPANDED EAST GRASSY OVERPASS & LOWER EAST BOULEVARD (x: +16..+56)
   // =========================================================================
   const OVERPASS_Y = 4.4;
-  // Walkable East Canal Promenade / Underpass floor (x = +17..+38, z = -52..+10, y = 0.72)
-  addShootableMesh(track(new THREE.BoxGeometry(22, QUAY_Y, 64)), concreteMat, 27.5, QUAY_Y / 2, -21);
-  addShootableMesh(track(new THREE.BoxGeometry(20, 0.06, 62)), plazaMat, 27.5, QUAY_Y + 0.015, -21);
-  addFlatSurface(16.5, 38.5, -53, 11, QUAY_Y);
+  // Wide Lower East Boulevard & Underpass Floor (x: +17..+56, z: -66..+13, y = 0.72)
+  addShootableMesh(track(new THREE.BoxGeometry(39, QUAY_Y, 79)), concreteMat, 36.5, QUAY_Y / 2, -26.5);
+  addShootableMesh(track(new THREE.BoxGeometry(37, 0.06, 78)), plazaMat, 36.5, QUAY_Y + 0.015, -26.5);
+  addFlatSurface(17, 56, -66, 13, QUAY_Y);
+  // East Quay canal-edge colliders & direct canal access stairs
+  addColliderBox(17.4, 0, quayWallTop, -54.0, 0.8, 24.0);
+  addColliderBox(17.4, 0, quayWallTop, -11.5, 0.8, 49.0);
+  addStairFlightX(17.0, 14.2, -42.0, -36.0, QUAY_Y, 0, 4, concreteMat);
 
-  // Main Elevated Overpass Deck (x = +13..+37, z = -49..+8, top y = 4.4, slab thickness 0.85)
-  addShootableMesh(track(new THREE.BoxGeometry(24, 0.85, 57)), concreteMat, 25, OVERPASS_Y - 0.425, -20.5);
-  // Thick sunlit grass & moss turf blanketing the overpass top
-  addShootableMesh(track(new THREE.BoxGeometry(23.4, 0.1, 56.2)), grassMat, 25, OVERPASS_Y + 0.01, -20.5);
-  addFlatSurface(13.2, 36.8, -49.0, 8.0, OVERPASS_Y);
+  // Main Elevated Overpass Deck (x: +16..+43, z: -62..+18, y = 4.4)
+  addShootableMesh(
+    track(new THREE.BoxGeometry(27, 0.85, 80)),
+    concreteMat,
+    29.5,
+    OVERPASS_Y - 0.425,
+    -22
+  );
+  addColliderBox(29.5, OVERPASS_Y - 0.85, OVERPASS_Y - 0.24, -22, 27, 80);
+  addShootableMesh(track(new THREE.BoxGeometry(26.4, 0.1, 79.2)), grassMat, 29.5, OVERPASS_Y + 0.01, -22);
+  addFlatSurface(16.0, 43.0, -62.0, 18.0, OVERPASS_Y);
 
-  // Overpass concrete support piers along x = 15 & x = 35 (clear open underpass between x = 17..33!)
-  for (const pz of [-42, -29, -16, -3]) {
-    addShootableMesh(track(new THREE.BoxGeometry(1.1, OVERPASS_Y - QUAY_Y - 0.8, 1.1)), concreteMat, 15.2, 2.15, pz);
-    addColliderBox(15.2, QUAY_Y, OVERPASS_Y, pz, 1.15, 1.15);
-    addShootableMesh(track(new THREE.BoxGeometry(1.2, OVERPASS_Y - QUAY_Y - 0.8, 1.2)), concreteMat, 35.4, 2.15, pz);
-    addColliderBox(35.4, QUAY_Y, OVERPASS_Y, pz, 1.25, 1.25);
+  // Support piers under Overpass (wide clearances underneath for gunfights!)
+  for (const pz of [-54, -40, -26, -12, 2, 14]) {
+    addShootableMesh(
+      track(new THREE.BoxGeometry(1.15, OVERPASS_Y - QUAY_Y - 0.8, 1.15)),
+      concreteMat,
+      18.2,
+      2.15,
+      pz
+    );
+    addColliderBox(18.2, QUAY_Y, OVERPASS_Y, pz, 1.2, 1.2);
+    addShootableMesh(
+      track(new THREE.BoxGeometry(1.2, OVERPASS_Y - QUAY_Y - 0.8, 1.2)),
+      concreteMat,
+      40.8,
+      2.15,
+      pz
+    );
+    addColliderBox(40.8, QUAY_Y, OVERPASS_Y, pz, 1.25, 1.25);
   }
-  // East retaining wall bordering arena
-  addShootableMesh(track(new THREE.BoxGeometry(2.2, 8.5, 92)), concreteMat, 38.4, 4.25, -28);
-  addColliderBox(38.4, 0, 8.5, -28, 2.2, 92);
 
-  // South Ramp (x = +21..+27, z = +8..+16) & North-East Ramp (x = +30..+36, z = -58..-49)
-  const buildSolidRampZ = (minX: number, maxX: number, zLow: number, zHigh: number, yLow: number, yHigh: number) => {
+  // East retaining wall bordering expanded arena
+  addShootableMesh(track(new THREE.BoxGeometry(2.2, 9.0, 128)), concreteMat, 56.8, 4.5, -32);
+  addColliderBox(56.8, 0, 9.0, -32, 2.2, 128);
+
+  // 3 Ramps onto the East Overpass: South, North-East, and West-Canal Collapsed Bridge Ramp
+  const buildSolidRampZ = (
+    minX: number,
+    maxX: number,
+    zLow: number,
+    zHigh: number,
+    yLow: number,
+    yHigh: number
+  ) => {
     const steps = 10;
     const width = maxX - minX;
     const cx = (minX + maxX) / 2;
     const stepLen = Math.abs(zHigh - zLow) / steps;
+    const stepRise = Math.abs(yHigh - yLow) / steps;
+    const clearance = stepRise * (0.45 / Math.max(0.25, stepLen)) + 0.08;
     for (let i = 0; i < steps; i++) {
       const t = (i + 0.5) / steps;
       const topY = THREE.MathUtils.lerp(yLow, yHigh, t);
@@ -1419,115 +1975,125 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
         topY / 2,
         sz
       );
+      const stepLowY = THREE.MathUtils.lerp(yLow, yHigh, i / steps);
+      const underMaxY = stepLowY - clearance;
+      if (underMaxY > yLow + 0.25) {
+        addColliderBox(cx, yLow, underMaxY, sz, width, stepLen);
+      }
     }
-    addRampSurfaceZ(minX, maxX, Math.min(zLow, zHigh), Math.max(zLow, zHigh), zLow < zHigh ? yLow : yHigh, zLow < zHigh ? yHigh : yLow);
+    addRampSurfaceZ(
+      minX,
+      maxX,
+      Math.min(zLow, zHigh),
+      Math.max(zLow, zHigh),
+      zLow < zHigh ? yLow : yHigh,
+      zLow < zHigh ? yHigh : yLow
+    );
   };
-  buildSolidRampZ(21, 28, 16.0, 8.0, QUAY_Y, OVERPASS_Y);
-  buildSolidRampZ(29, 36, -58.5, -49.0, QUAY_Y, OVERPASS_Y);
+  buildSolidRampZ(25, 34, 27.0, 18.0, QUAY_Y, OVERPASS_Y);
+  buildSolidRampZ(29, 38, -71.0, -62.0, QUAY_Y, OVERPASS_Y);
 
-  // White Zebra Crosswalk across East Grassy Overpass (x = +15..+33, z = -23..-17)
-  const stripeGeo = track(new THREE.BoxGeometry(15.5, 0.03, 0.85));
-  for (let sz = -22.2; sz <= -17.2; sz += 1.6) {
-    addShootableMesh(stripeGeo, zebraMat, 24.0, OVERPASS_Y + 0.065, sz, 0, -0.08, 0, false, true);
+  // Walkable Mid-West Collapsed Overpass Bridge connecting Central Island (x=10) <-> Overpass (x=16)
+  const midBridgeRotZ = Math.atan2(OVERPASS_Y - QUAY_Y, 6.2);
+  const midBridgeSlab = addShootableMesh(
+    track(new THREE.BoxGeometry(7.5, 0.48, 4.4)),
+    concreteMat,
+    12.9,
+    (QUAY_Y + OVERPASS_Y) * 0.5 - 0.23,
+    -12.5,
+    0,
+    0,
+    midBridgeRotZ
+  );
+  midBridgeSlab.castShadow = true;
+  addRampSurfaceX(9.8, 16.0, -14.7, -10.3, QUAY_Y, OVERPASS_Y);
+  addColliderBox(14.3, 0, 2.0, -12.5, 3.4, 4.4);
+
+  // Zebra Crosswalk across East Overpass
+  const stripeGeo = track(new THREE.BoxGeometry(19.5, 0.03, 0.85));
+  for (let sz = -22.2; sz <= -15.2; sz += 1.6) {
+    addShootableMesh(stripeGeo, zebraMat, 29.5, OVERPASS_Y + 0.065, sz, 0, -0.06, 0, false, true);
   }
 
-  // Collapsed West Overpass Slab Debris & Jagged Rebar Rods
+  // Rebar rods protruding along West cliff of Overpass
   const rebarGeo = track(new THREE.CylinderGeometry(0.03, 0.03, 1.55, 6));
-  for (let rz = -44; rz <= 3; rz += 2.6) {
+  for (let rz = -56; rz <= 12; rz += 2.8) {
     const rb = new THREE.Mesh(rebarGeo, rustMat);
-    rb.position.set(12.6, OVERPASS_Y - 0.35 + Math.sin(rz) * 0.14, rz);
+    rb.position.set(15.6, OVERPASS_Y - 0.35 + Math.sin(rz) * 0.14, rz);
     rb.rotation.z = Math.PI / 2 + Math.sin(rz * 1.7) * 0.18;
     rb.rotation.y = Math.cos(rz) * 0.25;
     group.add(rb);
   }
-  // Collapsed broken highway chunk lying diagonally from overpass edge into water
-  const fallenSlab = addShootableMesh(
-    track(new THREE.BoxGeometry(4.6, 0.55, 8.2)),
-    concreteMat,
-    13.2,
-    2.2,
-    -6.5,
-    0.1,
-    0.18,
-    0.58
-  );
-  fallenSlab.castShadow = true;
-  addColliderBox(13.2, 0, 3.3, -6.5, 3.2, 6.8, 0.18);
+
+  // Dense Obstacles ON TOP OF East Grassy Overpass (Spawns (29,-26) & (29,8) stay clear!)
+  buildMossyTaxi(21.5, OVERPASS_Y, -34.5, -0.45);
+  buildMossyTaxi(36.5, OVERPASS_Y, -6.5, 0.62);
+  buildUtilityVan(28.5, OVERPASS_Y, -48.0, 0.22);
+  addJerseyBarrier(25.0, OVERPASS_Y, -21.0, 0.08);
+  addJerseyBarrier(34.0, OVERPASS_Y, -21.0, -0.1);
+  addJerseyBarrier(22.0, OVERPASS_Y, 2.0, 0.28);
+  addJerseyBarrier(35.5, OVERPASS_Y, -38.5, -0.15);
+  addJerseyBarrier(22.5, OVERPASS_Y, -55.0, 0.18);
+  addPlanterBox(37.5, OVERPASS_Y, 11.5, 2.4, 3.8);
+  addPlanterBox(21.0, OVERPASS_Y, -18.0, 2.2, 3.2);
+  addRubblePile(36.5, OVERPASS_Y, -55.5, 1.2);
+  addRubblePile(21.2, OVERPASS_Y, 12.5, 1.05);
+
+  // Highway gantry sign frame & traffic cones on Overpass
+  for (const gx of [17.8, 41.2]) {
+    addShootableMesh(track(new THREE.BoxGeometry(0.55, 5.2, 0.55)), ironMat, gx, OVERPASS_Y + 2.6, -42.0);
+    addColliderBox(gx, OVERPASS_Y, OVERPASS_Y + 5.2, -42.0, 0.65, 0.65);
+  }
+  addShootableMesh(track(new THREE.BoxGeometry(24.0, 0.55, 0.55)), ironMat, 29.5, OVERPASS_Y + 5.1, -42.0);
+  addColliderBox(29.5, OVERPASS_Y + 4.82, OVERPASS_Y + 5.38, -42.0, 24.0, 0.55);
+  const coneGeo = track(new THREE.ConeGeometry(0.22, 0.72, 10));
+  for (const [cx, cz] of [
+    [26.2, -14.5],
+    [32.4, -14.2],
+    [24.5, 0.5],
+    [33.8, -32.0],
+  ] as const) {
+    const cone = new THREE.Mesh(coneGeo, safetyOrangeMat);
+    cone.position.set(cx, OVERPASS_Y + 0.36, cz);
+    cone.castShadow = true;
+    group.add(cone);
+    shootables.push(cone);
+  }
+
+  // Obstacles UNDER Overpass & Along East Lower Side Boulevard (Spawn (47,-48) stays clear!)
+  addContainerObstacle(48.0, QUAY_Y, -24.0, 0.08, containerBlueMat);
+  addContainerObstacle(48.5, QUAY_Y, 2.0, -0.12, containerRustMat);
+  buildUtilityVan(28.5, QUAY_Y, -16.0, Math.PI / 2);
+  buildMossyTaxi(28.5, QUAY_Y, -44.0, -0.32);
+  addVendingPair(39.0, QUAY_Y, -20.5, -Math.PI / 2);
+  addJerseyBarrier(28.5, QUAY_Y, -2.0, 0.1);
+  addJerseyBarrier(46.5, QUAY_Y, -38.0, 0.25);
+  addJerseyBarrier(47.5, QUAY_Y, -11.0, -0.2);
+  addPlanterBox(49.5, QUAY_Y, -60.0, 3.0, 2.2);
+  addRubblePile(27.5, QUAY_Y, -32.0, 1.15);
+  addHeroTree(50.5, QUAY_Y, -34.0, 1.08);
+  addHeroTree(49.5, QUAY_Y, 15.0, 1.0);
 
   // =========================================================================
-  // 10. ABANDONED MOSSY YELLOW TOKYO TAXI (on Overpass Deck)
+  // 11. PROTRUDING DRAIN PIPES, 5 ANIMATED WATERFALLS & FOAM SPLASHES
   // =========================================================================
-  const buildMossyTaxi = (tx: number, ty: number, tz: number, yaw: number) => {
-    const taxi = new THREE.Group();
-    taxi.position.set(tx, ty + 0.05, tz);
-    taxi.rotation.y = yaw;
-
-    // Lower chassis & fenders
-    const lowerBody = new THREE.Mesh(track(new THREE.BoxGeometry(1.88, 0.68, 4.35)), taxiYellowMat);
-    lowerBody.position.set(0, 0.54, 0);
-    lowerBody.castShadow = true;
-    lowerBody.receiveShadow = true;
-
-    // Cabin greenhouse + tinted broken glass
-    const cabin = new THREE.Mesh(track(new THREE.BoxGeometry(1.66, 0.56, 2.25)), taxiYellowMat);
-    cabin.position.set(0, 1.14, -0.1);
-    cabin.castShadow = true;
-    const windshield = new THREE.Mesh(track(new THREE.BoxGeometry(1.52, 0.44, 2.32)), darkWindowVoidMat);
-    windshield.position.set(0, 1.12, -0.1);
-
-    // Classic Tokyo Taxi lantern on roof
-    const lantern = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.2, 0.24)), taxiSignMat);
-    lantern.position.set(0, 1.5, -0.05);
-
-    // 4 wheels
-    const wheelGeo = track(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14));
-    wheelGeo.rotateZ(Math.PI / 2);
-    for (const [wx, wz] of [
-      [-0.88, 1.35],
-      [0.88, 1.35],
-      [-0.88, -1.35],
-      [0.88, -1.35],
-    ] as const) {
-      const wheel = new THREE.Mesh(wheelGeo, tireMat);
-      wheel.position.set(wx, 0.32, wz);
-      wheel.castShadow = true;
-      taxi.add(wheel);
-    }
-
-    // Overgrown green moss carpets on hood, trunk, and roof
-    const hoodMoss = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.08, 1.15)), foliageSunMat);
-    hoodMoss.position.set(0.08, 0.9, 1.42);
-    const roofMoss = new THREE.Mesh(track(new THREE.BoxGeometry(1.42, 0.08, 1.5)), grassMat);
-    roofMoss.position.set(-0.06, 1.44, -0.2);
-
-    taxi.add(lowerBody, cabin, windshield, lantern, hoodMoss, roofMoss);
-    group.add(taxi);
-    shootables.push(lowerBody, cabin, windshield, hoodMoss, roofMoss);
-    addColliderBox(tx, ty, ty + 1.65, tz, 1.95, 4.4, yaw);
-  };
-  // Positioned right on grassy overpass near crosswalk, well clear of spawn (24, 4.4, -26)
-  buildMossyTaxi(20.1, OVERPASS_Y, -30.5, -0.45);
-
-  // =========================================================================
-  // 11. PROTRUDING DRAIN PIPES, ANIMATED WATERFALLS & FOAM SPLASHES
-  // =========================================================================
-  const waterfalls: Array<{ mesh: THREE.Mesh; ring: THREE.Mesh; baseScale: number; phase: number }> = [];
-  const pipeGeo = track(new THREE.CylinderGeometry(0.42, 0.42, 3.2, 14));
+  const waterfalls: Array<{ mesh: THREE.Mesh; ring: THREE.Mesh; phase: number }> = [];
+  const pipeGeo = track(new THREE.CylinderGeometry(0.42, 0.42, 3.4, 14));
   pipeGeo.rotateZ(Math.PI / 2);
 
   for (const [px, py, pz, wPhase] of [
-    [12.4, 3.62, -37.2, 0.0],
-    [12.4, 3.62, -34.2, 1.1],
-    [12.2, 3.68, -24.8, 2.3],
+    [15.4, 3.62, -48.5, 0.0],
+    [15.4, 3.62, -45.2, 1.1],
+    [15.2, 3.68, -32.5, 2.3],
+    [15.2, 3.62, -5.5, 0.7],
+    [15.2, 3.62, 6.2, 1.9],
   ] as const) {
-    // Rusted culvert pipe sticking out into canal
-    const pipe = addShootableMesh(pipeGeo, rustMat, px + 0.8, py, pz);
-    addColliderBox(px + 0.8, py - 0.45, py + 0.45, pz, 3.2, 0.9);
+    addShootableMesh(pipeGeo, rustMat, px + 0.8, py, pz);
+    addColliderBox(px + 0.8, py - 0.45, py + 0.45, pz, 3.4, 0.9);
 
-    // Waterfall sheet dropping from pipe mouth (x = px - 0.8) down to water surface
     const fallH = py - WATER_Y + 0.15;
     const fallMesh = new THREE.Mesh(track(new THREE.PlaneGeometry(0.95, fallH)), waterfallMat);
-    fallMesh.position.set(px - 0.78, WATER_Y + fallH / 2 - 0.05, pz);
+    fallMesh.position.set(px - 0.85, WATER_Y + fallH / 2 - 0.05, pz);
     fallMesh.rotation.y = Math.PI / 4;
     group.add(fallMesh);
 
@@ -1536,13 +2102,12 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     fallCross.rotation.y = -Math.PI / 4;
     group.add(fallCross);
 
-    // Churning white foam splash pool at water surface
     const splashRing = new THREE.Mesh(track(new THREE.RingGeometry(0.4, 1.55, 24)), foamMat);
     splashRing.rotation.x = -Math.PI / 2;
-    splashRing.position.set(px - 0.78, WATER_Y + 0.02, pz);
+    splashRing.position.set(px - 0.85, WATER_Y + 0.02, pz);
     group.add(splashRing);
 
-    waterfalls.push({ mesh: fallMesh, ring: splashRing, baseScale: 1, phase: wPhase });
+    waterfalls.push({ mesh: fallMesh, ring: splashRing, phase: wPhase });
   }
 
   // =========================================================================
@@ -1551,29 +2116,31 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   const rngVeg = createSeededRng(7070);
   const dummy = new THREE.Object3D();
 
-  // Grass tufts across central island moss edges, overpass top, and train roofs
   const grassBladeGeo = track(new THREE.ConeGeometry(0.11, 0.56, 4));
   const grassPositions: Array<[number, number, number, number]> = [];
-  for (let i = 0; i < 240; i++) {
-    // East Grassy Overpass
-    const gx = 13.6 + rngVeg() * 22.5;
-    const gz = -48.2 + rngVeg() * 55.2;
-    if (Math.abs(gx - 20.1) < 2.2 && Math.abs(gz - -30.5) < 3.0) continue;
+  for (let i = 0; i < 340; i++) {
+    const gx = 16.5 + rngVeg() * 25.8;
+    const gz = -61.2 + rngVeg() * 78.4;
+    if (Math.abs(gx - 21.5) < 2.2 && Math.abs(gz + 34.5) < 3.0) continue;
+    if (Math.abs(gx - 36.5) < 2.2 && Math.abs(gz + 6.5) < 3.0) continue;
     grassPositions.push([gx, OVERPASS_Y + 0.24, gz, 0.75 + rngVeg() * 0.8]);
   }
-  for (let i = 0; i < 110; i++) {
-    // Central island grass borders
+  for (let i = 0; i < 150; i++) {
     const side = rngVeg() > 0.5;
-    const gx = side ? -10.7 + rngVeg() * 3.1 : 3.6 + rngVeg() * 3.1;
-    const gz = -33.5 + rngVeg() * 23.0;
+    const gx = side ? -13.6 + rngVeg() * 3.4 : 6.2 + rngVeg() * 3.4;
+    const gz = -37.2 + rngVeg() * 30.4;
     grassPositions.push([gx, QUAY_Y + 0.22, gz, 0.7 + rngVeg() * 0.65]);
   }
-  for (let i = 0; i < 50; i++) {
-    // Train roofs
-    const onFirst = i < 28;
-    const gx = onFirst ? -4.2 + (rngVeg() - 0.5) * 2.4 : 10.0 + (rngVeg() - 0.5) * 2.4;
-    const gz = onFirst ? -41.5 + (rngVeg() - 0.5) * 11.2 : -18.5 + (rngVeg() - 0.5) * 10.0;
-    grassPositions.push([gx, 3.05, gz, 0.65 + rngVeg() * 0.5]);
+  for (let i = 0; i < 90; i++) {
+    const pick = i % 4;
+    const tx = pick === 0 ? -4.2 : pick === 1 ? 12.8 : pick === 2 ? -21.2 : 11.2;
+    const tz = pick === 0 ? -49.0 : pick === 1 ? -22.5 : pick === 2 ? -16.0 : -52.5;
+    grassPositions.push([
+      tx + (rngVeg() - 0.5) * 2.4,
+      3.05,
+      tz + (rngVeg() - 0.5) * 10.0,
+      0.65 + rngVeg() * 0.5,
+    ]);
   }
 
   const grassInst = new THREE.InstancedMesh(grassBladeGeo, foliageSunMat, grassPositions.length);
@@ -1588,23 +2155,20 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   grassInst.computeBoundingSphere();
   group.add(grassInst);
 
-  // Leafy shrubs & hanging vines along station cornices, LUMINE arch, and overpass edge
   const shrubGeo = track(new THREE.DodecahedronGeometry(0.68, 0));
   const shrubPositions: Array<[number, number, number, number]> = [
-    [-23.5, 13.4, -36.8, 1.3],
-    [-23.5, 13.6, -47.2, 1.4],
-    [-23.6, 5.2, -19.5, 1.15],
-    [-23.6, 5.2, -29.5, 1.05],
-    [-16.5, 6.2, -52.5, 1.5],
-    [-8.0, 6.2, -52.5, 1.4],
-    [3.0, 6.2, -52.5, 1.55],
-    [12.5, 6.2, -52.5, 1.45],
-    [13.4, OVERPASS_Y + 0.25, -10.5, 1.15],
-    [13.4, OVERPASS_Y + 0.25, -26.0, 1.2],
-    [13.4, OVERPASS_Y + 0.25, -39.5, 1.25],
-    [35.2, QUAY_Y + 0.55, -22.0, 1.1],
-    [-10.2, QUAY_Y + 0.45, -11.5, 0.9],
-    [5.8, QUAY_Y + 0.45, -11.8, 0.95],
+    [-40.2, 13.4, -46.8, 1.3],
+    [-40.2, 13.6, -61.2, 1.4],
+    [-35.6, 5.2, -19.5, 1.15],
+    [-35.6, 5.2, -29.5, 1.05],
+    [-28.5, 6.2, -67.5, 1.5],
+    [-12.0, 6.2, -67.5, 1.4],
+    [6.0, 6.2, -67.5, 1.55],
+    [24.5, 6.2, -67.5, 1.45],
+    [16.4, OVERPASS_Y + 0.25, -24.5, 1.15],
+    [16.4, OVERPASS_Y + 0.25, -44.0, 1.2],
+    [16.4, OVERPASS_Y + 0.25, 6.0, 1.25],
+    [52.2, QUAY_Y + 0.55, -22.0, 1.1],
   ];
   const shrubInst = new THREE.InstancedMesh(shrubGeo, foliageDeepMat, shrubPositions.length);
   shrubPositions.forEach(([x, y, z, s], idx) => {
@@ -1618,17 +2182,16 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   shrubInst.computeBoundingSphere();
   group.add(shrubInst);
 
-  // Hanging vine curtains draping down from overpass, balcony, and station eaves
   const vineGeo = track(new THREE.PlaneGeometry(0.48, 2.2));
   const vinePositions: Array<[number, number, number, number]> = [];
-  for (let vz = -46; vz <= 6; vz += 3.2) {
-    vinePositions.push([12.9, OVERPASS_Y - 1.15, vz, Math.PI / 2]);
+  for (let vz = -58; vz <= 14; vz += 3.6) {
+    vinePositions.push([15.9, OVERPASS_Y - 1.15, vz, Math.PI / 2]);
   }
-  for (let vz = -32; vz <= -10; vz += 3.6) {
-    vinePositions.push([-23.4, BALC_Y - 0.85, vz, Math.PI / 2]);
+  for (let vz = -38; vz <= -8; vz += 3.8) {
+    vinePositions.push([-35.4, BALC_Y - 0.85, vz, Math.PI / 2]);
   }
-  for (let vx = -19; vx <= 17; vx += 4.2) {
-    vinePositions.push([vx, 5.1, -51.8, 0]);
+  for (let vx = -36; vx <= 36; vx += 4.5) {
+    vinePositions.push([vx, 5.4, -67.2, 0]);
   }
   const vineInst = new THREE.InstancedMesh(vineGeo, vineMat, vinePositions.length);
   vinePositions.forEach(([x, y, z, ry], idx) => {
@@ -1647,23 +2210,30 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   // =========================================================================
   const targetsGroup = new THREE.Group();
   group.add(targetsGroup);
-  const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x6b4c35, roughness: 0.85, metalness: 0.02 }));
-  const steelTargetMat = track(new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.35, metalness: 0.85 }));
+  const woodMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x6b4c35, roughness: 0.85, metalness: 0.02 })
+  );
+  const steelTargetMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.35, metalness: 0.85 })
+  );
   const bullseyeTex = track(makeBullseyeTexture(maxAnisotropy));
-  const bullseyeMat = track(new THREE.MeshStandardMaterial({ map: bullseyeTex, roughness: 0.78, metalness: 0.02 }));
+  const bullseyeMat = track(
+    new THREE.MeshStandardMaterial({ map: bullseyeTex, roughness: 0.78, metalness: 0.02 })
+  );
 
   const legGeo = track(new THREE.BoxGeometry(0.08, 1.85, 0.08));
   const footGeo = track(new THREE.BoxGeometry(1.15, 0.06, 0.55));
   const boardGeo = track(new THREE.BoxGeometry(0.95, 0.95, 0.04));
 
   for (const [tx, ty, tz] of [
-    [-2.5, QUAY_Y, -14.5],
-    [1.8, QUAY_Y, -21.0],
-    [-4.2, QUAY_Y, -29.5],
-    [18.5, OVERPASS_Y, -14.0],
-    [25.5, OVERPASS_Y, -32.0],
-    [-8.0, QUAY_Y, -57.5],
-    [9.0, QUAY_Y, -57.5],
+    [-4.5, QUAY_Y, -14.5],
+    [2.8, QUAY_Y, -19.5],
+    [-6.2, QUAY_Y, -32.5],
+    [22.5, OVERPASS_Y, -14.0],
+    [28.5, OVERPASS_Y, -32.0],
+    [-10.0, QUAY_Y, -71.5],
+    [11.0, QUAY_Y, -71.5],
+    [-33.0, QUAY_Y, -20.0],
   ] as Array<[number, number, number]>) {
     const stand = new THREE.Group();
     stand.position.set(tx, ty, tz);
@@ -1682,7 +2252,13 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     targetsGroup.add(stand);
 
     shootables.push(board, leftLeg, rightLeg);
-    targetMeta.set(board, { mesh: board, kind: 'bullseye', distanceM: Math.abs(tz), baseRotX: 0, hitTilt: 0 });
+    targetMeta.set(board, {
+      mesh: board,
+      kind: 'bullseye',
+      distanceM: Math.abs(tz),
+      baseRotX: 0,
+      hitTilt: 0,
+    });
   }
 
   const targetPostGeo = track(new THREE.CylinderGeometry(0.035, 0.045, 1.35, 12));
@@ -1691,12 +2267,13 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   discGeo.rotateX(Math.PI / 2);
 
   for (const [px, py, pz] of [
-    [4.2, 0, -4.5],
-    [-7.5, 0, -8.0],
-    [0.0, QUAY_Y, -17.5],
-    [-25.5, BALC_Y, -22.0],
-    [22.0, OVERPASS_Y, -22.5],
-    [-3.5, train1Top, -39.5],
+    [4.2, 0, -5.5],
+    [-7.5, 0, -7.5],
+    [1.0, QUAY_Y, -26.5],
+    [-38.5, BALC_Y, -22.0],
+    [26.0, OVERPASS_Y, -25.5],
+    [-4.2, train1Top, -49.0],
+    [46.5, QUAY_Y, -32.0],
   ] as Array<[number, number, number]>) {
     const postGroup = new THREE.Group();
     postGroup.position.set(px, py, pz);
@@ -1745,7 +2322,6 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     update: (dt: number) => {
       elapsed += dt;
 
-      // Animate shimmering water & waterfall stream
       waterCausticTex.offset.x = (elapsed * 0.025) % 1;
       waterCausticTex.offset.y = (elapsed * 0.04) % 1;
       waterfallTex.offset.y = -(elapsed * 1.85) % 1;
@@ -1758,7 +2334,6 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
         wf.ring.scale.set(pulse, pulse, 1);
       }
 
-      // Swim dark fish gracefully beneath the canal surface
       for (const f of fishes) {
         const angle = elapsed * f.speed + f.phase;
         const nextAngle = angle + 0.04;
@@ -1772,7 +2347,6 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
         f.tail.rotation.y = Math.sin(elapsed * 7.5 + f.phase) * 0.36;
       }
 
-      // Reactive target recovery
       for (const p of animatedPlates) {
         if (Math.abs(p.hitTilt) > 0.001) {
           p.hitTilt = THREE.MathUtils.damp(p.hitTilt, 0, 9, dt);

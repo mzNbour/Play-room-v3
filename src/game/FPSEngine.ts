@@ -539,8 +539,8 @@ export class FPSEngine {
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(2048, 2048);
       this.sunLight.shadow.camera.near = 2;
-      this.sunLight.shadow.camera.far = 190;
-      const d = 70;
+      this.sunLight.shadow.camera.far = 210;
+      const d = 85;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
