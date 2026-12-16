@@ -69,6 +69,10 @@ const INITIAL_HUD: HudSnapshot = {
   hp: 100,
   shield: 50,
   maxShield: 50,
+  medkits: 3,
+  medkitHealRemaining: 0,
+  medkitHealTimeRemaining: 0,
+  invulnerableRemaining: 0,
   alive: true,
   respawnRemaining: 0,
   killedBy: null,
@@ -166,6 +170,9 @@ export default function App() {
       onSnapshot: (snap: NonNullable<HudSnapshot['room']>) => {
         engineRef.current?.applyRoomSnapshot(snap);
       },
+      onRemotePoses: (poses: Parameters<FPSEngine['applyRemotePoses']>[0]) => {
+        engineRef.current?.applyRemotePoses(poses);
+      },
       onSpawn: (spawn: Parameters<FPSEngine['spawnAt']>[0]) => {
         engineRef.current?.spawnAt(spawn);
       },
@@ -183,6 +190,12 @@ export default function App() {
       },
       onKilled: (killerName: string, respawnAtMs: number) => {
         engineRef.current?.handleKilled(killerName, respawnAtMs);
+      },
+      onMedkitPickup: (count: number, totalMedkits: number) => {
+        engineRef.current?.handleMedkitPickupNotification(count, totalMedkits);
+      },
+      onInvulnerableStart: (durationMs: number) => {
+        engineRef.current?.startLocalInvulnerability(durationMs);
       },
       onError: (msg: string) => {
         mpClientRef.current?.dispose();
@@ -423,6 +436,10 @@ export default function App() {
     engineRef.current?.toggleFireMode();
   }, []);
 
+  const handleUseMedkit = useCallback(() => {
+    engineRef.current?.useMedkit();
+  }, []);
+
   const getMinimapData = useCallback(() => {
     return engineRef.current?.getMinimapFrameData() ?? null;
   }, []);
@@ -513,6 +530,7 @@ export default function App() {
           onMobileCrouch={handleMobileCrouch}
           onMobileReload={handleMobileReload}
           onToggleFireMode={handleToggleFireMode}
+          onUseMedkit={handleUseMedkit}
           onRematch={handleRematch}
           onReturnToArmory={handleReturnToArmory}
           onLeaveRoom={handleLeaveRoom}

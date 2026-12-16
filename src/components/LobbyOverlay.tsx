@@ -187,7 +187,7 @@ export function LobbyOverlay({
 
               <div>
                 <div className="text-[11px] font-semibold text-slate-400 mb-1.5">ステージ</div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {STAGE_OPTIONS.map((st) => (
                     <button
                       key={st.id}
@@ -387,7 +387,7 @@ export function LobbyOverlay({
 
         {/* Footer Note */}
         <div className="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>チーム戦・個人戦対応（新宿廃駅ほか全7ステージ）</span>
+          <span>チーム戦・個人戦対応（新宿廃駅ほか全6ステージ）</span>
           <span className="font-mono-tabular">
             PC: WASD/Shift/Ctrl/1-3 · スマホ: 画面タッチ操作対応
           </span>

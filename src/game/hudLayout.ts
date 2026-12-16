@@ -6,6 +6,7 @@ export type HudControlId =
   | 'slide'
   | 'crouch'
   | 'reload'
+  | 'medkit'
   | 'weaponBar';
 
 export interface HudControlPlacement {
@@ -24,6 +25,7 @@ export const HUD_CONTROL_LABELS: Record<HudControlId, string> = {
   slide: 'スライド',
   crouch: 'しゃがみ',
   reload: 'リロード',
+  medkit: '救急キット',
   weaponBar: '武器切替バー',
 };
 
@@ -35,6 +37,7 @@ export const HUD_CONTROL_ORDER: HudControlId[] = [
   'slide',
   'crouch',
   'reload',
+  'medkit',
   'weaponBar',
 ];
 
@@ -46,6 +49,7 @@ export const DEFAULT_HUD_LAYOUT: HudLayoutMap = {
   slide: { xPct: 90.5, yPct: 80, scale: 1 },
   crouch: { xPct: 75.5, yPct: 66, scale: 1 },
   reload: { xPct: 82.5, yPct: 76, scale: 1 },
+  medkit: { xPct: 75.5, yPct: 53, scale: 1 },
   weaponBar: { xPct: 50, yPct: 91, scale: 1 },
 };
 
@@ -61,6 +65,7 @@ export function cloneDefaultHudLayout(): HudLayoutMap {
     slide: { ...DEFAULT_HUD_LAYOUT.slide },
     crouch: { ...DEFAULT_HUD_LAYOUT.crouch },
     reload: { ...DEFAULT_HUD_LAYOUT.reload },
+    medkit: { ...DEFAULT_HUD_LAYOUT.medkit },
     weaponBar: { ...DEFAULT_HUD_LAYOUT.weaponBar },
   };
 }

@@ -1069,6 +1069,102 @@ export function buildAltMagazines(
     const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.005, 0.238), mats.anodizedReceiver);
     topCap.position.set(0, 0.019, 0);
     drum.add(topCap);
+  } else if (weaponId === 'svd') {
+    const extPts: Array<[number, number]> = [
+      [-0.032, 0.0],
+      [0.032, 0.0],
+      [0.025, -0.095],
+      [0.008, -0.175],
+      [-0.052, -0.162],
+      [-0.038, -0.088],
+    ];
+    extended.add(new THREE.Mesh(extrudeProfile(extPts, 0.024, 0.002), mats.parkerizedSteel));
+    const extBase = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.006, 0.064), mats.bluedSteel);
+    extBase.position.set(0, -0.168, -0.022);
+    extBase.rotation.x = 0.22;
+    extended.add(extBase);
+
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.088, 0.06), mats.parkerizedSteel);
+    neck.position.set(0, -0.044, 0);
+    drum.add(neck);
+    const drumBody = new THREE.Mesh(makeCylinderZ(0.064, 0.064, 0.046, 26), mats.parkerizedSteel);
+    drumBody.position.set(0, -0.128, -0.004);
+    drum.add(drumBody);
+    const drumHub = new THREE.Mesh(makeCylinderZ(0.022, 0.022, 0.054, 16), mats.knurledSteel);
+    drumHub.position.set(0, -0.128, -0.004);
+    drum.add(drumHub);
+  } else if (weaponId === 'm700') {
+    const extBox = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.115, 0.068), mats.parkerizedSteel);
+    extBox.position.set(0, -0.058, 0);
+    extended.add(extBox);
+    const extPad = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.008, 0.072), mats.mattePolymer);
+    extPad.position.set(0, -0.116, 0);
+    extended.add(extPad);
+
+    const longBox = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.145, 0.068), mats.parkerizedSteel);
+    longBox.position.set(0, -0.073, 0);
+    drum.add(longBox);
+    const longPad = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.01, 0.072), mats.anodizedReceiver);
+    longPad.position.set(0, -0.146, 0);
+    drum.add(longPad);
+  } else if (weaponId === 'psg1') {
+    const extBody = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.17, 0.068), mats.bluedSteel);
+    extBody.position.set(0, -0.085, 0);
+    extBody.rotation.x = 0.08;
+    extended.add(extBody);
+    const extFoot = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.007, 0.072), mats.parkerizedSteel);
+    extFoot.position.set(0, -0.17, -0.007);
+    extFoot.rotation.x = 0.08;
+    extended.add(extFoot);
+
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.085, 0.062), mats.bluedSteel);
+    tower.position.set(0, -0.042, 0);
+    drum.add(tower);
+    for (const dx of [-0.04, 0.04]) {
+      const pod = new THREE.Mesh(makeCylinderZ(0.046, 0.046, 0.054, 24), mats.mattePolymer);
+      pod.position.set(dx, -0.11, 0);
+      drum.add(pod);
+      const hub = new THREE.Mesh(makeCylinderZ(0.017, 0.017, 0.06, 14), mats.knurledSteel);
+      hub.position.set(dx, -0.11, 0);
+      drum.add(hub);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.036, 0.05), mats.mattePolymer);
+    bridge.position.set(0, -0.11, 0);
+    drum.add(bridge);
+  } else if (weaponId === 'mossberg500' || weaponId === 'ithaca37' || weaponId === 'benelli_m4') {
+    const hullColor = weaponId === 'benelli_m4' ? 0x15803d : 0xb91c1c;
+    const shellMat = new THREE.MeshStandardMaterial({
+      color: hullColor,
+      roughness: 0.45,
+      metalness: 0.08,
+    });
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.04, 0.155), mats.mattePolymer);
+    plate.position.set(-0.021, 0.02, 0.045);
+    extended.add(plate);
+    for (let i = 0; i < 6; i++) {
+      const hull = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0082, 0.0082, 0.044, 12),
+        shellMat
+      );
+      hull.position.set(-0.027, 0.022, -0.015 + i * 0.024);
+      extended.add(hull);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.0086, 0.0086, 0.012, 12), mats.brass);
+      rim.position.set(-0.027, 0.044, -0.015 + i * 0.024);
+      extended.add(rim);
+    }
+    const extTube = new THREE.Mesh(makeCylinderZ(0.0112, 0.0112, 0.145, 16), mats.bluedSteel);
+    extTube.position.set(0, 0.011, -0.475);
+    extended.add(extTube);
+
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.065, 0.075), mats.mattePolymer);
+    tower.position.set(0, -0.035, 0);
+    drum.add(tower);
+    const drumPod = new THREE.Mesh(makeCylinderZ(0.072, 0.072, 0.056, 26), mats.mattePolymer);
+    drumPod.position.set(0, -0.105, 0);
+    drum.add(drumPod);
+    const drumHub = new THREE.Mesh(makeCylinderZ(0.024, 0.024, 0.064, 16), mats.knurledSteel);
+    drumHub.position.set(0, -0.105, 0);
+    drum.add(drumHub);
   }
 
   finalizePartShadows(extended);
@@ -1089,11 +1185,21 @@ export function buildMuzzleAttachment(
 
   const group = new THREE.Group();
   const isPistol = weaponId === 'glock17' || weaponId === 'm9';
+  const isShotgun =
+    weaponId === 'm870' ||
+    weaponId === 'mossberg500' ||
+    weaponId === 'ithaca37' ||
+    weaponId === 'benelli_m4';
+  const isSniper =
+    weaponId === 'kar98k' ||
+    weaponId === 'svd' ||
+    weaponId === 'm700' ||
+    weaponId === 'psg1';
   const radiusScale = isPistol
     ? 0.85
-    : weaponId === 'kar98k'
-      ? 0.95
-      : weaponId === 'm870'
+    : isSniper
+      ? 0.96
+      : isShotgun
         ? 1.25
         : 1.0;
 
@@ -1133,7 +1239,7 @@ export function buildMuzzleAttachment(
     bore.position.set(0, 0, -0.065);
     group.add(bore);
   } else if (muzzleId === 'suppressor') {
-    if (weaponId === 'm870') {
+    if (isShotgun) {
       // Rectangular Salvo-12 style Shotgun Suppressor (sits cleanly below sight rib)
       const mount = new THREE.Mesh(makeCylinderZ(0.013, 0.013, 0.018, 16), mats.knurledSteel);
       mount.position.set(0, 0, -0.009);

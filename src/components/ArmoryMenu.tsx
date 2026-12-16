@@ -920,8 +920,8 @@ export function ArmoryMenu({
           })}
         </div>
 
-        <div className="hidden lg:block w-60 text-right text-[11px] font-mono-tabular text-slate-400">
-          1/2・Q 切替 · C しゃがみ · Shift スライド · Tab 射撃場
+        <div className="hidden lg:block w-68 text-right text-[11px] font-mono-tabular text-slate-400">
+          1/2・Q 切替 · H 回復 · C しゃがみ · Shift スライド · Tab 射撃場
         </div>
       </div>
     </div>

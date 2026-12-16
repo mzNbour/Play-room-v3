@@ -151,6 +151,63 @@ export function WeaponSilhouette({
       </svg>
     );
   }
+  if (id === 'svd') {
+    return (
+      <svg viewBox="0 0 64 24" className={className} aria-hidden="true">
+        <path
+          d="M2 15l12-3h18l2 1.2h26v1.6H34l-3 1.8h-7l-2 4.5h-2.8l1.2-4.5H16l-11 3L2 15z"
+          fill={fill}
+        />
+        <rect x="6" y="13.5" width="7" height="2" rx="0.5" fill="#09090b" />
+        <path d="M27 15h4v5.5h-4z" fill={stroke} />
+      </svg>
+    );
+  }
+  if (id === 'm700') {
+    return (
+      <svg viewBox="0 0 64 24" className={className} aria-hidden="true">
+        <path
+          d="M2 15.5l14-3.5h19v-1h25v1.6H36l-2.5 2h-7l-2 4.5h-3l1.3-4.5H17l-12 3.5-3-2.6z"
+          fill={fill}
+        />
+        <rect x="26" y="14.5" width="4.5" height="4.5" fill={stroke} />
+        <circle cx="29" cy="10" r="1.4" fill={stroke} />
+      </svg>
+    );
+  }
+  if (id === 'psg1') {
+    return (
+      <svg viewBox="0 0 64 24" className={className} aria-hidden="true">
+        <path
+          d="M2 12.5h13l3-1.5h17l2 1.5h23v1.6H37l-3 2h-7l-2 5h-3l1.4-5H18l-4 3H4l-2-6.6z"
+          fill={fill}
+        />
+        <path d="M27 15.5h4.2v6H27z" fill={stroke} />
+      </svg>
+    );
+  }
+  if (id === 'mossberg500' || id === 'ithaca37') {
+    return (
+      <svg viewBox="0 0 64 24" className={className} aria-hidden="true">
+        <path
+          d="M3 16l13-4h14v-1.4h28v2H32v2.2h16v2.6H32l-4 0.5-3 3h-3l2-3-5-0.4L5 18.5 3 16z"
+          fill={fill}
+        />
+        <rect x="34" y="13.6" width="12" height="3.2" rx="0.8" fill={stroke} />
+      </svg>
+    );
+  }
+  if (id === 'benelli_m4') {
+    return (
+      <svg viewBox="0 0 64 24" className={className} aria-hidden="true">
+        <path
+          d="M3 15l13-3h14v-1h28v2H32v2.2h16v2.2H32l-3.5 0.5-2.5 3.6h-3.2l1.6-3.6H18l-12 2.5L3 15z"
+          fill={fill}
+        />
+        <rect x="22" y="10" width="9" height="1.6" fill={stroke} />
+      </svg>
+    );
+  }
   if (id === 'm9') {
     return (
       <svg viewBox="0 0 64 24" className={className} aria-hidden="true">

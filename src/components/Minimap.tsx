@@ -134,6 +134,39 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
 
   useEffect(() => {
     let rafId = 0;
+    let arenaCacheCanvas: HTMLCanvasElement | null = null;
+    let arenaCacheKey = '';
+
+    const getCachedArenaCanvas = (data: MinimapFrameData): HTMLCanvasElement => {
+      const { bounds } = data;
+      const bw = Math.max(1, bounds.maxX - bounds.minX);
+      const bd = Math.max(1, bounds.maxZ - bounds.minZ);
+      const key = `${data.stageId}|${data.colliders.length}|${data.surfaces.length}|${bounds.minX},${bounds.maxX},${bounds.minZ},${bounds.maxZ}`;
+      if (arenaCacheCanvas && arenaCacheKey === key) {
+        return arenaCacheCanvas;
+      }
+
+      const maxDim = Math.max(bw, bd);
+      const cacheScale = Math.min(7, 1024 / maxDim);
+      const cw = Math.max(64, Math.round(bw * cacheScale));
+      const ch = Math.max(64, Math.round(bd * cacheScale));
+
+      const cacheCanvas = arenaCacheCanvas ?? document.createElement('canvas');
+      cacheCanvas.width = cw;
+      cacheCanvas.height = ch;
+      const cctx = cacheCanvas.getContext('2d');
+      if (cctx) {
+        cctx.clearRect(0, 0, cw, ch);
+        cctx.save();
+        cctx.scale(cacheScale, cacheScale);
+        cctx.translate(-bounds.minX, -bounds.minZ);
+        drawArenaGeometry(cctx, data, 1 / cacheScale);
+        cctx.restore();
+      }
+      arenaCacheCanvas = cacheCanvas;
+      arenaCacheKey = key;
+      return cacheCanvas;
+    };
 
     const draw = () => {
       rafId = requestAnimationFrame(draw);
@@ -186,7 +219,15 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
       ctx.scale(pxPerMeter, pxPerMeter);
       ctx.translate(-data.playerX, -data.playerZ);
 
-      drawArenaGeometry(ctx, data, invScale);
+      const { bounds } = data;
+      const cached = getCachedArenaCanvas(data);
+      ctx.drawImage(
+        cached,
+        bounds.minX,
+        bounds.minZ,
+        bounds.maxX - bounds.minX,
+        bounds.maxZ - bounds.minZ
+      );
 
       if (!curRoom && data.soloTargets.length > 0) {
         const markerR = Math.max(2.3, size * 0.02) * invScale;

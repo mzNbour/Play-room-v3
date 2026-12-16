@@ -2,6 +2,7 @@ import Peer, { type DataConnection } from 'peerjs';
 import type {
   GameMode,
   KillFeedEntry,
+  MedkitDrop,
   PlayerMatchState,
   PublicRoomListing,
   RoomSnapshot,
@@ -26,10 +27,10 @@ const TEAM_COLORS: Record<TeamId, string> = {
 };
 const MAX_HP = 100;
 const MAX_SHIELD = 50;
-const HP_REGEN_DELAY_MS = 3800;
-const HP_REGEN_RATE = 15;
-const SHIELD_REGEN_DELAY_MS = 6000;
-const SHIELD_REGEN_RATE = 10;
+const INITIAL_MEDKITS = 3;
+const MEDKIT_HEAL_AMOUNT = 100;
+const MEDKIT_HEAL_DURATION_SEC = 20;
+const RESPAWN_INVULN_MS = 7000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function generateRoomCode(): string {
@@ -510,6 +511,19 @@ export interface RemoteTacticalEvent {
   velocity: [number, number, number];
 }
 
+export interface CompactPose {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  weaponId: WeaponId;
+  sliding: boolean;
+  crouching: boolean;
+  inArmory: boolean;
+}
+
 type WireMessage =
   | { type: 'join_req'; playerId: string; name: string }
   | {
@@ -519,7 +533,9 @@ type WireMessage =
       assignedSpawn?: SpawnPoint;
       snapshot?: RoomSnapshot;
     }
+  | { type: 'pose_hello'; playerId: string }
   | { type: 'pose'; playerId: string; pose: LocalPoseUpdate }
+  | { type: 'poses'; poses: CompactPose[] }
   | { type: 'switch_team'; playerId: string }
   | {
       type: 'shot';
@@ -562,6 +578,9 @@ type WireMessage =
       shieldBroken?: boolean;
     }
   | { type: 'damage_taken'; targetId: string; attackerName: string; hp: number; shield: number }
+  | { type: 'use_medkit'; playerId: string }
+  | { type: 'medkit_pickup'; playerId: string; count: number; totalMedkits: number }
+  | { type: 'spawn_invuln'; playerId: string; durationMs: number }
   | { type: 'respawn'; playerId: string; spawn: SpawnPoint }
   | { type: 'rematch'; spawns: Record<string, SpawnPoint> }
   | { type: 'snapshot'; snapshot: RoomSnapshot }
@@ -570,16 +589,23 @@ type WireMessage =
 interface HostInternalPlayer extends PlayerMatchState {
   respawnAt: number | null;
   lastDamagedAt: number;
+  invulnerableUntil: number;
+  hasDeployed: boolean;
+  healRemaining: number;
+  healTimeLeft: number;
 }
 
 export interface MultiplayerCallbacks {
   onSnapshot: (snapshot: RoomSnapshot) => void;
+  onRemotePoses?: (poses: CompactPose[]) => void;
   onSpawn: (spawn: SpawnPoint) => void;
   onRemoteShot: (ev: RemoteShotEvent) => void;
   onRemoteTactical?: (ev: RemoteTacticalEvent) => void;
   onHitFeedback: (ev: HitFeedbackEvent) => void;
   onDamageTaken: (hp: number, shield: number, attackerName: string) => void;
   onKilled: (killerName: string, respawnAtMs: number) => void;
+  onMedkitPickup?: (count: number, totalMedkits: number) => void;
+  onInvulnerableStart?: (durationMs: number) => void;
   onError: (msg: string) => void;
 }
 
@@ -595,8 +621,10 @@ export class MultiplayerClient {
   private peer: Peer | null = null;
   private bc: BroadcastChannel | null = null;
   private hostConnections = new Map<string, DataConnection>(); // playerId -> conn (Host side)
+  private hostPoseConnections = new Map<string, DataConnection>(); // playerId -> unreliable pose conn (Host side)
   private connToPlayerId = new Map<DataConnection, string>();
-  private guestConn: DataConnection | null = null; // Guest side
+  private guestConn: DataConnection | null = null; // Guest side reliable conn
+  private guestPoseConn: DataConnection | null = null; // Guest side unreliable pose conn
   private transport: 'webrtc' | 'local' = 'webrtc';
   private guestConnected = false;
 
@@ -607,6 +635,7 @@ export class MultiplayerClient {
   private teamScores: { red: number; blue: number } = { red: 0, blue: 0 };
   private winnerTeam: TeamId | null = null;
   private hostPlayers = new Map<string, HostInternalPlayer>();
+  private medkitDrops: MedkitDrop[] = [];
   private killFeed: KillFeedEntry[] = [];
   private winnerId: string | null = null;
   private winnerName: string | null = null;
@@ -747,7 +776,9 @@ export class MultiplayerClient {
       deaths: 0,
       hp: MAX_HP,
       shield: MAX_SHIELD,
+      medkits: INITIAL_MEDKITS,
       alive: true,
+      invulnerable: false,
       inArmory: true,
       weaponId: 'm4',
       suppressed: false,
@@ -760,6 +791,10 @@ export class MultiplayerClient {
       pitch: 0,
       respawnAt: null,
       lastDamagedAt: 0,
+      invulnerableUntil: 0,
+      hasDeployed: false,
+      healRemaining: 0,
+      healTimeLeft: 0,
     };
     this.hostPlayers.set(this.localPlayerId, hostPlayer);
 
@@ -836,6 +871,10 @@ export class MultiplayerClient {
           p.shield = MAX_SHIELD;
           p.lastDamagedAt = 0;
           p.respawnAt = null;
+          p.healRemaining = 0;
+          p.healTimeLeft = 0;
+          p.invulnerableUntil = now + RESPAWN_INVULN_MS;
+          p.invulnerable = !p.inArmory;
           const sp = this.pickSpawnForPlayer(p.id, p.team);
           p.x = sp.x;
           p.y = sp.y;
@@ -843,42 +882,121 @@ export class MultiplayerClient {
           p.yaw = sp.yaw;
           changed = true;
           this.sendToPlayer(p.id, { type: 'respawn', playerId: p.id, spawn: sp });
+          this.sendToPlayer(p.id, {
+            type: 'spawn_invuln',
+            playerId: p.id,
+            durationMs: RESPAWN_INVULN_MS,
+          });
           continue;
         }
 
-        if (p.alive && !p.inArmory && this.winnerId === null) {
-          const idleMs = now - p.lastDamagedAt;
-          if (p.hp < MAX_HP && idleMs >= HP_REGEN_DELAY_MS) {
-            const prevCeil = Math.ceil(p.hp);
-            p.hp = Math.min(MAX_HP, p.hp + HP_REGEN_RATE * dtSec);
-            if (Math.ceil(p.hp) !== prevCeil) changed = true;
+        const nextInvuln = p.alive && !p.inArmory && now < p.invulnerableUntil;
+        if (p.invulnerable !== nextInvuln) {
+          p.invulnerable = nextInvuln;
+          changed = true;
+        }
+
+        if (p.alive && p.healRemaining > 0 && p.healTimeLeft > 0 && this.winnerId === null) {
+          const prevHpInt = Math.ceil(p.hp);
+          const prevShInt = Math.ceil(p.shield);
+          const rate = p.healRemaining / Math.max(0.05, p.healTimeLeft);
+          const tickAmt = Math.min(p.healRemaining, rate * dtSec);
+          p.healRemaining = Math.max(0, p.healRemaining - tickAmt);
+          p.healTimeLeft = Math.max(0, p.healTimeLeft - dtSec);
+
+          let rem = tickAmt;
+          if (p.hp < MAX_HP) {
+            const toHp = Math.min(MAX_HP - p.hp, rem);
+            p.hp += toHp;
+            rem -= toHp;
           }
-          if (p.shield < MAX_SHIELD && idleMs >= SHIELD_REGEN_DELAY_MS) {
-            const prevShCeil = Math.ceil(p.shield);
-            p.shield = Math.min(MAX_SHIELD, p.shield + SHIELD_REGEN_RATE * dtSec);
-            if (Math.ceil(p.shield) !== prevShCeil) changed = true;
+          if (rem > 0 && p.shield < MAX_SHIELD) {
+            const toShield = Math.min(MAX_SHIELD - p.shield, rem);
+            p.shield += toShield;
+          }
+          if (p.healTimeLeft <= 0 || (p.hp >= MAX_HP && p.shield >= MAX_SHIELD)) {
+            p.healRemaining = 0;
+            p.healTimeLeft = 0;
+          }
+          if (Math.ceil(p.hp) !== prevHpInt || Math.ceil(p.shield) !== prevShInt) {
+            changed = true;
           }
         }
       }
 
-      if (changed || this.hostPlayers.size > 1) {
-        this.broadcastSnapshot();
+      if (this.medkitDrops.length > 0 && this.winnerId === null) {
+        for (let i = this.medkitDrops.length - 1; i >= 0; i--) {
+          const drop = this.medkitDrops[i];
+          for (const p of this.hostPlayers.values()) {
+            if (!p.alive || p.inArmory) continue;
+            const dx = p.x - drop.x;
+            const dz = p.z - drop.z;
+            const dy = Math.abs(p.y - drop.y);
+            if (dx * dx + dz * dz <= 1.55 * 1.55 && dy <= 1.8) {
+              p.medkits += drop.count;
+              this.medkitDrops.splice(i, 1);
+              changed = true;
+              this.sendToPlayer(p.id, {
+                type: 'medkit_pickup',
+                playerId: p.id,
+                count: drop.count,
+                totalMedkits: p.medkits,
+              });
+              break;
+            }
+          }
+        }
       }
-    }, 45);
+
+      if (changed) {
+        this.broadcastSnapshot();
+      } else if (this.hostPlayers.size > 1) {
+        this.broadcastPoses();
+      }
+    }, 30);
   }
 
   private setupHostPeerConn(conn: DataConnection): void {
+    const isPoseConn =
+      (conn.metadata as { channel?: string } | undefined)?.channel === 'pose';
+
     conn.on('data', (raw) => {
       const msg = raw as WireMessage;
       if (!msg || typeof msg !== 'object') return;
+      if (isPoseConn) {
+        if (msg.type === 'pose_hello') {
+          this.hostPoseConnections.set(msg.playerId, conn);
+          return;
+        }
+        if (msg.type === 'pose') {
+          if (!this.hostPoseConnections.has(msg.playerId)) {
+            this.hostPoseConnections.set(msg.playerId, conn);
+          }
+          this.handleHostMessage(msg, 'webrtc', conn);
+          return;
+        }
+      }
       this.handleHostMessage(msg, 'webrtc', conn);
     });
 
     const cleanup = () => {
+      if (isPoseConn) {
+        for (const [pid, pConn] of this.hostPoseConnections.entries()) {
+          if (pConn === conn) {
+            this.hostPoseConnections.delete(pid);
+          }
+        }
+        return;
+      }
       const pid = this.connToPlayerId.get(conn);
       this.connToPlayerId.delete(conn);
       if (pid) {
         this.hostConnections.delete(pid);
+        const pConn = this.hostPoseConnections.get(pid);
+        if (pConn) {
+          this.hostPoseConnections.delete(pid);
+          pConn.close();
+        }
         this.hostPlayers.delete(pid);
         this.broadcastSnapshot();
         this.publishListing();
@@ -886,6 +1004,37 @@ export class MultiplayerClient {
     };
     conn.on('close', cleanup);
     conn.on('error', cleanup);
+  }
+
+  private broadcastPoses(): void {
+    const poses: CompactPose[] = [];
+    for (const p of this.hostPlayers.values()) {
+      poses.push({
+        id: p.id,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        yaw: p.yaw,
+        pitch: p.pitch,
+        weaponId: p.weaponId,
+        sliding: p.sliding,
+        crouching: p.crouching,
+        inArmory: p.inArmory,
+      });
+    }
+    const msg: WireMessage = { type: 'poses', poses };
+    this.callbacks.onRemotePoses?.(poses);
+    for (const [pid, relConn] of this.hostConnections.entries()) {
+      const poseConn = this.hostPoseConnections.get(pid);
+      if (poseConn && poseConn.open) {
+        poseConn.send(msg);
+      } else if (relConn.open) {
+        relConn.send(msg);
+      }
+    }
+    if (this.bc) {
+      this.bc.postMessage({ target: 'all', fromId: this.localPlayerId, msg });
+    }
   }
 
   private sendToPlayer(playerId: string, msg: WireMessage): void {
@@ -914,6 +1063,7 @@ export class MultiplayerClient {
   }
 
   private buildHostSnapshot(): RoomSnapshot {
+    const now = Date.now();
     const players: PlayerMatchState[] = Array.from(this.hostPlayers.values()).map((p) => ({
       id: p.id,
       name: p.name,
@@ -924,7 +1074,9 @@ export class MultiplayerClient {
       deaths: p.deaths,
       hp: Math.ceil(p.hp),
       shield: Math.ceil(p.shield),
+      medkits: p.medkits,
       alive: p.alive,
+      invulnerable: p.alive && !p.inArmory && now < p.invulnerableUntil,
       inArmory: p.inArmory,
       weaponId: p.weaponId,
       suppressed: p.suppressed,
@@ -949,6 +1101,7 @@ export class MultiplayerClient {
       maxPlayers: this.maxPlayers,
       scoreLimit: this.scoreLimit,
       players,
+      medkitDrops: this.medkitDrops.map((d) => ({ ...d })),
       killFeed: [...this.killFeed],
       winnerId: this.winnerId,
       winnerName: this.winnerName,
@@ -1006,14 +1159,30 @@ export class MultiplayerClient {
   ): void {
     target.alive = false;
     target.shield = 0;
+    target.invulnerable = false;
+    target.invulnerableUntil = 0;
+    target.healRemaining = 0;
+    target.healTimeLeft = 0;
     target.deaths += 1;
     target.respawnAt = Date.now() + 3000;
 
+    if (target.medkits > 0) {
+      const dropCount = target.medkits;
+      target.medkits = 0;
+      this.medkitDrops.push({
+        id: `mk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        x: target.x,
+        y: target.y,
+        z: target.z,
+        count: dropCount,
+      });
+      if (this.medkitDrops.length > 24) {
+        this.medkitDrops.shift();
+      }
+    }
+
     if (attacker.id !== target.id) {
       attacker.kills += 1;
-      if (attacker.alive) {
-        attacker.hp = Math.min(MAX_HP, attacker.hp + 50);
-      }
       if (this.gameMode === 'team' && attacker.team) {
         this.teamScores[attacker.team] += 1;
       }
@@ -1085,7 +1254,9 @@ export class MultiplayerClient {
         deaths: 0,
         hp: MAX_HP,
         shield: MAX_SHIELD,
+        medkits: INITIAL_MEDKITS,
         alive: true,
+        invulnerable: false,
         inArmory: true,
         weaponId: 'm4',
         suppressed: false,
@@ -1098,6 +1269,10 @@ export class MultiplayerClient {
         pitch: 0,
         respawnAt: null,
         lastDamagedAt: 0,
+        invulnerableUntil: 0,
+        hasDeployed: false,
+        healRemaining: 0,
+        healTimeLeft: 0,
       };
       this.hostPlayers.set(msg.playerId, newPlayer);
 
@@ -1134,9 +1309,25 @@ export class MultiplayerClient {
       return;
     }
 
+    if (msg.type === 'use_medkit') {
+      if (this.winnerId !== null) return;
+      const p = this.hostPlayers.get(msg.playerId);
+      if (!p || !p.alive || p.inArmory || p.medkits <= 0) return;
+      if (p.hp >= MAX_HP && p.shield >= MAX_SHIELD) return;
+      p.medkits -= 1;
+      p.healRemaining += MEDKIT_HEAL_AMOUNT;
+      p.healTimeLeft = MEDKIT_HEAL_DURATION_SEC;
+      this.broadcastSnapshot();
+      return;
+    }
+
     if (msg.type === 'pose') {
       const p = this.hostPlayers.get(msg.playerId);
       if (!p) return;
+      const discreteChanged =
+        p.weaponId !== msg.pose.weaponId ||
+        p.suppressed !== msg.pose.suppressed ||
+        p.inArmory !== msg.pose.inArmory;
       p.x = msg.pose.x;
       p.y = msg.pose.y;
       p.z = msg.pose.z;
@@ -1147,6 +1338,23 @@ export class MultiplayerClient {
       p.sliding = msg.pose.sliding;
       p.crouching = Boolean(msg.pose.crouching);
       p.inArmory = msg.pose.inArmory;
+
+      let invulnActivated = false;
+      if (!p.hasDeployed && !p.inArmory) {
+        p.hasDeployed = true;
+        p.invulnerableUntil = Date.now() + RESPAWN_INVULN_MS;
+        p.invulnerable = true;
+        invulnActivated = true;
+        this.sendToPlayer(p.id, {
+          type: 'spawn_invuln',
+          playerId: p.id,
+          durationMs: RESPAWN_INVULN_MS,
+        });
+      }
+
+      if (discreteChanged || invulnActivated) {
+        this.broadcastSnapshot();
+      }
       return;
     }
 
@@ -1181,6 +1389,7 @@ export class MultiplayerClient {
       const attacker = this.hostPlayers.get(msg.attackerId);
       const target = this.hostPlayers.get(msg.targetId);
       if (!attacker || !target || !target.alive || target.inArmory) return;
+      if (Date.now() < target.invulnerableUntil) return;
 
       const dmg = Math.max(1, Math.min(82, Math.round(msg.damage)));
 
@@ -1228,6 +1437,7 @@ export class MultiplayerClient {
       const attacker = this.hostPlayers.get(msg.attackerId);
       const target = this.hostPlayers.get(msg.targetId);
       if (!attacker || !target || !attacker.alive || !target.alive || target.inArmory) return;
+      if (Date.now() < target.invulnerableUntil) return;
 
       const dmgSpec = WEAPON_DAMAGE[msg.weaponId];
       const maxPellets = WEAPONS[msg.weaponId]?.pellets ?? 1;
@@ -1236,8 +1446,15 @@ export class MultiplayerClient {
         0,
         Math.min(maxPellets - bodyHits, msg.headHits ?? (msg.headshot ? 1 : 0))
       );
-      const dmg = bodyHits * dmgSpec.body + headHits * dmgSpec.head;
-      if (dmg <= 0) return;
+
+      const isShotgunWeapon =
+        msg.weaponId === 'm870' ||
+        msg.weaponId === 'mossberg500' ||
+        msg.weaponId === 'ithaca37' ||
+        msg.weaponId === 'benelli_m4';
+      const isSpecialHeadshot = isShotgunWeapon && headHits > 0;
+      const rawDmg = bodyHits * dmgSpec.body + headHits * dmgSpec.head;
+      if (!isSpecialHeadshot && rawDmg <= 0) return;
 
       if (
         this.gameMode === 'team' &&
@@ -1248,7 +1465,24 @@ export class MultiplayerClient {
         return;
       }
 
-      const { hitShield, shieldBroken } = this.applyDamageLegacy(target, dmg);
+      let hitShield = false;
+      let shieldBroken = false;
+      let reportedDmg = rawDmg;
+      if (isSpecialHeadshot) {
+        const prevShield = target.shield;
+        hitShield = prevShield > 0;
+        shieldBroken = hitShield;
+        target.shield = 0;
+        target.lastDamagedAt = Date.now();
+        const hpDmg = Math.round(MAX_HP * 0.8);
+        target.hp = Math.max(0, target.hp - hpDmg);
+        reportedDmg = Math.round(prevShield + hpDmg);
+      } else {
+        const res = this.applyDamageLegacy(target, rawDmg);
+        hitShield = res.hitShield;
+        shieldBroken = res.shieldBroken;
+      }
+
       const isKill = target.hp <= 0;
 
       this.sendToPlayer(attacker.id, {
@@ -1257,7 +1491,7 @@ export class MultiplayerClient {
         targetId: target.id,
         headshot: msg.headshot,
         kill: isKill,
-        damage: dmg,
+        damage: reportedDmg,
         hitShield,
         shieldBroken,
       });
@@ -1280,6 +1514,11 @@ export class MultiplayerClient {
 
     if (msg.type === 'leave') {
       this.hostPlayers.delete(msg.playerId);
+      const poseConnToDrop = this.hostPoseConnections.get(msg.playerId);
+      if (poseConnToDrop) {
+        this.hostPoseConnections.delete(msg.playerId);
+        poseConnToDrop.close();
+      }
       const connToDrop = this.hostConnections.get(msg.playerId);
       if (connToDrop) {
         this.hostConnections.delete(msg.playerId);
@@ -1415,20 +1654,50 @@ export class MultiplayerClient {
               this.latestSnapshot = snap;
               this.callbacks.onSnapshot(snap);
             }
-            if (msg.assignedSpawn) {
-              this.callbacks.onSpawn(msg.assignedSpawn);
+              if (msg.assignedSpawn) {
+                this.callbacks.onSpawn(msg.assignedSpawn);
+              }
+              if (!this.guestPoseConn) {
+                const poseConn = peer.connect(PEER_PREFIX + this.roomCode, {
+                  reliable: false,
+                  serialization: 'json',
+                  metadata: { channel: 'pose' },
+                });
+                this.guestPoseConn = poseConn;
+                poseConn.on('open', () => {
+                  if (this.disposed || !this.guestConnected) {
+                    poseConn.close();
+                    return;
+                  }
+                  poseConn.send({
+                    type: 'pose_hello',
+                    playerId: this.localPlayerId,
+                  } satisfies WireMessage);
+                });
+                poseConn.on('data', (rawPose) => {
+                  const pMsg = rawPose as WireMessage;
+                  if (pMsg && typeof pMsg === 'object' && pMsg.type === 'poses') {
+                    this.handleGuestWireMessage(pMsg);
+                  }
+                });
+                poseConn.on('close', () => {
+                  if (this.guestPoseConn === poseConn) this.guestPoseConn = null;
+                });
+                poseConn.on('error', () => {
+                  if (this.guestPoseConn === poseConn) this.guestPoseConn = null;
+                });
+              }
+              succeed();
+              return;
             }
-            succeed();
-            return;
-          }
-          this.handleGuestWireMessage(msg);
-        });
+            this.handleGuestWireMessage(msg);
+          });
 
-        conn.on('close', () => {
-          if (!this.disposed && settled) {
-            this.callbacks.onError('ホストとの接続が切断されました。');
-          }
-        });
+          conn.on('close', () => {
+            if (!this.disposed && settled) {
+              this.callbacks.onError('ホストとの接続が切断されました。');
+            }
+          });
       });
 
       peer.on('error', (err) => {
@@ -1460,11 +1729,20 @@ export class MultiplayerClient {
       }
     } else if (msg.type === 'respawn' && msg.playerId === this.localPlayerId) {
       this.callbacks.onSpawn(msg.spawn);
+    } else if (msg.type === 'medkit_pickup' && msg.playerId === this.localPlayerId) {
+      this.callbacks.onMedkitPickup?.(msg.count, msg.totalMedkits);
+    } else if (msg.type === 'spawn_invuln' && msg.playerId === this.localPlayerId) {
+      this.callbacks.onInvulnerableStart?.(msg.durationMs);
     }
   }
 
   private handleGuestWireMessage(msg: WireMessage): void {
     if (this.disposed) return;
+
+    if (msg.type === 'poses') {
+      this.callbacks.onRemotePoses?.(msg.poses);
+      return;
+    }
 
     if (msg.type === 'snapshot') {
       const snap: RoomSnapshot = {
@@ -1520,7 +1798,12 @@ export class MultiplayerClient {
   }
 
   public sendPose(pose: LocalPoseUpdate): void {
-    this.sendToHost({ type: 'pose', playerId: this.localPlayerId, pose });
+    const msg: WireMessage = { type: 'pose', playerId: this.localPlayerId, pose };
+    if (!this.isHost && this.transport === 'webrtc' && this.guestPoseConn?.open) {
+      this.guestPoseConn.send(msg);
+      return;
+    }
+    this.sendToHost(msg);
   }
 
   public sendSwitchTeam(): void {
@@ -1579,9 +1862,18 @@ export class MultiplayerClient {
     });
   }
 
+  public sendUseMedkit(): void {
+    this.sendToHost({
+      type: 'use_medkit',
+      playerId: this.localPlayerId,
+    });
+  }
+
   public setStageAsHost(stageId: StageId): void {
     if (!this.isHost || this.stageId === stageId) return;
     this.stageId = stageId;
+    this.medkitDrops = [];
+    const now = Date.now();
     const spawns: Record<string, SpawnPoint> = {};
     for (const p of this.hostPlayers.values()) {
       const sp = this.pickSpawnForPlayer(p.id, p.team);
@@ -1591,10 +1883,23 @@ export class MultiplayerClient {
       p.yaw = sp.yaw;
       p.hp = MAX_HP;
       p.shield = MAX_SHIELD;
+      p.medkits = INITIAL_MEDKITS;
+      p.healRemaining = 0;
+      p.healTimeLeft = 0;
       p.lastDamagedAt = 0;
       p.alive = true;
       p.respawnAt = null;
+      p.hasDeployed = !p.inArmory;
+      p.invulnerableUntil = p.inArmory ? 0 : now + RESPAWN_INVULN_MS;
+      p.invulnerable = !p.inArmory;
       spawns[p.id] = sp;
+      if (!p.inArmory) {
+        this.sendToPlayer(p.id, {
+          type: 'spawn_invuln',
+          playerId: p.id,
+          durationMs: RESPAWN_INVULN_MS,
+        });
+      }
     }
     this.broadcastMessage({ type: 'rematch', spawns }, this.localPlayerId);
     const localSp = spawns[this.localPlayerId];
@@ -1611,21 +1916,36 @@ export class MultiplayerClient {
     this.winnerTeam = null;
     this.teamScores = { red: 0, blue: 0 };
     this.killFeed = [];
+    this.medkitDrops = [];
+    const now = Date.now();
     const spawns: Record<string, SpawnPoint> = {};
     for (const p of this.hostPlayers.values()) {
       p.kills = 0;
       p.deaths = 0;
       p.hp = MAX_HP;
       p.shield = MAX_SHIELD;
+      p.medkits = INITIAL_MEDKITS;
+      p.healRemaining = 0;
+      p.healTimeLeft = 0;
       p.lastDamagedAt = 0;
       p.alive = true;
       p.respawnAt = null;
+      p.hasDeployed = !p.inArmory;
+      p.invulnerableUntil = p.inArmory ? 0 : now + RESPAWN_INVULN_MS;
+      p.invulnerable = !p.inArmory;
       const sp = this.pickSpawnForPlayer(p.id, p.team);
       p.x = sp.x;
       p.y = sp.y;
       p.z = sp.z;
       p.yaw = sp.yaw;
       spawns[p.id] = sp;
+      if (!p.inArmory) {
+        this.sendToPlayer(p.id, {
+          type: 'spawn_invuln',
+          playerId: p.id,
+          durationMs: RESPAWN_INVULN_MS,
+        });
+      }
     }
     this.broadcastMessage({ type: 'rematch', spawns }, this.localPlayerId);
     const localSp = spawns[this.localPlayerId];
@@ -1645,10 +1965,18 @@ export class MultiplayerClient {
     } else {
       this.sendToHost({ type: 'leave', playerId: this.localPlayerId });
     }
+    if (this.guestPoseConn) {
+      this.guestPoseConn.close();
+      this.guestPoseConn = null;
+    }
     if (this.guestConn) {
       this.guestConn.close();
       this.guestConn = null;
     }
+    for (const conn of this.hostPoseConnections.values()) {
+      conn.close();
+    }
+    this.hostPoseConnections.clear();
     for (const conn of this.hostConnections.values()) {
       conn.close();
     }

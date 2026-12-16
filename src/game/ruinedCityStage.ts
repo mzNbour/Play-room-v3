@@ -393,6 +393,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     curb.position.set(curbX, 0.1, cz);
     curb.receiveShadow = true;
     group.add(curb);
+    shootables.push(curb);
   };
   buildSidewalk(-31.5, -14, 33, 56);
   buildSidewalk(31.5, -14, 33, 56);
@@ -696,6 +697,8 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     slabChunk.receiveShadow = true;
     group.add(slabChunk);
     shootables.push(slabChunk);
+    addColliderBox(fx, 0, fy + 0.34, fz, 3.2, 2.4, 0.4);
+    addFlatSurface(fx - 1.6, fx + 1.6, fz - 1.2, fz + 1.2, fy + 0.34, 0.4);
   }
 
   // West Overpass Rubble Ramp
@@ -766,6 +769,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     const beltLedge = new THREE.Mesh(track(new THREE.BoxGeometry(wallT + 0.3, 0.28, d + 0.2)), sidewalkMat);
     beltLedge.position.set(innerEdgeX, floor2Y - 0.05, cz);
     group.add(beltLedge);
+    shootables.push(beltLedge);
 
     // Jagged broken roofline blocks along back wall top
     for (let bz = cz - d / 2 + 2.5; bz <= cz + d / 2 - 2.5; bz += 4.5) {
@@ -866,6 +870,62 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     group.add(desk);
     shootables.push(desk);
     addColliderBox(outerEdgeX + streetDir * 1.4, 0, 1.0, cz + 4.0, 1.1, 2.1, 0.25);
+    addFlatSurface(
+      outerEdgeX + streetDir * 1.4 - 0.55,
+      outerEdgeX + streetDir * 1.4 + 0.55,
+      cz + 4.0 - 1.05,
+      cz + 4.0 + 1.05,
+      1.0,
+      0.25
+    );
+
+    // Interior 1F & 2F Tactical Cover (crates + concrete partitions flanking the ramp)
+    const intCrateGeo = track(new THREE.BoxGeometry(1.45, 1.18, 1.45));
+    const intBarrierGeo = track(new THREE.BoxGeometry(2.6, 1.05, 0.55));
+    const f1SideX = cx + (cx < 0 ? -4.8 : 4.8);
+    const f1Z = cz + (rampSide === 'south' ? -5.0 : 5.0);
+    const f1Crate = new THREE.Mesh(intCrateGeo, busYellowMat);
+    f1Crate.position.set(f1SideX, 0.16 + 0.59, f1Z);
+    f1Crate.rotation.y = 0.18;
+    f1Crate.castShadow = true;
+    f1Crate.receiveShadow = true;
+    group.add(f1Crate);
+    shootables.push(f1Crate);
+    addColliderBox(f1SideX, 0.16, 0.16 + 1.18, f1Z, 1.45, 1.45, 0.18);
+    addFlatSurface(f1SideX - 0.72, f1SideX + 0.72, f1Z - 0.72, f1Z + 0.72, 0.16 + 1.18, 0.18);
+
+    const f1OppX = cx + (cx < 0 ? 4.8 : -4.8);
+    const f1OppZ = cz + (rampSide === 'south' ? -2.2 : 2.2);
+    const f1Bar = new THREE.Mesh(intBarrierGeo, concreteMat);
+    f1Bar.position.set(f1OppX, 0.16 + 0.525, f1OppZ);
+    f1Bar.rotation.y = -0.22;
+    f1Bar.castShadow = true;
+    f1Bar.receiveShadow = true;
+    group.add(f1Bar);
+    shootables.push(f1Bar);
+    addColliderBox(f1OppX, 0.16, 0.16 + 1.05, f1OppZ, 2.6, 0.55, -0.22);
+    addFlatSurface(f1OppX - 1.3, f1OppX + 1.3, f1OppZ - 0.28, f1OppZ + 0.28, 0.16 + 1.05, -0.22);
+
+    // 2F tactical cover clear of spawns and target plates
+    const f2BackZ = rampSide === 'south' ? cz - 7.5 : cz + 8.5;
+    const f2LeftCrate = new THREE.Mesh(intCrateGeo, rustedCarMat);
+    f2LeftCrate.position.set(cx - 5.2, floor2Y + 0.59, f2BackZ);
+    f2LeftCrate.rotation.y = 0.25;
+    f2LeftCrate.castShadow = true;
+    group.add(f2LeftCrate);
+    shootables.push(f2LeftCrate);
+    addColliderBox(cx - 5.2, floor2Y, floor2Y + 1.18, f2BackZ, 1.45, 1.45, 0.25);
+    addFlatSurface(cx - 5.92, cx - 4.48, f2BackZ - 0.72, f2BackZ + 0.72, floor2Y + 1.18, 0.25);
+
+    const f2RightBar = new THREE.Mesh(intBarrierGeo, concreteMat);
+    f2RightBar.position.set(cx + 5.0, floor2Y + 0.525, f2BackZ + (rampSide === 'south' ? 1.2 : -1.2));
+    f2RightBar.rotation.y = -0.2;
+    f2RightBar.castShadow = true;
+    group.add(f2RightBar);
+    shootables.push(f2RightBar);
+    const rbz = f2BackZ + (rampSide === 'south' ? 1.2 : -1.2);
+    addColliderBox(cx + 5.0, floor2Y, floor2Y + 1.05, rbz, 2.6, 0.55, -0.2);
+    addFlatSurface(cx + 3.7, cx + 6.3, rbz - 0.28, rbz + 0.28, floor2Y + 1.05, -0.2);
 
     // Exposed rebar sticks jutting out from broken walls
     const rebarGeo = track(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6));
@@ -967,9 +1027,9 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   });
 
   // 4. Composite Burned-Out Vehicles (Cars with Bumpers, Glass, Lights, Mirrors + City Bus Husk)
-  const buildWreckedCar = (vx: number, vz: number, yaw: number, mat: THREE.Material) => {
+  const buildWreckedCar = (vx: number, vz: number, yaw: number, mat: THREE.Material, baseY = 0) => {
     const car = new THREE.Group();
-    car.position.set(vx, 0, vz);
+    car.position.set(vx, baseY, vz);
     car.rotation.y = yaw;
 
     const hull = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 0.68, 4.4)), mat);
@@ -984,6 +1044,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       const bumper = new THREE.Mesh(track(new THREE.BoxGeometry(2.04, 0.2, 0.16)), darkIronMat);
       bumper.position.set(0, 0.38, bz);
       car.add(bumper);
+      shootables.push(bumper);
     }
 
     // Cabin frame + angled front windshield & rear glass
@@ -996,6 +1057,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     const cabinCore = new THREE.Mesh(track(new THREE.BoxGeometry(1.66, 0.58, 1.9)), glassShardMat);
     cabinCore.position.set(0, 1.2, 0.22);
     car.add(cabinCore);
+    shootables.push(cabinCore);
 
     // A/B/C roof pillars
     const pillarGeo = track(new THREE.BoxGeometry(0.1, 0.64, 0.12));
@@ -1004,6 +1066,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
         const pillar = new THREE.Mesh(pillarGeo, mat);
         pillar.position.set(px, 1.2, pz);
         car.add(pillar);
+        shootables.push(pillar);
       }
     }
 
@@ -1012,6 +1075,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     hood.position.set(0, 0.98, -1.45);
     hood.rotation.x = 0.18;
     car.add(hood);
+    shootables.push(hood);
 
     const lightGeo = track(new THREE.BoxGeometry(0.32, 0.16, 0.08));
     for (const lx of [-0.72, 0.72]) {
@@ -1021,6 +1085,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       const tl = new THREE.Mesh(lightGeo, tailRedMat);
       tl.position.set(lx, 0.68, 2.21);
       car.add(tl);
+      shootables.push(hl, tl);
     }
 
     const wheelGeo = track(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14));
@@ -1039,18 +1104,33 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       const rim = new THREE.Mesh(rimGeo, darkIronMat);
       rim.position.set(wx, 0.36, wz);
       car.add(rim);
+      shootables.push(wheel, rim);
     }
 
     group.add(car);
-    addColliderBox(vx, 0, 1.55, vz, 2.0, 4.4, yaw);
+    // 2-tier precision hull + cabin colliders and walkable surfaces
+    addColliderBox(vx, baseY, baseY + 0.96, vz, 2.04, 4.46, yaw);
+    addFlatSurface(vx - 1.0, vx + 1.0, vz - 2.2, vz + 2.2, baseY + 0.96, yaw);
+    const cabX = vx + Math.sin(yaw) * 0.22;
+    const cabZ = vz + Math.cos(yaw) * 0.22;
+    addColliderBox(cabX, baseY + 0.94, baseY + 1.56, cabZ, 1.74, 1.98, yaw);
+    addFlatSurface(cabX - 0.87, cabX + 0.87, cabZ - 0.99, cabZ + 0.99, baseY + 1.56, yaw);
   };
 
   buildWreckedCar(-7.2, -16, 0.25, rustedCarMat);
   buildWreckedCar(7.8, -28, -0.38, charredMat);
   buildWreckedCar(-6.5, -66, 0.42, rustedCarMat);
   buildWreckedCar(8.4, -76, -0.22, charredMat);
-  buildWreckedCar(24, -36, 1.45, rustedCarMat);
-  buildWreckedCar(-20, -35, -1.3, charredMat);
+  buildWreckedCar(24, -36, 1.45, rustedCarMat, 0.16);
+  buildWreckedCar(-20, -35, -1.3, charredMat, 0.16);
+  // Additional cars on Overpass, Underpass & Side Plazas
+  buildWreckedCar(-23.5, -50.2, 0.28, charredMat, OVERPASS_Y);
+  buildWreckedCar(6.2, -47.4, -0.35, rustedCarMat, OVERPASS_Y);
+  buildWreckedCar(5.5, -51.5, 0.32, rustedCarMat, 0);
+  buildWreckedCar(10.8, -6.5, 0.45, charredMat, 0);
+  buildWreckedCar(-10.8, -34.5, -0.35, rustedCarMat, 0);
+  buildWreckedCar(-21.5, -61.5, 0.55, charredMat, 0.16);
+  buildWreckedCar(34.0, -61.0, -0.4, rustedCarMat, 0);
 
   // Wrecked City Bus Husk with Window Strip, Mullions, Wheels & Rooftop HVAC Pods
   const busGroup = new THREE.Group();
@@ -1083,6 +1163,10 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     hvac.position.set(0, 2.98, hvacZ);
     busGroup.add(hvac);
     shootables.push(hvac);
+    const hx = -10.5 + Math.sin(0.28) * hvacZ;
+    const hz = -86 + Math.cos(0.28) * hvacZ;
+    addColliderBox(hx, 2.86, 3.12, hz, 1.6, 1.8, 0.28);
+    addFlatSurface(hx - 0.8, hx + 0.8, hz - 0.9, hz + 0.9, 3.12, 0.28);
   }
   const busWheelGeo = track(new THREE.CylinderGeometry(0.48, 0.48, 0.34, 14));
   busWheelGeo.rotateZ(Math.PI / 2);
@@ -1102,21 +1186,40 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   addFlatSurface(-10.5 - 1.35, -10.5 + 1.35, -86 - 4.6, -86 + 4.6, 2.86, 0.28);
 
   // 5. Jersey Barriers with Concertina Barbed Wire Coils & Toppled Traffic Signal
-  const jerseyPositions: Array<[number, number, number, boolean]> = [
-    [-6.2, -6, 0.15, true],
-    [6.2, -6, -0.15, true],
-    [0, -24, 0, true],
-    [0, -38, 0.08, false],
-    [0, -64, -0.08, true],
-    [10, -40, 1.57, false],
-    [-10, -40, 1.57, false],
-    [6.4, -88, 0.2, false],
+  const jerseyPositions: Array<[number, number, number, number, boolean]> = [
+    [-6.2, 0, -6, 0.15, true],
+    [6.2, 0, -6, -0.15, true],
+    [0, 0, -24, 0, true],
+    [0, 0, -38, 0.08, false],
+    [0, 0, -64, -0.08, true],
+    [10, 0, -40, 1.57, false],
+    [-10, 0, -40, 1.57, false],
+    [6.4, 0, -88, 0.2, false],
+    // Additional Jersey barriers covering previously open lanes, overpass & alleys
+    [-7.5, 0, 14.5, 0.3, false],
+    [7.5, 0, 14.5, -0.3, false],
+    [-6.5, 0, -39.5, 0.12, false],
+    [6.5, 0, -34.0, -0.15, false],
+    [-11.5, 0, -93.5, 0.25, false],
+    [11.5, 0, -93.5, -0.25, false],
+    [-21.0, 0, -49.5, 0.2, false],
+    [-17.2, OVERPASS_Y, -46.8, -0.15, false],
+    [-17.2, OVERPASS_Y, -53.2, 0.2, false],
+    [-4.8, OVERPASS_Y, -53.2, 0.12, false],
+    [-19.5, 0.16, 11.0, 0.25, false],
+    [19.5, 0.16, 11.0, -0.25, false],
+    [-42.5, 0.16, -21.0, 0.18, false],
+    [42.5, 0.16, -21.0, -0.18, false],
+    [-42.5, 0.16, -86.0, -0.15, false],
+    [42.5, 0.16, -86.0, 0.15, false],
+    [39.5, 0, -39.0, 0.28, false],
+    [-29.5, 0, -59.5, -0.2, false],
   ];
   const jerseyGeo = track(new THREE.BoxGeometry(3.2, 1.05, 0.72));
   const wireCoilGeo = track(new THREE.TorusGeometry(0.24, 0.025, 6, 12));
-  for (const [jx, jz, ry, hasWire] of jerseyPositions) {
+  for (const [jx, jy, jz, ry, hasWire] of jerseyPositions) {
     const jGroup = new THREE.Group();
-    jGroup.position.set(jx, 0, jz);
+    jGroup.position.set(jx, jy, jz);
     jGroup.rotation.y = ry;
 
     const jb = new THREE.Mesh(jerseyGeo, concreteMat);
@@ -1136,7 +1239,89 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     }
 
     group.add(jGroup);
-    addColliderBox(jx, 0, 1.05, jz, 3.2, 0.72, ry);
+    addColliderBox(jx, jy, jy + 1.05, jz, 3.2, 0.72, ry);
+    addFlatSurface(jx - 1.6, jx + 1.6, jz - 0.36, jz + 0.36, jy + 1.05, ry);
+  }
+
+  // Shipping Containers & Tactical Supply Crate Clusters across open zones
+  const addCargoContainer = (cx: number, cy: number, cz: number, yaw: number, mat: THREE.Material) => {
+    const cont = new THREE.Group();
+    cont.position.set(cx, cy, cz);
+    cont.rotation.y = yaw;
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(2.5, 2.6, 5.8)), mat);
+    body.position.y = 1.3;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const frame = new THREE.Mesh(track(new THREE.BoxGeometry(2.58, 0.14, 5.88)), darkIronMat);
+    frame.position.y = 2.58;
+    cont.add(body, frame);
+    group.add(cont);
+    shootables.push(body, frame);
+    addColliderBox(cx, cy, cy + 2.65, cz, 2.55, 5.9, yaw);
+    addFlatSurface(cx - 1.28, cx + 1.28, cz - 2.95, cz + 2.95, cy + 2.65, yaw);
+  };
+
+  addCargoContainer(-11.8, 0, 5.0, 0.18, rustedCarMat);
+  addCargoContainer(11.8, 0, 5.0, -0.18, busYellowMat);
+  addCargoContainer(-10.8, 0, -64.5, -0.12, busYellowMat);
+  addCargoContainer(11.2, 0, -63.0, 0.18, rustedCarMat);
+  addCargoContainer(-24.5, 0.16, 4.5, 0.22, charredMat);
+  addCargoContainer(24.5, 0.16, 4.5, -0.22, rustedCarMat);
+  addCargoContainer(-42.5, 0, -49.0, 0.08, busYellowMat);
+  addCargoContainer(42.5, 0, -49.0, -0.08, charredMat);
+  addCargoContainer(-39.0, 0.16, -33.0, 1.32, rustedCarMat);
+  addCargoContainer(-25.5, 0.16, -93.5, 1.48, charredMat);
+  addCargoContainer(25.5, 0.16, -93.5, -1.48, busYellowMat);
+
+  const bigCrateGeo = track(new THREE.BoxGeometry(1.55, 1.3, 1.55));
+  const smallCrateGeo = track(new THREE.BoxGeometry(1.05, 0.95, 1.05));
+  const addCrateCluster = (cx: number, cy: number, cz: number, yaw: number) => {
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    cg.rotation.y = yaw;
+    const c1 = new THREE.Mesh(bigCrateGeo, busYellowMat);
+    c1.position.set(-0.45, 0.65, 0);
+    c1.castShadow = true;
+    c1.receiveShadow = true;
+    const c2 = new THREE.Mesh(smallCrateGeo, rustedCarMat);
+    c2.position.set(0.88, 0.475, 0.2);
+    c2.castShadow = true;
+    c2.receiveShadow = true;
+    const c3 = new THREE.Mesh(smallCrateGeo, concreteMat);
+    c3.position.set(-0.35, 1.77, 0);
+    c3.rotation.y = 0.2;
+    c3.castShadow = true;
+    cg.add(c1, c2, c3);
+    group.add(cg);
+    shootables.push(c1, c2, c3);
+    addColliderBox(cx, cy, cy + 1.3, cz, 2.7, 1.65, yaw);
+    addFlatSurface(cx - 1.35, cx + 1.35, cz - 0.82, cz + 0.82, cy + 1.3, yaw);
+    const topX = cx - Math.cos(yaw) * 0.35;
+    const topZ = cz + Math.sin(yaw) * 0.35;
+    addColliderBox(topX, cy + 1.3, cy + 2.25, topZ, 1.05, 1.05, yaw + 0.2);
+    addFlatSurface(topX - 0.52, topX + 0.52, topZ - 0.52, topZ + 0.52, cy + 2.25, yaw + 0.2);
+  };
+
+  for (const [cx, cy, cz, yaw] of [
+    [-11.2, 0, -29.0, 0.2],
+    [11.2, 0, -21.0, -0.25],
+    [-6.2, 0, -76.5, 0.3],
+    [6.2, 0, -83.5, -0.25],
+    [-7.5, 0, -47.2, -0.18],
+    [11.8, OVERPASS_Y, -52.5, 0.25],
+    [-30.5, OVERPASS_Y, -51.8, 0.15],
+    [-36.5, 0.16, 11.5, 0.35],
+    [36.5, 0.16, 11.5, -0.35],
+    [-42.5, 0.16, -8.0, 0.1],
+    [42.5, 0.16, -8.0, -0.1],
+    [-42.5, 0.16, -72.0, 0.15],
+    [42.5, 0.16, -72.0, -0.15],
+    [22.5, 0.16, -61.5, 0.4],
+    [-20.5, 0, -41.0, -0.3],
+    [-38.5, 0.16, -94.0, 0.25],
+    [38.5, 0.16, -94.0, -0.25],
+  ] as const) {
+    addCrateCluster(cx, cy, cz, yaw);
   }
 
   // Downed Traffic Signal near mid-avenue curb (-13.5, -39)
@@ -1151,7 +1336,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   shootables.push(tPole, tHead);
   addColliderBox(-13.8, 0, 0.65, -39.5, 4.4, 0.5, 0.55);
 
-  // Instanced Sandbag Checkpoints, Burnt Drums & Brick Rubble Mounds
+  // Instanced Sandbag Checkpoints, Burnt Drums & Brick Rubble Mounds (with precise colliders!)
   const rubbleData: Array<[number, number, number, number]> = [];
   for (let i = 0; i < 52; i++) {
     const angle = i * 2.399;
@@ -1159,6 +1344,13 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     const rx = THREE.MathUtils.clamp(Math.cos(angle) * radius, -42, 42);
     const rz = THREE.MathUtils.clamp(-42 + Math.sin(angle) * 44, -92, 6);
     if (Math.abs(rx) < 4.5 && rz > -8) continue;
+    // Skip building interiors & spawn points
+    if (Math.abs(Math.abs(rx) - 30) < 9.5 && (Math.abs(rz + 14) < 11.5 || Math.abs(rz + 78) < 11.5)) {
+      continue;
+    }
+    if (Math.hypot(rx - 32, rz + 34) < 3.5 || Math.hypot(rx - 0, rz - 11) < 3.5 || Math.hypot(rx - 0, rz + 91) < 3.5) {
+      continue;
+    }
     rubbleData.push([rx, 0.22 + (i % 3) * 0.12, rz, angle]);
   }
   const rubbleGeo = track(new THREE.BoxGeometry(0.95, 0.45, 0.7));
@@ -1168,13 +1360,18 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   const dummy = new THREE.Object3D();
   const rColor = new THREE.Color();
   rubbleData.forEach(([x, y, z, rot], idx) => {
+    const sx = 0.85 + (idx % 4) * 0.15;
+    const sy = 0.85 + (idx % 3) * 0.15;
+    const sz = 0.9 + (idx % 3) * 0.15;
     dummy.position.set(x, y, z);
     dummy.rotation.set((idx % 2) * 0.12, rot, ((idx + 1) % 2) * 0.08);
-    dummy.scale.set(0.85 + (idx % 4) * 0.15, 0.85 + (idx % 3) * 0.15, 0.9 + (idx % 3) * 0.15);
+    dummy.scale.set(sx, sy, sz);
     dummy.updateMatrix();
     rubbleInst.setMatrixAt(idx, dummy.matrix);
     rColor.setHex(idx % 3 === 0 ? 0x7d725c : idx % 3 === 1 ? 0x69645e : 0x764c40);
     rubbleInst.setColorAt(idx, rColor);
+    const maxY = y + 0.225 * sy;
+    addColliderBox(x, 0, maxY, z, 0.95 * sx, 0.7 * sz, rot);
   });
   rubbleInst.instanceMatrix.needsUpdate = true;
   if (rubbleInst.instanceColor) rubbleInst.instanceColor.needsUpdate = true;
@@ -1201,7 +1398,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     addColliderBox(dx, 0, 0.95, dz, 0.68, 0.68, undefined, 0.34);
   }
 
-  // Stacked Sandbag Bunkers along Avenue Flanks & Overpass Deck
+  // Stacked Sandbag Bunkers along Avenue Flanks, Underpass & Overpass Deck
   const sandGeo = track(new THREE.BoxGeometry(0.78, 0.28, 0.44));
   const sandPos: Array<[number, number, number, number]> = [];
   for (const [sx, sy, sz, rot] of [
@@ -1209,6 +1406,11 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
     [9.2, 0, -22, -0.3],
     [-11.5, OVERPASS_Y, -49.5, 0.1],
     [1.5, OVERPASS_Y, -50.2, -0.15],
+    [15.2, OVERPASS_Y, -47.8, 0.35],
+    [9.8, 0, -46.5, -0.25],
+    [22.5, 0.16, -29.0, 0.2],
+    [-4.8, 0, -95.2, 0.15],
+    [4.8, 0, -95.2, -0.15],
   ] as const) {
     for (let r = 0; r < 3; r++) {
       for (let c = -1; c <= 1; c++) {
@@ -1222,6 +1424,7 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
       }
     }
     addColliderBox(sx, sy, sy + 0.85, sz, 2.35, 0.46, rot);
+    addFlatSurface(sx - 1.18, sx + 1.18, sz - 0.23, sz + 0.23, sy + 0.85, rot);
   }
   const sandInst = new THREE.InstancedMesh(sandGeo, sandbagMat, sandPos.length);
   sandInst.castShadow = true;

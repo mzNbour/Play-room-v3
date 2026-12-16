@@ -1,4 +1,4 @@
-import { Crown, RotateCcw, Skull, Trophy } from 'lucide-react';
+import { Crown, HeartPulse, RotateCcw, ShieldCheck, Skull, Trophy } from 'lucide-react';
 import { useRef } from 'react';
 import type { HudControlId, HudControlPlacement, HudLayoutMap } from '../game/hudLayout';
 import type { HudSnapshot, MinimapFrameData, WeaponId } from '../game/types';
@@ -33,6 +33,7 @@ interface HUDProps {
   onMobileCrouch: () => void;
   onMobileReload: () => void;
   onToggleFireMode?: () => void;
+  onUseMedkit?: () => void;
   onRematch?: () => void;
   onReturnToArmory?: () => void;
   onLeaveRoom?: () => void;
@@ -69,6 +70,7 @@ export function HUD({
   onMobileCrouch,
   onMobileReload,
   onToggleFireMode,
+  onUseMedkit,
   onRematch,
   onReturnToArmory,
   onLeaveRoom,
@@ -111,6 +113,10 @@ export function HUD({
 
   const weaponBarPlacement = hudLayout.weaponBar;
   const tacticalSpec = TACTICALS[hud.equippedTactical];
+  const canUseMedkit =
+    hud.alive &&
+    hud.medkits > 0 &&
+    (hud.hp < 100 || hud.shield < hud.maxShield);
 
   const showCrosshair =
     hud.alive &&
@@ -258,6 +264,21 @@ export function HUD({
         </div>
       )}
 
+      {/* Invulnerability Mode Countdown Banner */}
+      {hud.alive && hud.invulnerableRemaining > 0 && !editingLayout && (
+        <div className="pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-[19]">
+          <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-300/75 rounded-lg px-3.5 py-1.5 shadow-lg backdrop-blur-xs">
+            <ShieldCheck className="w-4 h-4 text-amber-300 animate-pulse" />
+            <span className="text-xs font-extrabold tracking-wider text-amber-200">
+              無敵モード
+            </span>
+            <span className="font-display text-sm font-black font-mono-tabular text-white">
+              {hud.invulnerableRemaining.toFixed(1)}s
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Top-Left Circular Tactical Minimap */}
       {!editingLayout && (
         <div className="pointer-events-none fixed top-3 left-3 sm:top-4 sm:left-4 z-10">
@@ -265,9 +286,48 @@ export function HUD({
         </div>
       )}
 
-      {/* Desktop Bottom-Left Shield + HP Bar */}
+      {/* Desktop Bottom-Left Medkit + Shield + HP Bar */}
       {!mobileControlsEnabled && (
         <div className="pointer-events-none fixed z-10 bottom-5 left-5 flex flex-col gap-2">
+          <div
+            className={`bg-zinc-950/85 border rounded-lg px-3 py-2 min-w-[178px] ${
+              hud.medkitHealTimeRemaining > 0
+                ? 'border-emerald-400/70'
+                : canUseMedkit
+                  ? 'border-emerald-400/35'
+                  : 'border-white/12'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+              <div className="flex items-center gap-1.5 text-emerald-300">
+                <HeartPulse className="w-3.5 h-3.5" />
+                <span>救急キット</span>
+              </div>
+              <div className="flex items-center gap-1.5 font-mono-tabular">
+                <span className="px-1 py-0.5 rounded bg-white/10 text-[9px] text-amber-300">H</span>
+                <span className={hud.medkits > 0 ? 'text-white font-extrabold' : 'text-zinc-500'}>
+                  ×{hud.medkits}
+                </span>
+              </div>
+            </div>
+            {hud.medkitHealTimeRemaining > 0 && (
+              <div className="mt-1.5">
+                <div className="flex items-center justify-between text-[9px] font-mono-tabular text-emerald-300">
+                  <span>回復中 (超過分→SHIELD)</span>
+                  <span>{hud.medkitHealTimeRemaining.toFixed(1)}s</span>
+                </div>
+                <div className="mt-0.5 h-1 w-full bg-white/10 rounded-sm overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 transition-all duration-100"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, (hud.medkitHealTimeRemaining / 20) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="bg-zinc-950/85 border border-white/12 rounded-lg px-3.5 py-2.5 min-w-[178px]">
             <div className="flex items-center justify-between text-[10px] font-mono-tabular font-bold text-cyan-300">
               <span>SHIELD</span>
@@ -563,6 +623,10 @@ export function HUD({
           fireMode={hud.fireMode}
           canToggleFireMode={spec.availableFireModes.length > 1}
           onToggleFireMode={onToggleFireMode}
+          medkits={hud.medkits}
+          medkitHealTimeRemaining={hud.medkitHealTimeRemaining}
+          canUseMedkit={canUseMedkit}
+          onUseMedkit={onUseMedkit}
           onOpenArmory={onReturnToArmory}
         />
       )}
@@ -571,6 +635,22 @@ export function HUD({
       {mobileControlsEnabled && (
         <>
           <div className="pointer-events-none fixed bottom-2.5 left-3 z-[15] flex flex-col items-start gap-1">
+            {hud.medkitHealTimeRemaining > 0 && (
+              <div className="bg-zinc-950/85 border border-emerald-400/70 rounded px-2 py-1 min-w-[92px] shadow-lg">
+                <div className="flex items-center justify-between text-[9px] font-mono-tabular font-bold text-emerald-300 leading-none">
+                  <span>回復</span>
+                  <span>{hud.medkitHealTimeRemaining.toFixed(1)}s</span>
+                </div>
+                <div className="mt-1 h-1 w-full bg-white/15 rounded-xs overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 transition-all duration-100"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, (hud.medkitHealTimeRemaining / 20) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
             <div className="bg-zinc-950/80 border border-sky-400/45 rounded px-2 py-1 min-w-[84px] shadow-lg">
               <div className="flex items-center justify-between text-[9px] font-mono-tabular font-extrabold text-cyan-300 leading-none">
                 <span>SHD</span>

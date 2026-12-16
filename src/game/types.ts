@@ -11,7 +11,13 @@ export type WeaponId =
   | 'uzi'
   | 'tommy'
   | 'm9'
-  | 'p90';
+  | 'p90'
+  | 'svd'
+  | 'm700'
+  | 'psg1'
+  | 'mossberg500'
+  | 'ithaca37'
+  | 'benelli_m4';
 
 export type FireMode = 'auto' | 'semi' | 'bolt' | 'pump';
 
@@ -178,8 +184,6 @@ export interface ArticulatedWeapon {
 export type StageId =
   | 'factory'
   | 'urban'
-  | 'flat'
-  | 'abandoned_factory'
   | 'ruined_city'
   | 'military_base'
   | 'shinjuku_ruins'
@@ -217,7 +221,9 @@ export interface PlayerMatchState {
   deaths: number;
   hp: number;
   shield: number;
+  medkits: number;
   alive: boolean;
+  invulnerable: boolean;
   inArmory: boolean;
   weaponId: WeaponId;
   suppressed: boolean;
@@ -228,6 +234,14 @@ export interface PlayerMatchState {
   z: number;
   yaw: number;
   pitch: number;
+}
+
+export interface MedkitDrop {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  count: number;
 }
 
 export interface KillFeedEntry {
@@ -254,6 +268,7 @@ export interface RoomSnapshot {
   maxPlayers: number;
   scoreLimit: number;
   players: PlayerMatchState[];
+  medkitDrops: MedkitDrop[];
   killFeed: KillFeedEntry[];
   winnerId: string | null;
   winnerName: string | null;
@@ -355,6 +370,10 @@ export interface HudSnapshot {
   hp: number;
   shield: number;
   maxShield: number;
+  medkits: number;
+  medkitHealRemaining: number;
+  medkitHealTimeRemaining: number;
+  invulnerableRemaining: number;
   alive: boolean;
   respawnRemaining: number;
   killedBy: string | null;

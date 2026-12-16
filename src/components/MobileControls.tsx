@@ -3,6 +3,7 @@ import {
   ChevronsDown,
   ChevronsUp,
   Crosshair,
+  HeartPulse,
   Move,
   RotateCcw,
   RotateCw,
@@ -46,6 +47,10 @@ interface MobileControlsProps {
   onCrouch?: () => void;
   onReload: () => void;
   onToggleFireMode?: () => void;
+  medkits?: number;
+  medkitHealTimeRemaining?: number;
+  canUseMedkit?: boolean;
+  onUseMedkit?: () => void;
   onOpenArmory: () => void;
 }
 
@@ -82,6 +87,10 @@ export function MobileControls({
   onCrouch,
   onReload,
   onToggleFireMode,
+  medkits = 0,
+  medkitHealTimeRemaining = 0,
+  canUseMedkit = false,
+  onUseMedkit,
   onOpenArmory,
 }: MobileControlsProps) {
   const [knobPos, setKnobPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -752,6 +761,32 @@ export function MobileControls({
             <RotateCw className="w-4 h-4 pointer-events-none text-slate-100" />
             {editingLayout && <span className="text-[8px] pointer-events-none">RELOAD</span>}
           </button>
+
+          {/* Medkit */}
+          {onUseMedkit && (
+            <button
+              type="button"
+              aria-label="救急キット"
+              style={placementStyle('medkit')}
+              className={`pointer-events-auto touch-none select-none fixed z-[16] w-[46px] h-[46px] rounded-full border text-[10px] font-bold flex flex-col items-center justify-center shadow-lg ${
+                medkitHealTimeRemaining > 0
+                  ? 'bg-emerald-500/85 border-emerald-200 text-slate-950'
+                  : canUseMedkit
+                    ? 'bg-emerald-600/80 border-emerald-300/70 text-white active:bg-emerald-400'
+                    : 'bg-zinc-900/65 border-white/20 text-slate-400'
+              } ${editHighlight('medkit')}`}
+              {...(editingLayout ? makeDragHandlers('medkit') : makeTapHandlers(onUseMedkit))}
+            >
+              <HeartPulse className="w-4 h-4 pointer-events-none" />
+              <span className="text-[8px] font-mono-tabular leading-none mt-0.5 pointer-events-none">
+                {editingLayout
+                  ? 'MED'
+                  : medkitHealTimeRemaining > 0
+                    ? `${Math.ceil(medkitHealTimeRemaining)}s`
+                    : `×${medkits}`}
+              </span>
+            </button>
+          )}
         </>
       )}
 

@@ -8,13 +8,12 @@ import {
   buildStockAttachment,
 } from './attachments';
 import { ballisticAudio } from './audio';
-import { createAbandonedFactoryStage } from './abandonedFactoryStage';
 import { createFactoryStage } from './factoryStage';
 import { createGunMaterialLibrary, type GunMaterialLibrary } from './materials';
 import { createMilitaryBaseStage } from './militaryBaseStage';
 import { createMountainStage } from './mountainStage';
-import { createFlatRangeStage, type RangeStage } from './rangeStage';
-import type { HitFeedbackEvent, MultiplayerClient, RemoteShotEvent } from './network';
+import type { RangeStage } from './rangeStage';
+import type { CompactPose, HitFeedbackEvent, MultiplayerClient, RemoteShotEvent } from './network';
 import { RemotePlayerAvatar, type TeamRelation } from './remotePlayer';
 import { createRuinedCityStage } from './ruinedCityStage';
 import { createShinjukuStage } from './shinjukuStage';
@@ -28,6 +27,7 @@ import type {
   HitmarkerSnapshot,
   HudSnapshot,
   MagId,
+  MedkitDrop,
   MinimapFrameData,
   MuzzleId,
   OpticId,
@@ -186,10 +186,8 @@ const GRAVITY_DOWN = 42.0;
 const PLAYER_RADIUS = 0.38;
 
 const ARMORY_BG = 0x130f1e;
-const RANGE_BG = 0x1b222c;
 const FACTORY_BG = 0x161a22;
 const URBAN_BG = 0x8ea8c3;
-const ABANDONED_FACTORY_BG = 0x2c333c;
 const RUINED_CITY_BG = 0x8b8478;
 const MILITARY_BASE_BG = 0x8aa8c4;
 const SHINJUKU_RUINS_BG = 0x7bc7f2;
@@ -213,7 +211,12 @@ function getArmoryFraming(id: WeaponId): { dist: number; offsetZ: number; offset
     case 'stg44':
       return { dist: 0.84, offsetZ: 0.1, offsetY: 0.01 };
     case 'm870':
+    case 'benelli_m4':
       return { dist: 0.9, offsetZ: 0.1, offsetY: 0.01 };
+    case 'mossberg500':
+      return { dist: 0.9, offsetZ: 0.1, offsetY: 0.01 };
+    case 'ithaca37':
+      return { dist: 0.88, offsetZ: 0.09, offsetY: 0.01 };
     case 'm11a1':
       return { dist: 0.56, offsetZ: -0.02, offsetY: 0.02 };
     case 'uzi':
@@ -224,6 +227,12 @@ function getArmoryFraming(id: WeaponId): { dist: number; offsetZ: number; offset
       return { dist: 0.64, offsetZ: 0.0, offsetY: 0.02 };
     case 'kar98k':
       return { dist: 0.92, offsetZ: 0.11, offsetY: 0.01 };
+    case 'svd':
+      return { dist: 0.96, offsetZ: 0.1, offsetY: 0.01 };
+    case 'm700':
+      return { dist: 0.94, offsetZ: 0.1, offsetY: 0.01 };
+    case 'psg1':
+      return { dist: 0.95, offsetZ: 0.1, offsetY: 0.01 };
     case 'glock17':
     case 'm9':
       return { dist: 0.48, offsetZ: 0.0, offsetY: 0.025 };
@@ -452,6 +461,12 @@ export class FPSEngine {
   private localShield = 50;
   private localMaxShield = 50;
   private localAlive = true;
+  private localMedkits = 3;
+  private localMedkitHealRemaining = 0;
+  private localMedkitHealTimeLeft = 0;
+  private localInvulnUntilMs = 0;
+  private medkitDropsGroup = new THREE.Group();
+  private medkitDropMeshes = new Map<string, { group: THREE.Group; baseY: number; phase: number }>();
   private respawnAtMs = 0;
   private killedBy: string | null = null;
   private hitmarker: HitmarkerSnapshot | null = null;
@@ -460,6 +475,8 @@ export class FPSEngine {
   private nextDamagePopupId = 0;
   private lastTargetHitWorldPos = new Map<string, { pos: THREE.Vector3; time: number }>();
   private lastPoseEmit = 0;
+  private lastPoseSig = '';
+  private lastSnapshotHudSig = '';
 
   // Loop
   private clock = new THREE.Clock();
@@ -510,7 +527,7 @@ export class FPSEngine {
     // 3. Scene & Camera (ALWAYS use YXZ rotation order for FPS)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(ARMORY_BG);
-    this.rangeFog = new THREE.FogExp2(RANGE_BG, 0.0082);
+    this.rangeFog = new THREE.FogExp2(FACTORY_BG, 0.006);
     this.scene.fog = null;
 
     const aspect =
@@ -566,8 +583,6 @@ export class FPSEngine {
     this.stages = {
       factory: createFactoryStage(maxAniso),
       urban: createUrbanStage(maxAniso),
-      flat: createFlatRangeStage(maxAniso),
-      abandoned_factory: createAbandonedFactoryStage(maxAniso),
       ruined_city: createRuinedCityStage(maxAniso),
       military_base: createMilitaryBaseStage(maxAniso),
       shinjuku_ruins: createShinjukuStage(maxAniso),
@@ -604,6 +619,8 @@ export class FPSEngine {
 
     this.remotePlayersGroup.visible = false;
     this.scene.add(this.remotePlayersGroup);
+    this.medkitDropsGroup.visible = false;
+    this.scene.add(this.medkitDropsGroup);
 
     // 8. Build all detailed weapons
     for (const id of WEAPON_ORDER) {
@@ -836,6 +853,142 @@ export class FPSEngine {
     this.onArmorySlotSelect = cb;
   }
 
+  private clearMedkitDrops(): void {
+    for (const item of this.medkitDropMeshes.values()) {
+      this.medkitDropsGroup.remove(item.group);
+      item.group.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.geometry.dispose();
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) mat?.dispose();
+        }
+      });
+    }
+    this.medkitDropMeshes.clear();
+  }
+
+  private createMedkitDropMesh(count: number): THREE.Group {
+    const group = new THREE.Group();
+    const caseMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.35,
+      metalness: 0.1,
+      emissive: new THREE.Color(0x10b981),
+      emissiveIntensity: 0.28,
+    });
+    const crossMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      roughness: 0.3,
+      metalness: 0.05,
+      emissive: new THREE.Color(0xdc2626),
+      emissiveIntensity: 0.45,
+    });
+    const latchMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.5,
+      metalness: 0.6,
+    });
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.26), caseMat);
+    box.position.y = 0.24;
+    group.add(box);
+
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.05), crossMat);
+    crossH.position.set(0, 0.315, 0);
+    group.add(crossH);
+
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.16), crossMat);
+    crossV.position.set(0, 0.315, 0);
+    group.add(crossV);
+
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.03), latchMat);
+    handle.position.set(0, 0.24, 0.145);
+    group.add(handle);
+
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.34, 24), haloMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    group.add(ring);
+
+    if (count > 1) {
+      const box2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.22), caseMat);
+      box2.position.set(0.04, 0.38, -0.02);
+      box2.rotation.y = 0.24;
+      group.add(box2);
+    }
+
+    return group;
+  }
+
+  private syncMedkitDrops(drops: MedkitDrop[]): void {
+    const activeIds = new Set<string>();
+    for (const drop of drops) {
+      activeIds.add(drop.id);
+      const existing = this.medkitDropMeshes.get(drop.id);
+      if (existing) {
+        existing.baseY = drop.y;
+        existing.group.position.set(drop.x, drop.y, drop.z);
+      } else {
+        const group = this.createMedkitDropMesh(drop.count);
+        group.position.set(drop.x, drop.y, drop.z);
+        this.medkitDropsGroup.add(group);
+        this.medkitDropMeshes.set(drop.id, {
+          group,
+          baseY: drop.y,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+    for (const [id, item] of this.medkitDropMeshes.entries()) {
+      if (!activeIds.has(id)) {
+        this.medkitDropsGroup.remove(item.group);
+        item.group.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            mesh.geometry.dispose();
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) mat?.dispose();
+          }
+        });
+        this.medkitDropMeshes.delete(id);
+      }
+    }
+  }
+
+  public startLocalInvulnerability(durationMs = 7000): void {
+    this.localInvulnUntilMs = Date.now() + durationMs;
+    this.emitHud(true);
+  }
+
+  public handleMedkitPickupNotification(_count: number, totalMedkits: number): void {
+    this.localMedkits = totalMedkits;
+    ballisticAudio.playMedkitPickup();
+    this.emitHud(true);
+  }
+
+  public useMedkit(): void {
+    if (this.viewMode !== 'fps' || !this.isCombatAllowed() || !this.localAlive) return;
+    if (this.localMedkits <= 0) return;
+    if (this.localHp >= 100 && this.localShield >= this.localMaxShield) return;
+
+    this.localMedkits = Math.max(0, this.localMedkits - 1);
+    this.localMedkitHealRemaining += 100;
+    this.localMedkitHealTimeLeft = 20;
+    ballisticAudio.playMedkitUse();
+    if (this.mpClient) {
+      this.mpClient.sendUseMedkit();
+    }
+    this.emitHud(true);
+  }
+
   private clearRemoteAvatars(): void {
     for (const avatar of this.remoteAvatars.values()) {
       this.remotePlayersGroup.remove(avatar.root);
@@ -854,11 +1007,18 @@ export class FPSEngine {
   public setMultiplayerClient(client: MultiplayerClient | null): void {
     this.mpClient = client;
     this.clearRemoteAvatars();
+    this.clearMedkitDrops();
     this.roomSnapshot = client?.getSnapshot() ?? null;
+    this.lastSnapshotHudSig = '';
+    this.lastPoseSig = '';
     this.localHp = 100;
     this.localShield = 50;
     this.localMaxShield = 50;
     this.localAlive = true;
+    this.localMedkits = 3;
+    this.localMedkitHealRemaining = 0;
+    this.localMedkitHealTimeLeft = 0;
+    this.localInvulnUntilMs = 0;
     this.respawnAtMs = 0;
     this.killedBy = null;
     this.hitmarker = null;
@@ -892,11 +1052,25 @@ export class FPSEngine {
     return p.team === localTeam ? 'ally' : 'enemy';
   }
 
+  public applyRemotePoses(poses: CompactPose[]): void {
+    if (!this.roomSnapshot) return;
+    for (let i = 0; i < poses.length; i++) {
+      const p = poses[i];
+      if (p.id === this.roomSnapshot.localPlayerId) continue;
+      const avatar = this.remoteAvatars.get(p.id);
+      if (avatar) {
+        avatar.applyPose(p);
+      }
+    }
+  }
+
   public applyRoomSnapshot(snapshot: RoomSnapshot | null): void {
     this.roomSnapshot = snapshot;
     this.syncTargetsVisibility();
     if (!snapshot) {
+      this.lastSnapshotHudSig = '';
       this.clearRemoteAvatars();
+      this.clearMedkitDrops();
       this.emitHud(true);
       return;
     }
@@ -904,6 +1078,8 @@ export class FPSEngine {
     if (snapshot.stageId !== this.stageId) {
       this.setStage(snapshot.stageId);
     }
+
+    this.syncMedkitDrops(snapshot.medkitDrops ?? []);
 
     const localPlayer = snapshot.players.find((pl) => pl.id === snapshot.localPlayerId);
     const localTeam = localPlayer?.team ?? null;
@@ -918,6 +1094,20 @@ export class FPSEngine {
         this.localHp = p.hp;
         this.localShield = nextShield;
         this.localAlive = p.alive;
+        if (typeof p.medkits === 'number') {
+          this.localMedkits = p.medkits;
+        }
+        if (p.hp >= 100 && nextShield >= this.localMaxShield) {
+          this.localMedkitHealRemaining = 0;
+          this.localMedkitHealTimeLeft = 0;
+        }
+        if (!p.alive) {
+          this.localMedkitHealRemaining = 0;
+          this.localMedkitHealTimeLeft = 0;
+          this.localInvulnUntilMs = 0;
+        } else if (p.invulnerable && this.localInvulnUntilMs <= Date.now()) {
+          this.localInvulnUntilMs = Date.now() + 7000;
+        }
 
         if (
           !wasDead &&
@@ -961,7 +1151,19 @@ export class FPSEngine {
       this.controls.unlock();
     }
 
-    this.emitHud(true);
+    const playerSig = snapshot.players
+      .map(
+        (p) =>
+          `${p.id}:${p.name}:${p.team ?? ''}:${p.kills}:${p.deaths}:${p.hp}:${p.shield ?? 0}:${p.medkits ?? 0}:${p.invulnerable ? 1 : 0}:${p.alive ? 1 : 0}:${p.inArmory ? 1 : 0}`
+      )
+      .join('|');
+    const feedSig = snapshot.killFeed.map((k) => k.id).join(',');
+    const dropSig = (snapshot.medkitDrops ?? []).map((d) => `${d.id}:${d.count}`).join(',');
+    const hudSig = `${snapshot.stageId}|${snapshot.transport}|${snapshot.winnerId ?? ''}|${snapshot.teamScores.red}:${snapshot.teamScores.blue}|${feedSig}|${dropSig}|${playerSig}`;
+    if (hudSig !== this.lastSnapshotHudSig) {
+      this.lastSnapshotHudSig = hudSig;
+      this.emitHud(true);
+    }
   }
 
   private refillEquippedAmmo(): void {
@@ -997,6 +1199,8 @@ export class FPSEngine {
     this.localHp = 100;
     this.localShield = 50;
     this.localAlive = true;
+    this.localMedkitHealRemaining = 0;
+    this.localMedkitHealTimeLeft = 0;
     this.respawnAtMs = 0;
     this.killedBy = null;
     this.damageFlashAlpha = 0;
@@ -1108,6 +1312,9 @@ export class FPSEngine {
     this.localHp = 0;
     this.localShield = 0;
     this.localAlive = false;
+    this.localMedkitHealRemaining = 0;
+    this.localMedkitHealTimeLeft = 0;
+    this.localInvulnUntilMs = 0;
     this.killedBy = killerName;
     this.respawnAtMs = respawnAtMs;
     this.damageFlashAlpha = Math.max(this.damageFlashAlpha, 0.85);
@@ -1197,17 +1404,13 @@ export class FPSEngine {
         ? FACTORY_BG
         : stageId === 'urban'
           ? URBAN_BG
-          : stageId === 'abandoned_factory'
-            ? ABANDONED_FACTORY_BG
-            : stageId === 'ruined_city'
-              ? RUINED_CITY_BG
-              : stageId === 'military_base'
-                ? MILITARY_BASE_BG
-                : stageId === 'shinjuku_ruins'
-                  ? SHINJUKU_RUINS_BG
-                  : stageId === 'mountain'
-                    ? MOUNTAIN_BG
-                    : RANGE_BG;
+          : stageId === 'ruined_city'
+            ? RUINED_CITY_BG
+            : stageId === 'military_base'
+              ? MILITARY_BASE_BG
+              : stageId === 'shinjuku_ruins'
+                ? SHINJUKU_RUINS_BG
+                : MOUNTAIN_BG;
     this.scene.background = new THREE.Color(bgHex);
     this.rangeFog.color.setHex(bgHex);
     this.rangeFog.density =
@@ -1215,17 +1418,13 @@ export class FPSEngine {
         ? 0.006
         : stageId === 'urban'
           ? 0.0052
-          : stageId === 'abandoned_factory'
-            ? 0.0046
-            : stageId === 'ruined_city'
-              ? 0.0044
-              : stageId === 'military_base'
-                ? 0.0038
-                : stageId === 'shinjuku_ruins'
-                  ? 0.0026
-                  : stageId === 'mountain'
-                    ? 0.0028
-                    : 0.0082;
+          : stageId === 'ruined_city'
+            ? 0.0044
+            : stageId === 'military_base'
+              ? 0.0038
+              : stageId === 'shinjuku_ruins'
+                ? 0.0026
+                : 0.0028;
     this.scene.fog = this.rangeFog;
 
     // Realistic per-stage natural lighting
@@ -1279,17 +1478,7 @@ export class FPSEngine {
       this.rimLight.color.setHex(0xb9d1e8);
       this.rimLight.intensity = 0.46;
       this.rimLight.position.set(-26, 20, -30);
-    } else if (stageId === 'abandoned_factory') {
-      this.hemiLight.color.setHex(0x9eb2c4);
-      this.hemiLight.groundColor.setHex(0x363b40);
-      this.hemiLight.intensity = 0.8;
-      this.sunLight.color.setHex(0xe5edf5);
-      this.sunLight.intensity = 1.9;
-      this.sunLight.position.set(20, 48, 12);
-      this.rimLight.color.setHex(0x7d92a8);
-      this.rimLight.intensity = 0.45;
-      this.rimLight.position.set(-18, 14, -22);
-    } else if (stageId === 'factory') {
+    } else {
       this.hemiLight.color.setHex(0xc7d6e6);
       this.hemiLight.groundColor.setHex(0x343840);
       this.hemiLight.intensity = 0.78;
@@ -1299,16 +1488,6 @@ export class FPSEngine {
       this.rimLight.color.setHex(0x9ab4cc);
       this.rimLight.intensity = 0.48;
       this.rimLight.position.set(-16, 12, -20);
-    } else {
-      this.hemiLight.color.setHex(0xdbeafe);
-      this.hemiLight.groundColor.setHex(0x3e444c);
-      this.hemiLight.intensity = 0.82;
-      this.sunLight.color.setHex(0xfff4e6);
-      this.sunLight.intensity = 2.35;
-      this.sunLight.position.set(28, 56, 12);
-      this.rimLight.color.setHex(0xa5bfd8);
-      this.rimLight.intensity = 0.45;
-      this.rimLight.position.set(-14, 10, -20);
     }
   }
 
@@ -1454,6 +1633,7 @@ export class FPSEngine {
     }
 
     if (e.code === 'KeyR') this.startReload();
+    else if (e.code === 'KeyH' && !e.repeat) this.useMedkit();
     else if (e.code === 'KeyB') this.toggleFireMode();
     else if (e.code === 'KeyF') {
       if (this.viewMode === 'fps') {
@@ -2084,6 +2264,7 @@ export class FPSEngine {
       this.weaponPivot.remove(currentModel.root);
       this.showcasePivot.add(currentModel.root);
       this.remotePlayersGroup.visible = false;
+      this.medkitDropsGroup.visible = false;
       currentModel.root.visible = true;
       this.enterArmorySceneSetup();
     } else {
@@ -2093,6 +2274,7 @@ export class FPSEngine {
       this.showcasePivot.remove(currentModel.root);
       this.showcasePivot.visible = false;
       this.remotePlayersGroup.visible = true;
+      this.medkitDropsGroup.visible = true;
       this.weaponPivot.add(currentModel.root);
       currentModel.root.position.set(0, 0, 0);
       currentModel.root.rotation.set(0, 0, 0);
@@ -2443,7 +2625,7 @@ export class FPSEngine {
     _camEuler.z = this.cameraRoll;
     this.camera.quaternion.setFromEuler(_camEuler);
 
-    if (this.currentWeaponId === 'kar98k') {
+    if (this.currentWeaponId === 'kar98k' || this.currentWeaponId === 'm700') {
       if (state.ammo > 0) {
         this.boltCycleTimer = spec.boltCycleTime;
         this.boltShellEjected = false;
@@ -2479,7 +2661,14 @@ export class FPSEngine {
     this.muzzleFlashGroup.position.copy(_vecA);
     this.muzzleFlashGroup.rotation.z = Math.random() * Math.PI * 2;
     const baseScale =
-      this.currentWeaponId === 'kar98k' || this.currentWeaponId === 'm870'
+      this.currentWeaponId === 'kar98k' ||
+      this.currentWeaponId === 'svd' ||
+      this.currentWeaponId === 'm700' ||
+      this.currentWeaponId === 'psg1' ||
+      this.currentWeaponId === 'm870' ||
+      this.currentWeaponId === 'mossberg500' ||
+      this.currentWeaponId === 'ithaca37' ||
+      this.currentWeaponId === 'benelli_m4'
         ? 1.35
         : this.currentWeaponId === 'glock17' || this.currentWeaponId === 'm9'
           ? 0.72
@@ -2569,6 +2758,7 @@ export class FPSEngine {
     const remoteHitMeshes: THREE.Object3D[] = [];
     for (const [pid, avatar] of this.remoteAvatars.entries()) {
       if (avatar.root.visible && !this.isTeammate(pid)) {
+        avatar.root.updateMatrixWorld(true);
         remoteHitMeshes.push(...avatar.hitMeshes);
       }
     }
@@ -2738,7 +2928,12 @@ export class FPSEngine {
     }
   }
 
-  private getSupportY(x: number, z: number, maxReachY: number): number {
+  private getSupportY(
+    x: number,
+    z: number,
+    maxReachY: number,
+    minStandCheckY?: number
+  ): number {
     let supportY = 0;
     for (const s of this.rangeStage.surfaces) {
       if (s.yaw) {
@@ -2770,6 +2965,20 @@ export class FPSEngine {
         }
       }
     }
+
+    for (const box of this.rangeStage.colliders) {
+      if (box.maxY > maxReachY || box.maxY <= supportY) continue;
+      if (minStandCheckY !== undefined && minStandCheckY + 0.38 < box.maxY) continue;
+      if (box.radius !== undefined) {
+        if (box.radius < 0.24) continue;
+      } else if (box.maxX - box.minX < 0.34 || box.maxZ - box.minZ < 0.34) {
+        continue;
+      }
+      if (this.isPointNearCollider2D(x, z, 0.18, box)) {
+        supportY = box.maxY;
+      }
+    }
+
     return supportY;
   }
 
@@ -3050,18 +3259,22 @@ export class FPSEngine {
     const moveX = this.playerVel.x * dt;
     const moveZ = this.playerVel.z * dt;
     const travel = Math.hypot(moveX, moveZ);
-    const subSteps = Math.max(1, Math.min(6, Math.ceil(travel / 0.12)));
+    const subSteps = Math.max(1, Math.min(16, Math.ceil(travel / 0.05)));
     const stepTol = this.onGround ? 0.24 : 0.03;
 
     let nextX = this.camera.position.x;
     let nextZ = this.camera.position.z;
+    let pushTotalX = 0;
+    let pushTotalZ = 0;
 
     for (let s = 0; s < subSteps; s++) {
       nextX += moveX / subSteps;
       nextZ += moveZ / subSteps;
+      const preResX = nextX;
+      const preResZ = nextZ;
 
-      // 3D height-aware OBB + cylinder + AABB push-out (2 passes resolve corners cleanly)
-      for (let pass = 0; pass < 2; pass++) {
+      // 3D height-aware OBB + cylinder + AABB push-out (3 passes resolve corners cleanly)
+      for (let pass = 0; pass < 3; pass++) {
         for (const box of this.rangeStage.colliders) {
           if (prevFootY + stepTol >= box.maxY || prevFootY + playerHeight <= box.minY) {
             continue;
@@ -3074,6 +3287,19 @@ export class FPSEngine {
 
       nextX = THREE.MathUtils.clamp(nextX, bounds.minX, bounds.maxX);
       nextZ = THREE.MathUtils.clamp(nextZ, bounds.minZ, bounds.maxZ);
+      pushTotalX += nextX - preResX;
+      pushTotalZ += nextZ - preResZ;
+    }
+
+    const pushLen = Math.hypot(pushTotalX, pushTotalZ);
+    if (pushLen > 1e-5) {
+      const nx = pushTotalX / pushLen;
+      const nz = pushTotalZ / pushLen;
+      const vn = this.playerVel.x * nx + this.playerVel.z * nz;
+      if (vn < 0) {
+        this.playerVel.x -= vn * nx;
+        this.playerVel.z -= vn * nz;
+      }
     }
 
     this.camera.position.x = nextX;
@@ -3098,7 +3324,8 @@ export class FPSEngine {
     const supportY = this.getSupportY(
       nextX,
       nextZ,
-      Math.max(prevFootY, nextFootY) + (this.onGround ? 0.55 : 0.25)
+      Math.max(prevFootY, nextFootY) + (this.onGround ? 0.55 : 0.25),
+      prevFootY
     );
 
     if (nextFootY <= supportY && this.playerVel.y <= 0) {
@@ -3202,7 +3429,7 @@ export class FPSEngine {
 
     this.supportHand.visible = true;
 
-    if (id === 'm4') {
+    if (id === 'm4' || id === 'psg1' || id === 'm700') {
       if (this.reloadAudioStage === 0 && p >= 0.16) {
         this.reloadAudioStage = 1;
         ballisticAudio.playMagOut();
@@ -3253,10 +3480,13 @@ export class FPSEngine {
           p < 0.82 ? segmentLerp(p, 0.72, 0.81) : 1 - segmentLerp(p, 0.82, 0.88);
         chargePull = pull * 0.065;
         boltOverride = pull * model.boltTravelZ;
+        if (id === 'm700') {
+          handleLift = p < 0.85 ? segmentLerp(p, 0.7, 0.76) : 1 - segmentLerp(p, 0.85, 0.91);
+        }
         this.supportHand.position.set(-0.025, 0.045, 0.1 + chargePull);
         this.supportHand.rotation.set(-0.2, 0.25, -0.4);
       }
-    } else if (id === 'ak74' || id === 'stg44') {
+    } else if (id === 'ak74' || id === 'stg44' || id === 'svd') {
       if (this.reloadAudioStage === 0 && p >= 0.15) {
         this.reloadAudioStage = 1;
         ballisticAudio.playMagOut();
@@ -3320,7 +3550,7 @@ export class FPSEngine {
           this.supportHand.rotation.set(-0.15, -0.45, -0.7);
         }
       }
-    } else if (id === 'm870') {
+    } else if (id === 'm870' || id === 'mossberg500' || id === 'ithaca37' || id === 'benelli_m4') {
       if (this.reloadAudioStage === 0 && p >= 0.14) {
         this.reloadAudioStage = 1;
         ballisticAudio.playMagOut();
@@ -3372,9 +3602,13 @@ export class FPSEngine {
         model.magazine.position.copy(model.magRestPos);
         const pull =
           p < 0.84 ? segmentLerp(p, 0.75, 0.83) : 1 - segmentLerp(p, 0.84, 0.92);
-        pumpPull = pull;
+        pumpPull = id === 'benelli_m4' ? 0 : pull;
         boltOverride = pull * model.boltTravelZ;
-        this.supportHand.position.set(0, -0.03, -0.26 + pull * 0.082);
+        this.supportHand.position.set(
+          id === 'benelli_m4' ? 0.042 : 0,
+          id === 'benelli_m4' ? 0.03 : -0.03,
+          (id === 'benelli_m4' ? -0.02 : -0.26) + pull * 0.082
+        );
         this.supportHand.rotation.set(0.1, 0.1, 0.0);
       } else {
         model.magazine.position.copy(model.magRestPos);
@@ -3981,7 +4215,7 @@ export class FPSEngine {
 
     model.trigger.rotation.x = -this.triggerPull * 0.38;
 
-    if (this.currentWeaponId === 'kar98k') {
+    if (this.currentWeaponId === 'kar98k' || this.currentWeaponId === 'm700') {
       if (this.boltCycleTimer > 0) {
         const bp = 1 - this.boltCycleTimer / spec.boltCycleTime;
         let lift = 0;
@@ -4008,7 +4242,7 @@ export class FPSEngine {
         model.bolt.position.z = model.boltRestPos.z;
         if (model.boltHandle) model.boltHandle.rotation.z = 0;
       }
-    } else if (this.currentWeaponId === 'm870' && model.pumpForend && model.pumpRestZ !== undefined) {
+    } else if (spec.pumpAction && model.pumpForend && model.pumpRestZ !== undefined) {
       let pumpFactor = reloadPumpPull;
       if (this.boltCycleTimer > 0) {
         const bp = 1 - this.boltCycleTimer / spec.boltCycleTime;
@@ -4445,231 +4679,238 @@ export class FPSEngine {
 
       t.vel.y -= 21.5 * dt;
       const pos = t.mesh.position;
-      pos.addScaledVector(t.vel, dt);
       t.mesh.rotation.x += t.angVel.x * dt;
       t.mesh.rotation.y += t.angVel.y * dt;
       t.mesh.rotation.z += t.angVel.z * dt;
 
+      const stepDist = t.vel.length() * dt;
+      const projSubSteps = Math.max(1, Math.min(10, Math.ceil(stepDist / 0.05)));
+      const subDt = dt / projSubSteps;
       let bouncedNow = false;
-      if (pos.x < bounds.minX + r) {
-        pos.x = bounds.minX + r;
-        t.vel.x = Math.abs(t.vel.x) * 0.45;
-        bouncedNow = true;
-      } else if (pos.x > bounds.maxX - r) {
-        pos.x = bounds.maxX - r;
-        t.vel.x = -Math.abs(t.vel.x) * 0.45;
-        bouncedNow = true;
-      }
-      if (pos.z < bounds.minZ + r) {
-        pos.z = bounds.minZ + r;
-        t.vel.z = Math.abs(t.vel.z) * 0.45;
-        bouncedNow = true;
-      } else if (pos.z > bounds.maxZ - r) {
-        pos.z = bounds.maxZ - r;
-        t.vel.z = -Math.abs(t.vel.z) * 0.45;
-        bouncedNow = true;
-      }
 
-      for (const box of this.rangeStage.colliders) {
-        if (pos.y <= box.minY - r || pos.y >= box.maxY + r) continue;
+      for (let s = 0; s < projSubSteps; s++) {
+        pos.addScaledVector(t.vel, subDt);
 
-        let nx = 0;
-        let ny = 0;
-        let nz = 0;
-        let hit = false;
+        if (pos.x < bounds.minX + r) {
+          pos.x = bounds.minX + r;
+          t.vel.x = Math.abs(t.vel.x) * 0.45;
+          bouncedNow = true;
+        } else if (pos.x > bounds.maxX - r) {
+          pos.x = bounds.maxX - r;
+          t.vel.x = -Math.abs(t.vel.x) * 0.45;
+          bouncedNow = true;
+        }
+        if (pos.z < bounds.minZ + r) {
+          pos.z = bounds.minZ + r;
+          t.vel.z = Math.abs(t.vel.z) * 0.45;
+          bouncedNow = true;
+        } else if (pos.z > bounds.maxZ - r) {
+          pos.z = bounds.maxZ - r;
+          t.vel.z = -Math.abs(t.vel.z) * 0.45;
+          bouncedNow = true;
+        }
 
-        if (box.radius !== undefined) {
-          const cx = (box.minX + box.maxX) * 0.5;
-          const cz = (box.minZ + box.maxZ) * 0.5;
-          const dx = pos.x - cx;
-          const dz = pos.z - cz;
-          const distXZ = Math.hypot(dx, dz);
-          const clampXZ = Math.min(distXZ, box.radius);
-          const clx = distXZ > 1e-6 ? cx + (dx / distXZ) * clampXZ : cx;
-          const clz = distXZ > 1e-6 ? cz + (dz / distXZ) * clampXZ : cz;
-          const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
+        for (const box of this.rangeStage.colliders) {
+          if (pos.y <= box.minY - r || pos.y >= box.maxY + r) continue;
 
-          const ex = pos.x - clx;
-          const ey = pos.y - cly;
-          const ez = pos.z - clz;
-          const distSq = ex * ex + ey * ey + ez * ez;
-          if (distSq < r * r) {
-            hit = true;
-            if (distSq > 1e-8) {
-              const dist = Math.sqrt(distSq);
-              nx = ex / dist;
-              ny = ey / dist;
-              nz = ez / dist;
-              pos.set(clx + nx * r, cly + ny * r, clz + nz * r);
-            } else {
-              const penSide = box.radius + r - distXZ;
-              const penTop = box.maxY + r - pos.y;
-              const penBot = pos.y - (box.minY - r);
-              const minPen = Math.min(penSide, penTop, penBot);
-              if (minPen === penTop) {
-                ny = 1;
-                pos.y = box.maxY + r;
-              } else if (minPen === penBot) {
-                ny = -1;
-                pos.y = box.minY - r;
-              } else if (distXZ > 1e-6) {
-                nx = dx / distXZ;
-                nz = dz / distXZ;
-                pos.x = cx + nx * (box.radius + r);
-                pos.z = cz + nz * (box.radius + r);
+          let nx = 0;
+          let ny = 0;
+          let nz = 0;
+          let hit = false;
+
+          if (box.radius !== undefined) {
+            const cx = (box.minX + box.maxX) * 0.5;
+            const cz = (box.minZ + box.maxZ) * 0.5;
+            const dx = pos.x - cx;
+            const dz = pos.z - cz;
+            const distXZ = Math.hypot(dx, dz);
+            const clampXZ = Math.min(distXZ, box.radius);
+            const clx = distXZ > 1e-6 ? cx + (dx / distXZ) * clampXZ : cx;
+            const clz = distXZ > 1e-6 ? cz + (dz / distXZ) * clampXZ : cz;
+            const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
+
+            const ex = pos.x - clx;
+            const ey = pos.y - cly;
+            const ez = pos.z - clz;
+            const distSq = ex * ex + ey * ey + ez * ez;
+            if (distSq < r * r) {
+              hit = true;
+              if (distSq > 1e-8) {
+                const dist = Math.sqrt(distSq);
+                nx = ex / dist;
+                ny = ey / dist;
+                nz = ez / dist;
+                pos.set(clx + nx * r, cly + ny * r, clz + nz * r);
               } else {
-                nx = 1;
-                pos.x = cx + box.radius + r;
+                const penSide = box.radius + r - distXZ;
+                const penTop = box.maxY + r - pos.y;
+                const penBot = pos.y - (box.minY - r);
+                const minPen = Math.min(penSide, penTop, penBot);
+                if (minPen === penTop) {
+                  ny = 1;
+                  pos.y = box.maxY + r;
+                } else if (minPen === penBot) {
+                  ny = -1;
+                  pos.y = box.minY - r;
+                } else if (distXZ > 1e-6) {
+                  nx = dx / distXZ;
+                  nz = dz / distXZ;
+                  pos.x = cx + nx * (box.radius + r);
+                  pos.z = cz + nz * (box.radius + r);
+                } else {
+                  nx = 1;
+                  pos.x = cx + box.radius + r;
+                }
+              }
+            }
+          } else if (box.yaw) {
+            const cx = (box.minX + box.maxX) * 0.5;
+            const cz = (box.minZ + box.maxZ) * 0.5;
+            const hw = (box.maxX - box.minX) * 0.5;
+            const hd = (box.maxZ - box.minZ) * 0.5;
+            const cosY = Math.cos(box.yaw);
+            const sinY = Math.sin(box.yaw);
+            const dx = pos.x - cx;
+            const dz = pos.z - cz;
+            const lx = dx * cosY - dz * sinY;
+            const lz = dx * sinY + dz * cosY;
+            const clx = THREE.MathUtils.clamp(lx, -hw, hw);
+            const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
+            const clz = THREE.MathUtils.clamp(lz, -hd, hd);
+            const ex = lx - clx;
+            const ey = pos.y - cly;
+            const ez = lz - clz;
+            const distSq = ex * ex + ey * ey + ez * ez;
+            if (distSq < r * r) {
+              hit = true;
+              let lnx = 0;
+              let lny = 0;
+              let lnz = 0;
+              let plx = 0;
+              let ply = 0;
+              let plz = 0;
+              if (distSq > 1e-8) {
+                const dist = Math.sqrt(distSq);
+                const push = r - dist;
+                lnx = ex / dist;
+                lny = ey / dist;
+                lnz = ez / dist;
+                plx = lnx * push;
+                ply = lny * push;
+                plz = lnz * push;
+              } else {
+                const pL = lx + hw;
+                const pR = hw - lx;
+                const pB = lz + hd;
+                const pF = hd - lz;
+                const pD = pos.y - box.minY;
+                const pU = box.maxY - pos.y;
+                const m = Math.min(pL, pR, pB, pF, pD, pU);
+                if (m === pU) {
+                  lny = 1;
+                  ply = pU + r;
+                } else if (m === pD) {
+                  lny = -1;
+                  ply = -(pD + r);
+                } else if (m === pL) {
+                  lnx = -1;
+                  plx = -(pL + r);
+                } else if (m === pR) {
+                  lnx = 1;
+                  plx = pR + r;
+                } else if (m === pB) {
+                  lnz = -1;
+                  plz = -(pB + r);
+                } else {
+                  lnz = 1;
+                  plz = pF + r;
+                }
+              }
+              pos.x += plx * cosY + plz * sinY;
+              pos.y += ply;
+              pos.z += -plx * sinY + plz * cosY;
+              nx = lnx * cosY + lnz * sinY;
+              ny = lny;
+              nz = -lnx * sinY + lnz * cosY;
+            }
+          } else {
+            const clx = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
+            const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
+            const clz = THREE.MathUtils.clamp(pos.z, box.minZ, box.maxZ);
+            const ex = pos.x - clx;
+            const ey = pos.y - cly;
+            const ez = pos.z - clz;
+            const distSq = ex * ex + ey * ey + ez * ez;
+            if (distSq < r * r) {
+              hit = true;
+              if (distSq > 1e-8) {
+                const dist = Math.sqrt(distSq);
+                nx = ex / dist;
+                ny = ey / dist;
+                nz = ez / dist;
+                pos.set(clx + nx * r, cly + ny * r, clz + nz * r);
+              } else {
+                const pL = pos.x - (box.minX - r);
+                const pR = box.maxX + r - pos.x;
+                const pD = pos.y - (box.minY - r);
+                const pU = box.maxY + r - pos.y;
+                const pB = pos.z - (box.minZ - r);
+                const pF = box.maxZ + r - pos.z;
+                const m = Math.min(pL, pR, pD, pU, pB, pF);
+                if (m === pU) {
+                  ny = 1;
+                  pos.y = box.maxY + r;
+                } else if (m === pD) {
+                  ny = -1;
+                  pos.y = box.minY - r;
+                } else if (m === pL) {
+                  nx = -1;
+                  pos.x = box.minX - r;
+                } else if (m === pR) {
+                  nx = 1;
+                  pos.x = box.maxX + r;
+                } else if (m === pB) {
+                  nz = -1;
+                  pos.z = box.minZ - r;
+                } else {
+                  nz = 1;
+                  pos.z = box.maxZ + r;
+                }
               }
             }
           }
-        } else if (box.yaw) {
-          const cx = (box.minX + box.maxX) * 0.5;
-          const cz = (box.minZ + box.maxZ) * 0.5;
-          const hw = (box.maxX - box.minX) * 0.5;
-          const hd = (box.maxZ - box.minZ) * 0.5;
-          const cosY = Math.cos(box.yaw);
-          const sinY = Math.sin(box.yaw);
-          const dx = pos.x - cx;
-          const dz = pos.z - cz;
-          const lx = dx * cosY - dz * sinY;
-          const lz = dx * sinY + dz * cosY;
-          const clx = THREE.MathUtils.clamp(lx, -hw, hw);
-          const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
-          const clz = THREE.MathUtils.clamp(lz, -hd, hd);
-          const ex = lx - clx;
-          const ey = pos.y - cly;
-          const ez = lz - clz;
-          const distSq = ex * ex + ey * ey + ez * ez;
-          if (distSq < r * r) {
-            hit = true;
-            let lnx = 0;
-            let lny = 0;
-            let lnz = 0;
-            let plx = 0;
-            let ply = 0;
-            let plz = 0;
-            if (distSq > 1e-8) {
-              const dist = Math.sqrt(distSq);
-              const push = r - dist;
-              lnx = ex / dist;
-              lny = ey / dist;
-              lnz = ez / dist;
-              plx = lnx * push;
-              ply = lny * push;
-              plz = lnz * push;
-            } else {
-              const pL = lx + hw;
-              const pR = hw - lx;
-              const pB = lz + hd;
-              const pF = hd - lz;
-              const pD = pos.y - box.minY;
-              const pU = box.maxY - pos.y;
-              const m = Math.min(pL, pR, pB, pF, pD, pU);
-              if (m === pU) {
-                lny = 1;
-                ply = pU + r;
-              } else if (m === pD) {
-                lny = -1;
-                ply = -(pD + r);
-              } else if (m === pL) {
-                lnx = -1;
-                plx = -(pL + r);
-              } else if (m === pR) {
-                lnx = 1;
-                plx = pR + r;
-              } else if (m === pB) {
-                lnz = -1;
-                plz = -(pB + r);
-              } else {
-                lnz = 1;
-                plz = pF + r;
+
+          if (hit) {
+            const vn = t.vel.x * nx + t.vel.y * ny + t.vel.z * nz;
+            if (vn < 0) {
+              const restitution = ny > 0.5 ? 0.4 : 0.46;
+              t.vel.x -= (1 + restitution) * vn * nx;
+              t.vel.y -= (1 + restitution) * vn * ny;
+              t.vel.z -= (1 + restitution) * vn * nz;
+              if (ny > 0.5) {
+                t.vel.x *= 0.78;
+                t.vel.z *= 0.78;
               }
             }
-            pos.x += plx * cosY + plz * sinY;
-            pos.y += ply;
-            pos.z += -plx * sinY + plz * cosY;
-            nx = lnx * cosY + lnz * sinY;
-            ny = lny;
-            nz = -lnx * sinY + lnz * cosY;
-          }
-        } else {
-          const clx = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
-          const cly = THREE.MathUtils.clamp(pos.y, box.minY, box.maxY);
-          const clz = THREE.MathUtils.clamp(pos.z, box.minZ, box.maxZ);
-          const ex = pos.x - clx;
-          const ey = pos.y - cly;
-          const ez = pos.z - clz;
-          const distSq = ex * ex + ey * ey + ez * ez;
-          if (distSq < r * r) {
-            hit = true;
-            if (distSq > 1e-8) {
-              const dist = Math.sqrt(distSq);
-              nx = ex / dist;
-              ny = ey / dist;
-              nz = ez / dist;
-              pos.set(clx + nx * r, cly + ny * r, clz + nz * r);
-            } else {
-              const pL = pos.x - (box.minX - r);
-              const pR = box.maxX + r - pos.x;
-              const pD = pos.y - (box.minY - r);
-              const pU = box.maxY + r - pos.y;
-              const pB = pos.z - (box.minZ - r);
-              const pF = box.maxZ + r - pos.z;
-              const m = Math.min(pL, pR, pD, pU, pB, pF);
-              if (m === pU) {
-                ny = 1;
-                pos.y = box.maxY + r;
-              } else if (m === pD) {
-                ny = -1;
-                pos.y = box.minY - r;
-              } else if (m === pL) {
-                nx = -1;
-                pos.x = box.minX - r;
-              } else if (m === pR) {
-                nx = 1;
-                pos.x = box.maxX + r;
-              } else if (m === pB) {
-                nz = -1;
-                pos.z = box.minZ - r;
-              } else {
-                nz = 1;
-                pos.z = box.maxZ + r;
-              }
-            }
+            bouncedNow = true;
           }
         }
 
-        if (hit) {
-          const vn = t.vel.x * nx + t.vel.y * ny + t.vel.z * nz;
-          if (vn < 0) {
-            const restitution = ny > 0.5 ? 0.4 : 0.46;
-            t.vel.x -= (1 + restitution) * vn * nx;
-            t.vel.y -= (1 + restitution) * vn * ny;
-            t.vel.z -= (1 + restitution) * vn * nz;
-            if (ny > 0.5) {
-              t.vel.x *= 0.78;
-              t.vel.z *= 0.78;
-            }
+        const supportY = this.getSupportY(pos.x, pos.z, pos.y + 0.18, pos.y - r);
+        if (pos.y - r <= supportY) {
+          pos.y = supportY + r;
+          if (t.vel.y < -0.5) {
+            t.vel.y = Math.abs(t.vel.y) * 0.42;
+            t.vel.x *= 0.74;
+            t.vel.z *= 0.74;
+            t.angVel.multiplyScalar(0.62);
+            bouncedNow = true;
+          } else {
+            t.vel.y = 0;
+            t.vel.x *= Math.max(0, 1 - subDt * 5.5);
+            t.vel.z *= Math.max(0, 1 - subDt * 5.5);
+            t.angVel.multiplyScalar(Math.max(0, 1 - subDt * 6));
           }
-          bouncedNow = true;
-        }
-      }
-
-      const supportY = this.getSupportY(pos.x, pos.z, pos.y + 0.25);
-      if (pos.y - r <= supportY) {
-        pos.y = supportY + r;
-        if (t.vel.y < -0.5) {
-          t.vel.y = Math.abs(t.vel.y) * 0.42;
-          t.vel.x *= 0.74;
-          t.vel.z *= 0.74;
-          t.angVel.multiplyScalar(0.62);
-          bouncedNow = true;
-        } else {
-          t.vel.y = 0;
-          t.vel.x *= Math.max(0, 1 - dt * 5.5);
-          t.vel.z *= Math.max(0, 1 - dt * 5.5);
-          t.angVel.multiplyScalar(Math.max(0, 1 - dt * 6));
         }
       }
 
@@ -4891,6 +5132,12 @@ export class FPSEngine {
       hp: this.localHp,
       shield: this.localShield,
       maxShield: this.localMaxShield,
+      medkits: this.localMedkits,
+      medkitHealRemaining: this.localMedkitHealRemaining,
+      medkitHealTimeRemaining: this.localMedkitHealTimeLeft,
+      invulnerableRemaining: this.localAlive
+        ? Math.max(0, (this.localInvulnUntilMs - Date.now()) / 1000)
+        : 0,
       alive: this.localAlive,
       respawnRemaining,
       killedBy: this.killedBy,
@@ -5006,7 +5253,7 @@ export class FPSEngine {
         this.frameId = window.setTimeout(poll, 5);
       } else {
         if (sync) gl.deleteSync(sync);
-        this.frameId = window.setTimeout(cb, 80);
+        this.frameId = window.setTimeout(cb, 16);
       }
     };
     this.frameId = window.setTimeout(poll, 5);
@@ -5174,14 +5421,50 @@ export class FPSEngine {
       for (const avatar of this.remoteAvatars.values()) {
         avatar.update(dt);
       }
+      for (const item of this.medkitDropMeshes.values()) {
+        item.phase += dt * 2.6;
+        item.group.rotation.y += dt * 1.4;
+        item.group.position.y = item.baseY + Math.sin(item.phase) * 0.08;
+      }
     }
     this.updateVFX(dt);
 
+    if (this.localAlive && this.localMedkitHealRemaining > 0 && this.localMedkitHealTimeLeft > 0) {
+      const stepSec = Math.min(dt, this.localMedkitHealTimeLeft);
+      const tickHeal = (this.localMedkitHealRemaining * stepSec) / this.localMedkitHealTimeLeft;
+      this.localMedkitHealRemaining = Math.max(0, this.localMedkitHealRemaining - tickHeal);
+      this.localMedkitHealTimeLeft = Math.max(0, this.localMedkitHealTimeLeft - stepSec);
+      if (!this.mpClient) {
+        let remaining = tickHeal;
+        if (this.localHp < 100) {
+          const hpAdd = Math.min(100 - this.localHp, remaining);
+          this.localHp += hpAdd;
+          remaining -= hpAdd;
+        }
+        if (remaining > 0 && this.localShield < this.localMaxShield) {
+          this.localShield = Math.min(this.localMaxShield, this.localShield + remaining);
+        }
+      }
+      if (this.localMedkitHealTimeLeft <= 0 || this.localMedkitHealRemaining <= 0.01) {
+        this.localMedkitHealRemaining = 0;
+        this.localMedkitHealTimeLeft = 0;
+      }
+    }
+    if (this.localInvulnUntilMs > 0 && Date.now() >= this.localInvulnUntilMs) {
+      this.localInvulnUntilMs = 0;
+      this.emitHud(true);
+    }
+
     if (this.mpClient) {
       const now = performance.now();
-      if (now - this.lastPoseEmit >= 40) {
+      const st = this.weaponStates.get(this.currentWeaponId)!;
+      const suppressed = MUZZLES[st.loadout.muzzle].suppressed;
+      const sliding = this.slideTimer > 0;
+      const inArmory = this.viewMode === 'armory';
+      const poseSig = `${this.currentWeaponId}|${suppressed ? 1 : 0}|${sliding ? 1 : 0}|${this.isCrouching ? 1 : 0}|${inArmory ? 1 : 0}`;
+      if (now - this.lastPoseEmit >= 30 || poseSig !== this.lastPoseSig) {
         this.lastPoseEmit = now;
-        const st = this.weaponStates.get(this.currentWeaponId)!;
+        this.lastPoseSig = poseSig;
         _camEuler.setFromQuaternion(
           this.viewMode === 'fps' ? this.camera.quaternion : this.savedFpsCamQuat,
           'YXZ'
@@ -5199,10 +5482,10 @@ export class FPSEngine {
           yaw: _camEuler.y,
           pitch: _camEuler.x,
           weaponId: this.currentWeaponId,
-          suppressed: MUZZLES[st.loadout.muzzle].suppressed,
-          sliding: this.slideTimer > 0,
+          suppressed,
+          sliding,
           crouching: this.isCrouching,
-          inArmory: this.viewMode === 'armory',
+          inArmory,
         });
       }
     }
@@ -5220,6 +5503,8 @@ export class FPSEngine {
       this.spreadBoost > 0.001 ||
       (this.adsBlend > 0.01 && this.adsBlend < 0.99) ||
       !this.localAlive ||
+      this.localMedkitHealTimeLeft > 0 ||
+      this.localInvulnUntilMs > Date.now() ||
       this.hitmarker !== null ||
       this.damageFlashAlpha > 0.004 ||
       this.damagePopups.length > 0 ||
@@ -5245,6 +5530,7 @@ export class FPSEngine {
     this.unbindEvents();
     this.controls.dispose();
     this.clearRemoteAvatars();
+    this.clearMedkitDrops();
     this.clearTacticalEffects();
     this.tacticalKit.dispose();
     for (const st of Object.values(this.stages)) {

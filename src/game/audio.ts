@@ -54,6 +54,12 @@ class ProceduralBallisticAudio {
       tommy: { punchFreq: 150, punchDecay: 0.085, crackFreq: 1680, tailTime: 0.19, gain: 0.43 },
       m9: { punchFreq: 202, punchDecay: 0.066, crackFreq: 2300, tailTime: 0.15, gain: 0.36 },
       p90: { punchFreq: 208, punchDecay: 0.058, crackFreq: 2450, tailTime: 0.14, gain: 0.36 },
+      svd: { punchFreq: 112, punchDecay: 0.17, crackFreq: 1540, tailTime: 0.34, gain: 0.54 },
+      m700: { punchFreq: 98, punchDecay: 0.19, crackFreq: 1420, tailTime: 0.4, gain: 0.6 },
+      psg1: { punchFreq: 118, punchDecay: 0.16, crackFreq: 1580, tailTime: 0.32, gain: 0.52 },
+      mossberg500: { punchFreq: 88, punchDecay: 0.2, crackFreq: 1240, tailTime: 0.35, gain: 0.61 },
+      ithaca37: { punchFreq: 92, punchDecay: 0.19, crackFreq: 1280, tailTime: 0.34, gain: 0.6 },
+      benelli_m4: { punchFreq: 95, punchDecay: 0.18, crackFreq: 1320, tailTime: 0.32, gain: 0.58 },
     }[weaponId];
 
     const gainScale = suppressed ? 0.42 : 1.0;
@@ -300,7 +306,14 @@ class ProceduralBallisticAudio {
 
     const now = ctx.currentTime;
     const baseFreq =
-      weaponId === 'kar98k' || weaponId === 'm870'
+      weaponId === 'kar98k' ||
+      weaponId === 'svd' ||
+      weaponId === 'm700' ||
+      weaponId === 'psg1' ||
+      weaponId === 'm870' ||
+      weaponId === 'mossberg500' ||
+      weaponId === 'ithaca37' ||
+      weaponId === 'benelli_m4'
         ? 1150
         : weaponId === 'm11a1' || weaponId === 'p90'
           ? 1950
@@ -578,6 +591,63 @@ class ProceduralBallisticAudio {
     osc.connect(og).connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.27);
+  }
+
+  public playMedkitUse(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // Zipper / med-pouch rustle
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1600, now);
+    bp.frequency.linearRampToValueAtTime(2400, now + 0.12);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.14, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    noise.connect(bp).connect(ng).connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.15);
+
+    // Warm ascending medical chime
+    for (const [offset, freq] of [
+      [0.04, 523.25],
+      [0.12, 659.25],
+      [0.2, 783.99],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      g.gain.setValueAtTime(0.11, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.2);
+    }
+  }
+
+  public playMedkitPickup(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const [offset, freq] of [
+      [0, 660],
+      [0.055, 990],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      g.gain.setValueAtTime(0.12, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.12);
+    }
   }
 
   public dispose(): void {

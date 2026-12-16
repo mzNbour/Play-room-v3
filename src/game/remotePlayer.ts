@@ -1,38 +1,38 @@
 import * as THREE from 'three';
+import type { CompactPose } from './network';
 import type { PlayerMatchState, WeaponId } from './types';
 
 export type TeamRelation = 'ally' | 'enemy' | null;
 
-function createNameplateTexture(
+function drawNameplateCanvas(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
   name: string,
   color: string,
   hp: number,
   shield: number,
-  relation: TeamRelation = null
-): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 76;
-  const ctx = canvas.getContext('2d')!;
-
-  ctx.clearRect(0, 0, 256, 76);
+  relation: TeamRelation = null,
+  invulnerable = false
+): void {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   ctx.fillStyle = 'rgba(12, 14, 20, 0.84)';
   ctx.fillRect(10, 6, 236, 62);
-  ctx.strokeStyle = relation === 'ally' ? '#22d3ee' : color;
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = invulnerable ? '#fde047' : relation === 'ally' ? '#22d3ee' : color;
+  ctx.lineWidth = invulnerable ? 4 : 3;
   ctx.strokeRect(10, 6, 236, 62);
 
-  const label =
+  const baseLabel =
     relation === 'ally'
-      ? `[味方] ${name.slice(0, 11)}`
+      ? `[味方] ${name.slice(0, 10)}`
       : relation === 'enemy'
-        ? `[敵] ${name.slice(0, 12)}`
-        : name.slice(0, 14);
+        ? `[敵] ${name.slice(0, 11)}`
+        : name.slice(0, 13);
+  const label = invulnerable ? `[無敵] ${baseLabel}` : baseLabel;
 
-  ctx.font = 'bold 21px "Plus Jakarta Sans", sans-serif';
+  ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillStyle = relation === 'ally' ? '#67e8f9' : '#f8fafc';
+  ctx.fillStyle = invulnerable ? '#fde047' : relation === 'ally' ? '#67e8f9' : '#f8fafc';
   ctx.fillText(label, 128, 31);
 
   const shieldFrac = Math.max(0, Math.min(1, shield / 50));
@@ -58,10 +58,6 @@ function createNameplateTexture(
           ? '#fbbf24'
           : '#f43f5e';
   ctx.fillRect(24, hpY, Math.round(208 * hpFrac), hpH);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 function createOperatorHeadTexture(): THREE.CanvasTexture {
@@ -189,7 +185,9 @@ function buildMiniatureThirdPersonGun(weaponId: WeaponId): {
   const woodTint =
     weaponId === 'ak74' ||
     weaponId === 'kar98k' ||
+    weaponId === 'svd' ||
     weaponId === 'm870' ||
+    weaponId === 'ithaca37' ||
     weaponId === 'stg44' ||
     weaponId === 'tommy';
   const gunAccent = new THREE.MeshStandardMaterial({
@@ -237,7 +235,12 @@ function buildMiniatureThirdPersonGun(weaponId: WeaponId): {
     barrel.position.set(0, 0.025, -0.43);
     muzzleTip.position.set(0, 0.025, -0.49);
     g.add(hull, topMag, barrel, muzzleTip);
-  } else if (weaponId === 'm870') {
+  } else if (
+    weaponId === 'm870' ||
+    weaponId === 'mossberg500' ||
+    weaponId === 'ithaca37' ||
+    weaponId === 'benelli_m4'
+  ) {
     const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.085, 0.28), gunMetal);
     receiver.position.set(0, 0.012, -0.06);
     const stock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.095, 0.28), gunAccent);
@@ -267,7 +270,12 @@ function buildMiniatureThirdPersonGun(weaponId: WeaponId): {
     drum.position.set(0, -0.095, -0.14);
     muzzleTip.position.set(0, 0.022, -0.54);
     g.add(receiver, barrel, foregrip, stock, drum, muzzleTip);
-  } else if (weaponId === 'kar98k') {
+  } else if (
+    weaponId === 'kar98k' ||
+    weaponId === 'svd' ||
+    weaponId === 'm700' ||
+    weaponId === 'psg1'
+  ) {
     const stock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.078, 0.74), gunAccent);
     stock.position.set(0, -0.005, -0.14);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.56, 8), gunMetal);
@@ -278,6 +286,11 @@ function buildMiniatureThirdPersonGun(weaponId: WeaponId): {
     scope.position.set(0, 0.07, -0.14);
     muzzleTip.position.set(0, 0.028, -0.74);
     g.add(stock, barrel, scope, muzzleTip);
+    if (weaponId !== 'kar98k') {
+      const mag = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.14, 0.078), gunMetal);
+      mag.position.set(0, -0.085, -0.12);
+      g.add(mag);
+    }
   } else {
     // M4, AK-74, StG44
     const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.34), gunMetal);
@@ -323,18 +336,26 @@ export class RemotePlayerAvatar {
   private muzzleFlashTimer = 0;
 
   private nameplateSprite: THREE.Sprite;
+  private nameplateCanvas: HTMLCanvasElement;
+  private nameplateCtx: CanvasRenderingContext2D;
   private nameplateTex: THREE.CanvasTexture;
   private headTex: THREE.CanvasTexture;
   private vestTex: THREE.CanvasTexture;
   private lastLabelKey = '';
 
   private targetPos = new THREE.Vector3();
+  private estVel = new THREE.Vector3();
+  private lastPoseTimeMs = 0;
+  private poseAge = 0;
   private targetYaw = 0;
   private targetPitch = 0;
   private walkPhase = 0;
   private sliding = false;
   private crouching = false;
   private alive = true;
+  private invulnerable = false;
+  private invulnPulse = 0;
+  private inArmory = true;
   private hitFlashTimer = 0;
   private vestMat: THREE.MeshStandardMaterial;
   private accentPatchMat: THREE.MeshStandardMaterial;
@@ -615,7 +636,21 @@ export class RemotePlayerAvatar {
 
     // 7. Nameplate + HP/Shield Bar above operator helmet
     const initShield = state.shield ?? 50;
-    this.nameplateTex = createNameplateTexture(state.name, state.color, state.hp, initShield, relation);
+    this.nameplateCanvas = document.createElement('canvas');
+    this.nameplateCanvas.width = 256;
+    this.nameplateCanvas.height = 76;
+    this.nameplateCtx = this.nameplateCanvas.getContext('2d')!;
+    drawNameplateCanvas(
+      this.nameplateCanvas,
+      this.nameplateCtx,
+      state.name,
+      state.color,
+      state.hp,
+      initShield,
+      relation
+    );
+    this.nameplateTex = new THREE.CanvasTexture(this.nameplateCanvas);
+    this.nameplateTex.colorSpace = THREE.SRGBColorSpace;
     this.lastLabelKey = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${Math.ceil(initShield)}|${relation ?? 'none'}`;
     const spriteMat = new THREE.SpriteMaterial({
       map: this.nameplateTex,
@@ -647,24 +682,95 @@ export class RemotePlayerAvatar {
     this.muzzleFlash.position.copy(this.currentGun.muzzleTip.position);
   }
 
-  public applyState(
-    state: PlayerMatchState,
-    snap = false,
-    relation: TeamRelation = null
+  private updatePoseTargets(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    pitch: number,
+    weaponId: WeaponId,
+    sliding: boolean,
+    crouching: boolean,
+    inArmory: boolean,
+    snap = false
   ): void {
-    this.targetPos.set(state.x, state.y, state.z);
-    this.targetYaw = state.yaw;
-    this.targetPitch = state.pitch;
-    this.sliding = state.sliding;
-    this.crouching = Boolean(state.crouching);
-    this.alive = state.alive;
-    this.root.visible = state.alive && !state.inArmory;
+    const now = performance.now();
+    const dtSec = (now - this.lastPoseTimeMs) / 1000;
+    const dx = x - this.targetPos.x;
+    const dy = y - this.targetPos.y;
+    const dz = z - this.targetPos.z;
+    const dist = Math.hypot(dx, dy, dz);
+
+    if (snap || this.lastPoseTimeMs === 0 || dtSec > 0.35 || dist > 6) {
+      this.estVel.set(0, 0, 0);
+      if (snap || dist > 6) {
+        this.root.position.set(x, y, z);
+      }
+    } else if (dtSec >= 0.008) {
+      const vx = THREE.MathUtils.clamp(dx / dtSec, -16, 16);
+      const vy = THREE.MathUtils.clamp(dy / dtSec, -20, 20);
+      const vz = THREE.MathUtils.clamp(dz / dtSec, -16, 16);
+      this.estVel.set(
+        THREE.MathUtils.lerp(this.estVel.x, vx, 0.65),
+        THREE.MathUtils.lerp(this.estVel.y, vy, 0.65),
+        THREE.MathUtils.lerp(this.estVel.z, vz, 0.65)
+      );
+    }
+
+    this.lastPoseTimeMs = now;
+    this.poseAge = 0;
+
+    this.targetPos.set(x, y, z);
+    this.targetYaw = yaw;
+    this.targetPitch = pitch;
+    this.sliding = sliding;
+    this.crouching = crouching;
+    this.inArmory = inArmory;
+    this.root.visible = this.alive && !this.inArmory;
 
     if (snap) {
       this.root.position.copy(this.targetPos);
       this.root.rotation.y = this.targetYaw;
       this.upperAimPivot.rotation.x = this.targetPitch;
     }
+
+    this.setWeapon(weaponId);
+  }
+
+  public applyPose(pose: CompactPose): void {
+    this.updatePoseTargets(
+      pose.x,
+      pose.y,
+      pose.z,
+      pose.yaw,
+      pose.pitch,
+      pose.weaponId,
+      pose.sliding,
+      pose.crouching,
+      pose.inArmory,
+      false
+    );
+  }
+
+  public applyState(
+    state: PlayerMatchState,
+    snap = false,
+    relation: TeamRelation = null
+  ): void {
+    this.alive = state.alive;
+    this.invulnerable = Boolean(state.invulnerable);
+    this.updatePoseTargets(
+      state.x,
+      state.y,
+      state.z,
+      state.yaw,
+      state.pitch,
+      state.weaponId,
+      state.sliding,
+      Boolean(state.crouching),
+      state.inArmory,
+      snap
+    );
 
     if (state.color !== this.lastShirtColor || relation !== this.lastRelation) {
       this.lastShirtColor = state.color;
@@ -677,23 +783,21 @@ export class RemotePlayerAvatar {
       this.vestTex = newVest;
     }
 
-    this.setWeapon(state.weaponId);
-
     const shield = state.shield ?? 0;
-    const key = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${Math.ceil(shield)}|${relation ?? 'none'}`;
+    const key = `${state.name}|${state.color}|${Math.ceil(state.hp)}|${Math.ceil(shield)}|${relation ?? 'none'}|${this.invulnerable ? 1 : 0}`;
     if (key !== this.lastLabelKey) {
       this.lastLabelKey = key;
-      const newTex = createNameplateTexture(
+      drawNameplateCanvas(
+        this.nameplateCanvas,
+        this.nameplateCtx,
         state.name,
         state.color,
         state.hp,
         shield,
-        relation
+        relation,
+        this.invulnerable
       );
-      (this.nameplateSprite.material as THREE.SpriteMaterial).map = newTex;
-      (this.nameplateSprite.material as THREE.SpriteMaterial).needsUpdate = true;
-      this.nameplateTex.dispose();
-      this.nameplateTex = newTex;
+      this.nameplateTex.needsUpdate = true;
     }
   }
 
@@ -718,22 +822,29 @@ export class RemotePlayerAvatar {
   public update(dt: number): void {
     if (!this.alive) return;
 
+    this.poseAge += dt;
     const prevX = this.root.position.x;
     const prevY = this.root.position.y;
     const prevZ = this.root.position.z;
 
-    this.root.position.x = THREE.MathUtils.damp(this.root.position.x, this.targetPos.x, 18, dt);
-    this.root.position.y = THREE.MathUtils.damp(this.root.position.y, this.targetPos.y, 18, dt);
-    this.root.position.z = THREE.MathUtils.damp(this.root.position.z, this.targetPos.z, 18, dt);
+    const lead =
+      this.poseAge < 0.14 ? Math.min(0.05, this.poseAge * 0.6) : Math.max(0, 0.05 - (this.poseAge - 0.14) * 0.35);
+    const goalX = this.targetPos.x + this.estVel.x * lead;
+    const goalY = this.targetPos.y + this.estVel.y * lead * 0.5;
+    const goalZ = this.targetPos.z + this.estVel.z * lead;
+
+    this.root.position.x = THREE.MathUtils.damp(this.root.position.x, goalX, 24, dt);
+    this.root.position.y = THREE.MathUtils.damp(this.root.position.y, goalY, 24, dt);
+    this.root.position.z = THREE.MathUtils.damp(this.root.position.z, goalZ, 24, dt);
 
     let diff = ((this.targetYaw - this.root.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI;
     if (diff < -Math.PI) diff += Math.PI * 2;
-    this.root.rotation.y += diff * Math.min(1, dt * 18);
+    this.root.rotation.y += diff * Math.min(1, dt * 24);
 
     this.upperAimPivot.rotation.x = THREE.MathUtils.damp(
       this.upperAimPivot.rotation.x,
       THREE.MathUtils.clamp(this.targetPitch, -1.2, 1.2),
-      18,
+      24,
       dt
     );
 
@@ -855,6 +966,10 @@ export class RemotePlayerAvatar {
       this.hitFlashTimer -= dt;
       this.vestMat.emissive.setHex(0xffffff);
       this.vestMat.emissiveIntensity = 0.55;
+    } else if (this.invulnerable) {
+      this.invulnPulse += dt;
+      this.vestMat.emissive.setHex(0xfde047);
+      this.vestMat.emissiveIntensity = 0.28 + 0.22 * Math.sin(this.invulnPulse * 9);
     } else {
       this.vestMat.emissive.setHex(0x000000);
       this.vestMat.emissiveIntensity = 0;

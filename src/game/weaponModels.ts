@@ -3472,6 +3472,1226 @@ function buildP90(m: GunMaterialLibrary): ArticulatedWeapon {
   };
 }
 
+// ============================================================================
+// 12. DRAGUNOV SVD (7.62x54mmR Semi-Auto Sniper Rifle)
+// ============================================================================
+function buildSVD(m: GunMaterialLibrary): ArticulatedWeapon {
+  const root = new THREE.Group();
+
+  // Milled long receiver + ribbed top dust cover
+  const recPts: Array<[number, number]> = [
+    [-0.105, -0.008],
+    [0.115, -0.008],
+    [0.115, 0.036],
+    [-0.105, 0.036],
+  ];
+  const receiver = new THREE.Mesh(extrudeProfile(recPts, 0.034, 0.0025), m.parkerizedSteel);
+  tagSkin(receiver, 'body');
+  root.add(receiver);
+
+  const dustCover = new THREE.Mesh(
+    makeCylinderZ(0.0155, 0.0155, 0.215, 16, ),
+    m.bluedSteel
+  );
+  dustCover.scale.set(1.06, 0.88, 1);
+  dustCover.position.set(0, 0.038, 0.008);
+  tagSkin(dustCover, 'accent');
+  root.add(dustCover);
+
+  for (let i = 0; i < 4; i++) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.031, 0.004, 0.008), m.parkerizedSteel);
+    rib.position.set(0, 0.049, -0.055 + i * 0.042);
+    root.add(rib);
+  }
+
+  // Right-side Reciprocating Chrome Bolt Carrier & Handle
+  const bolt = new THREE.Group();
+  const carrier = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.014, 0.088), m.chromeSteel);
+  carrier.position.set(0.0145, 0.025, -0.024);
+  bolt.add(carrier);
+  const handleNeck = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.007, 0.009), m.chromeSteel);
+  handleNeck.position.set(0.025, 0.024, -0.016);
+  bolt.add(handleNeck);
+  const handleKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.0055, 0.016, 12), m.knurledSteel);
+  handleKnob.rotation.z = Math.PI / 2;
+  handleKnob.position.set(0.037, 0.024, -0.016);
+  bolt.add(handleKnob);
+  root.add(bolt);
+
+  // Trigger guard & curved trigger
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.044), m.parkerizedSteel);
+  guard.position.set(0, -0.034, 0.042);
+  root.add(guard);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.022, 0.008), m.parkerizedSteel);
+  trigger.position.set(0, -0.02, 0.044);
+  trigger.rotation.x = 0.2;
+  root.add(trigger);
+
+  // Skeletonized Walnut Thumbhole Stock (Stock Mount at Z = 0.115)
+  const stockMount = new THREE.Group();
+  stockMount.position.set(0, 0.002, 0.115);
+  const stockStandardMesh = new THREE.Group();
+
+  const gripSpine = new THREE.Mesh(new THREE.BoxGeometry(0.029, 0.095, 0.036), m.walnutWood);
+  gripSpine.position.set(0, -0.048, -0.005);
+  gripSpine.rotation.x = 0.34;
+  tagSkin(gripSpine, 'body');
+  stockStandardMesh.add(gripSpine);
+
+  const topStrut = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.018, 0.215), m.walnutWood);
+  topStrut.position.set(0, 0.012, 0.112);
+  tagSkin(topStrut, 'body');
+  stockStandardMesh.add(topStrut);
+
+  const botStrut = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.018, 0.21), m.walnutWood);
+  botStrut.position.set(0, -0.088, 0.11);
+  botStrut.rotation.x = 0.11;
+  tagSkin(botStrut, 'body');
+  stockStandardMesh.add(botStrut);
+
+  const cheekPad = new THREE.Mesh(new THREE.BoxGeometry(0.033, 0.014, 0.098), m.darkRubber);
+  cheekPad.position.set(0, 0.025, 0.11);
+  stockStandardMesh.add(cheekPad);
+
+  const rearButt = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.112, 0.024), m.walnutWood);
+  rearButt.position.set(0, -0.038, 0.218);
+  tagSkin(rearButt, 'body');
+  stockStandardMesh.add(rearButt);
+
+  const buttPad = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.114, 0.012), m.darkRubber);
+  buttPad.position.set(0, -0.038, 0.233);
+  stockStandardMesh.add(buttPad);
+
+  stockMount.add(stockStandardMesh);
+  root.add(stockMount);
+
+  // Slotted Wooden Handguards w/ Ventilation Slots
+  const handguardPts: Array<[number, number]> = [
+    [-0.105, -0.008],
+    [-0.365, -0.002],
+    [-0.365, 0.036],
+    [-0.105, 0.038],
+  ];
+  const handguard = new THREE.Mesh(extrudeProfile(handguardPts, 0.038, 0.003), m.walnutWood);
+  tagSkin(handguard, 'body');
+  root.add(handguard);
+
+  for (let i = 0; i < 6; i++) {
+    for (const sx of [-0.0192, 0.0192]) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.012, 0.02), m.barrelBore);
+      vent.position.set(sx, 0.019, -0.145 - i * 0.036);
+      root.add(vent);
+    }
+  }
+
+  const hgFerrule = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.04, 0.016), m.parkerizedSteel);
+  hgFerrule.position.set(0, 0.018, -0.372);
+  root.add(hgFerrule);
+
+  // Gas Tube & Long Tapered Sniper Barrel (Z = -0.37 to -0.665)
+  const gasBlock = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.038, 0.032), m.parkerizedSteel);
+  gasBlock.position.set(0, 0.029, -0.388);
+  root.add(gasBlock);
+
+  const barrel = new THREE.Mesh(makeCylinderZ(0.0092, 0.0112, 0.305, 18), m.bluedSteel);
+  barrel.position.set(0, 0.024, -0.52);
+  tagSkin(barrel, 'accent');
+  root.add(barrel);
+
+  // Rear Tangent Sight + Hooded Front Sight Tower (sightline Y = 0.068)
+  const rearSightBase = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.016, 0.045), m.parkerizedSteel);
+  rearSightBase.position.set(0, 0.049, -0.105);
+  root.add(rearSightBase);
+  for (const sx of [-0.006, 0.006]) {
+    const notch = new THREE.Mesh(new THREE.BoxGeometry(0.0065, 0.011, 0.01), m.parkerizedSteel);
+    notch.position.set(sx, 0.062, -0.102);
+    root.add(notch);
+  }
+  const notchFloor = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.004, 0.01), m.parkerizedSteel);
+  notchFloor.position.set(0, 0.059, -0.102);
+  root.add(notchFloor);
+
+  const frontTower = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.036, 0.028), m.parkerizedSteel);
+  frontTower.position.set(0, 0.044, -0.585);
+  root.add(frontTower);
+  const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.014, 0.005), m.parkerizedSteel);
+  frontPost.position.set(0, 0.063, -0.585);
+  root.add(frontPost);
+  const frontDot = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.0024, 0.002), m.tritiumGreen);
+  frontDot.position.set(0, 0.068, -0.582);
+  root.add(frontDot);
+
+  // Iconic Long Slotted SVD Flash Hider (at muzzleMount Z = -0.672)
+  const muzzleMount = new THREE.Group();
+  muzzleMount.position.set(0, 0.024, -0.672);
+  const muzzleStandardMesh = new THREE.Group();
+  const fhBody = new THREE.Mesh(makeCylinderZ(0.0105, 0.0115, 0.072, 16), m.parkerizedSteel);
+  fhBody.position.set(0, 0, -0.034);
+  muzzleStandardMesh.add(fhBody);
+  for (const angle of [0, Math.PI / 2]) {
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.004, 0.044), m.barrelBore);
+    slot.position.set(0, 0, -0.038);
+    slot.rotation.z = angle;
+    muzzleStandardMesh.add(slot);
+  }
+  const bore = new THREE.Mesh(makeCylinderZ(0.0048, 0.0048, 0.008, 12), m.barrelBore);
+  bore.position.set(0, 0, -0.069);
+  muzzleStandardMesh.add(bore);
+  muzzleMount.add(muzzleStandardMesh);
+  root.add(muzzleMount);
+
+  // Dovetail Optic Bridge + Optic Mount (rail Y = 0.056)
+  const opticRailBridge = new THREE.Group();
+  const sideBar = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.028, 0.115), m.anodizedReceiver);
+  sideBar.position.set(-0.019, 0.026, 0.008);
+  opticRailBridge.add(sideBar);
+  addPicatinnyRail(opticRailBridge, m.anodizedReceiver, -0.055, 0.08, 0.05, 0.021, 0.01);
+  opticRailBridge.visible = false;
+  root.add(opticRailBridge);
+
+  const opticMount = new THREE.Group();
+  opticMount.position.set(0, 0.056, 0.012);
+  root.add(opticMount);
+
+  const gripMount = new THREE.Group();
+  gripMount.position.set(0, -0.008, -0.24);
+  root.add(gripMount);
+
+  // 10-rd Steel Box Magazine
+  const magazine = new THREE.Group();
+  magazine.position.set(0, -0.006, -0.048);
+  const stdMag = new THREE.Group();
+  const magPts: Array<[number, number]> = [
+    [-0.032, 0.0],
+    [0.032, 0.0],
+    [0.025, -0.068],
+    [0.014, -0.105],
+    [-0.042, -0.096],
+    [-0.036, -0.055],
+  ];
+  stdMag.add(new THREE.Mesh(extrudeProfile(magPts, 0.023, 0.002), m.parkerizedSteel));
+  const magBase = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.005, 0.06), m.bluedSteel);
+  magBase.position.set(0, -0.101, -0.014);
+  magBase.rotation.x = 0.15;
+  stdMag.add(magBase);
+
+  const altMags = buildAltMagazines('svd', m);
+  altMags.extended.visible = false;
+  altMags.drum.visible = false;
+  magazine.add(stdMag, altMags.extended, altMags.drum);
+  root.add(magazine);
+
+  const muzzlePoint = new THREE.Object3D();
+  muzzlePoint.position.set(0, 0.024, -0.745);
+  root.add(muzzlePoint);
+
+  const ejectionPoint = new THREE.Object3D();
+  ejectionPoint.position.set(0.022, 0.03, -0.025);
+  root.add(ejectionPoint);
+
+  finalizeShadows(root);
+
+  return {
+    root,
+    bolt,
+    boltRestPos: bolt.position.clone(),
+    boltTravelZ: 0.075,
+    trigger,
+    magazine,
+    magRestPos: magazine.position.clone(),
+    magDropOffset: new THREE.Vector3(0, -0.15, -0.04),
+    magMeshes: { standard: stdMag, extended: altMags.extended, drum: altMags.drum },
+    opticMount,
+    opticRestPos: opticMount.position.clone(),
+    opticRailBridge,
+    gripMount,
+    gripRestPos: gripMount.position.clone(),
+    stockMount,
+    stockRestPos: stockMount.position.clone(),
+    stockStandardMesh,
+    muzzleMount,
+    muzzleRestPos: muzzleMount.position.clone(),
+    muzzleStandardMesh,
+    muzzlePoint,
+    ejectionPoint,
+  };
+}
+
+// ============================================================================
+// 13. REMINGTON M700 (7.62x51mm Bolt-Action Precision Sniper)
+// ============================================================================
+function buildRemingtonM700(m: GunMaterialLibrary): ArticulatedWeapon {
+  const root = new THREE.Group();
+
+  // Tactical Composite Chassis Stock & Forend
+  const chassisPts: Array<[number, number]> = [
+    [-0.295, 0.002],
+    [-0.085, -0.008],
+    [0.095, -0.008],
+    [0.125, -0.016],
+    [0.125, 0.018],
+    [0.08, 0.018],
+    [-0.075, 0.018],
+    [-0.295, 0.022],
+  ];
+  const chassis = new THREE.Mesh(extrudeProfile(chassisPts, 0.038, 0.003), m.mattePolymer);
+  tagSkin(chassis, 'body');
+  root.add(chassis);
+
+  // Pistol Grip portion of M700 AICS/Tactical stock
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.031, 0.092, 0.044), m.stippledPolymer);
+  grip.position.set(0, -0.045, 0.115);
+  grip.rotation.x = 0.25;
+  tagSkin(grip, 'body');
+  root.add(grip);
+
+  // Cylindrical M700 Action Receiver
+  const recFront = new THREE.Mesh(makeCylinderZ(0.0172, 0.0172, 0.085, 20), m.parkerizedSteel);
+  recFront.position.set(0, 0.024, -0.052);
+  tagSkin(recFront, 'accent');
+  root.add(recFront);
+  const recBridge = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.022, 0.125), m.parkerizedSteel);
+  recBridge.position.set(0, 0.02, 0.024);
+  tagSkin(recBridge, 'accent');
+  root.add(recBridge);
+
+  // Ejection port cutout
+  const ejPort = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.015, 0.068), m.barrelBore);
+  ejPort.position.set(0.015, 0.024, -0.015);
+  root.add(ejPort);
+
+  // Articulated M700 Tactical Bolt + Oversized Knurled Bolt Knob
+  const bolt = new THREE.Group();
+  bolt.position.set(0, 0.025, 0.002);
+  const boltBody = new THREE.Mesh(makeCylinderZ(0.0108, 0.0108, 0.132, 18), m.chromeSteel);
+  boltBody.position.set(0, 0, 0.012);
+  bolt.add(boltBody);
+  const boltShroud = new THREE.Mesh(makeCylinderZ(0.0128, 0.0128, 0.024, 16), m.parkerizedSteel);
+  boltShroud.position.set(0, 0.002, 0.08);
+  bolt.add(boltShroud);
+
+  const boltHandle = new THREE.Group();
+  boltHandle.position.set(0, 0, 0.062);
+  const stem = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.006, 0.008), m.parkerizedSteel);
+  stem.position.set(0.015, -0.004, 0);
+  stem.rotation.z = -0.4;
+  boltHandle.add(stem);
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0095, 0.022, 14), m.knurledSteel);
+  knob.position.set(0.026, -0.018, 0);
+  boltHandle.add(knob);
+  bolt.add(boltHandle);
+  root.add(bolt);
+
+  // Trigger Guard & Trigger
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.044), m.anodizedReceiver);
+  guard.position.set(0, -0.032, 0.066);
+  root.add(guard);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.022, 0.008), m.chromeSteel);
+  trigger.position.set(0, -0.018, 0.068);
+  trigger.rotation.x = 0.18;
+  root.add(trigger);
+
+  // Stock Mount (Z = 0.125) holding Precision Cheek-Riser Tactical Stock
+  const stockMount = new THREE.Group();
+  stockMount.position.set(0, 0.004, 0.125);
+  const stockStandardMesh = new THREE.Group();
+  const sBodyPts: Array<[number, number]> = [
+    [0, 0.012],
+    [0.21, 0.01],
+    [0.21, -0.088],
+    [0.145, -0.088],
+    [0.095, -0.048],
+    [0, -0.022],
+  ];
+  const sBody = new THREE.Mesh(extrudeProfile(sBodyPts, 0.034, 0.003), m.mattePolymer);
+  tagSkin(sBody, 'body');
+  stockStandardMesh.add(sBody);
+  const sCheek = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.018, 0.105), m.stippledPolymer);
+  sCheek.position.set(0, 0.024, 0.115);
+  stockStandardMesh.add(sCheek);
+  const sPad = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.102, 0.016), m.darkRubber);
+  sPad.position.set(0, -0.039, 0.218);
+  stockStandardMesh.add(sPad);
+  stockMount.add(stockStandardMesh);
+  root.add(stockMount);
+
+  // Free-Floating Heavy Fluted Bull Barrel (Z = -0.09 to -0.62)
+  const barrel = new THREE.Mesh(makeCylinderZ(0.0112, 0.0138, 0.535, 20), m.parkerizedSteel);
+  barrel.position.set(0, 0.024, -0.358);
+  tagSkin(barrel, 'accent');
+  root.add(barrel);
+
+  // Low-profile Tactical Backup Iron Sights (sightline Y = 0.058)
+  const rearBackup = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.011, 0.022), m.anodizedReceiver);
+  rearBackup.position.set(0, 0.047, 0.068);
+  root.add(rearBackup);
+  const peepRing = new THREE.Mesh(new THREE.TorusGeometry(0.0046, 0.0014, 8, 16), m.parkerizedSteel);
+  peepRing.position.set(0, 0.058, 0.068);
+  root.add(peepRing);
+
+  const frontBase = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.016, 0.022), m.anodizedReceiver);
+  frontBase.position.set(0, 0.041, -0.585);
+  root.add(frontBase);
+  const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.013, 0.005), m.parkerizedSteel);
+  frontPost.position.set(0, 0.054, -0.585);
+  root.add(frontPost);
+  const frontDot = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.0024, 0.002), m.tritiumGreen);
+  frontDot.position.set(0, 0.058, -0.582);
+  root.add(frontDot);
+
+  // Top Picatinny Rail Bridge + Optic Mount (rail Y = 0.048)
+  const opticRailBridge = new THREE.Group();
+  addPicatinnyRail(opticRailBridge, m.anodizedReceiver, -0.095, 0.055, 0.041, 0.021, 0.01);
+  opticRailBridge.visible = true;
+  root.add(opticRailBridge);
+
+  const opticMount = new THREE.Group();
+  opticMount.position.set(0, 0.048, -0.02);
+  root.add(opticMount);
+
+  const gripMount = new THREE.Group();
+  gripMount.position.set(0, -0.002, -0.24);
+  root.add(gripMount);
+
+  // Muzzle Mount at Z = -0.625
+  const muzzleMount = new THREE.Group();
+  muzzleMount.position.set(0, 0.024, -0.625);
+  const muzzleStandardMesh = new THREE.Group();
+  const muzzleCollar = new THREE.Mesh(makeCylinderZ(0.0124, 0.0124, 0.026, 18), m.knurledSteel);
+  muzzleCollar.position.set(0, 0, -0.012);
+  muzzleStandardMesh.add(muzzleCollar);
+  const bore = new THREE.Mesh(makeCylinderZ(0.0048, 0.0048, 0.008, 12), m.barrelBore);
+  bore.position.set(0, 0, -0.025);
+  muzzleStandardMesh.add(bore);
+  muzzleMount.add(muzzleStandardMesh);
+  root.add(muzzleMount);
+
+  // Detachable 5-round AICS Box Magazine
+  const magazine = new THREE.Group();
+  magazine.position.set(0, -0.008, -0.012);
+  const stdMag = new THREE.Group();
+  const magBox = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.068, 0.068), m.parkerizedSteel);
+  magBox.position.set(0, -0.034, 0);
+  stdMag.add(magBox);
+  const magPad = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.007, 0.072), m.mattePolymer);
+  magPad.position.set(0, -0.07, 0);
+  stdMag.add(magPad);
+
+  const altMags = buildAltMagazines('m700', m);
+  altMags.extended.visible = false;
+  altMags.drum.visible = false;
+  magazine.add(stdMag, altMags.extended, altMags.drum);
+  root.add(magazine);
+
+  const muzzlePoint = new THREE.Object3D();
+  muzzlePoint.position.set(0, 0.024, -0.654);
+  root.add(muzzlePoint);
+
+  const ejectionPoint = new THREE.Object3D();
+  ejectionPoint.position.set(0.02, 0.03, -0.015);
+  root.add(ejectionPoint);
+
+  finalizeShadows(root);
+
+  return {
+    root,
+    bolt,
+    boltRestPos: bolt.position.clone(),
+    boltTravelZ: 0.092,
+    boltHandle,
+    trigger,
+    magazine,
+    magRestPos: magazine.position.clone(),
+    magDropOffset: new THREE.Vector3(0, -0.15, 0.01),
+    magMeshes: { standard: stdMag, extended: altMags.extended, drum: altMags.drum },
+    opticMount,
+    opticRestPos: opticMount.position.clone(),
+    opticRailBridge,
+    gripMount,
+    gripRestPos: gripMount.position.clone(),
+    stockMount,
+    stockRestPos: stockMount.position.clone(),
+    stockStandardMesh,
+    muzzleMount,
+    muzzleRestPos: muzzleMount.position.clone(),
+    muzzleStandardMesh,
+    muzzlePoint,
+    ejectionPoint,
+  };
+}
+
+// ============================================================================
+// 14. H&K PSG1 (7.62x51mm Semi-Auto Precision Sniper Rifle)
+// ============================================================================
+function buildPSG1(m: GunMaterialLibrary): ArticulatedWeapon {
+  const root = new THREE.Group();
+
+  // Stamped H&K Steel Upper Receiver + Cylindrical Cocking Tube
+  const recPts: Array<[number, number]> = [
+    [-0.105, -0.01],
+    [0.105, -0.01],
+    [0.105, 0.044],
+    [-0.105, 0.044],
+  ];
+  const receiver = new THREE.Mesh(extrudeProfile(recPts, 0.036, 0.003), m.anodizedReceiver);
+  tagSkin(receiver, 'body');
+  root.add(receiver);
+
+  const upperTube = new THREE.Mesh(makeCylinderZ(0.016, 0.016, 0.34, 18), m.parkerizedSteel);
+  upperTube.position.set(0, 0.044, -0.155);
+  tagSkin(upperTube, 'accent');
+  root.add(upperTube);
+
+  // Forward Left Cocking Handle
+  const bolt = new THREE.Group();
+  const cockKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.026, 12), m.knurledSteel);
+  cockKnob.rotation.z = Math.PI / 2;
+  cockKnob.position.set(-0.022, 0.048, -0.25);
+  bolt.add(cockKnob);
+  const boltCarrierFace = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.015, 0.056), m.chromeSteel);
+  boltCarrierFace.position.set(0.013, 0.024, -0.025);
+  bolt.add(boltCarrierFace);
+  root.add(bolt);
+
+  // Ergonomic Contoured Pistol Grip w/ Target Palm Shelf
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.1, 0.044), m.stippledPolymer);
+  grip.position.set(0, -0.052, 0.088);
+  grip.rotation.x = 0.24;
+  tagSkin(grip, 'body');
+  root.add(grip);
+
+  const palmShelf = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.01, 0.056), m.mattePolymer);
+  palmShelf.position.set(0, -0.1, 0.102);
+  palmShelf.rotation.x = 0.24;
+  root.add(palmShelf);
+
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.046), m.anodizedReceiver);
+  guard.position.set(0, -0.036, 0.042);
+  root.add(guard);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.022, 0.008), m.parkerizedSteel);
+  trigger.position.set(0, -0.02, 0.044);
+  trigger.rotation.x = 0.18;
+  root.add(trigger);
+
+  // Stock Mount (Z = 0.105) holding PSG1 Adjustable Target Marksman Stock
+  const stockMount = new THREE.Group();
+  stockMount.position.set(0, 0.006, 0.105);
+  const stockStandardMesh = new THREE.Group();
+  const sPts: Array<[number, number]> = [
+    [0, 0.026],
+    [0.215, 0.026],
+    [0.215, -0.095],
+    [0.16, -0.095],
+    [0.08, -0.045],
+    [0, -0.014],
+  ];
+  const sBody = new THREE.Mesh(extrudeProfile(sPts, 0.034, 0.003), m.mattePolymer);
+  tagSkin(sBody, 'body');
+  stockStandardMesh.add(sBody);
+  const sCheek = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.016, 0.11), m.darkRubber);
+  sCheek.position.set(0, 0.036, 0.112);
+  stockStandardMesh.add(sCheek);
+  const sWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.038, 14), m.knurledSteel);
+  sWheel.rotation.z = Math.PI / 2;
+  sWheel.position.set(0, 0.0, 0.112);
+  stockStandardMesh.add(sWheel);
+  const sPad = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.122, 0.016), m.darkRubber);
+  sPad.position.set(0, -0.034, 0.222);
+  stockStandardMesh.add(sPad);
+  stockMount.add(stockStandardMesh);
+  root.add(stockMount);
+
+  // Heavy Polymer Forend + Free-Floating Match Bull Barrel
+  const forend = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.036, 0.23), m.mattePolymer);
+  forend.position.set(0, 0.012, -0.22);
+  tagSkin(forend, 'body');
+  root.add(forend);
+
+  const barrel = new THREE.Mesh(makeCylinderZ(0.0115, 0.013, 0.48, 20), m.parkerizedSteel);
+  barrel.position.set(0, 0.024, -0.375);
+  tagSkin(barrel, 'accent');
+  root.add(barrel);
+
+  // H&K Diopter Drum Rear Sight & Hooded Front Sight (sightline Y = 0.072)
+  const rearDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.018, 16), m.parkerizedSteel);
+  rearDrum.position.set(0, 0.068, 0.072);
+  root.add(rearDrum);
+  const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.012, 0.005), m.parkerizedSteel);
+  frontPost.position.set(0, 0.068, -0.315);
+  root.add(frontPost);
+  const frontHood = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0018, 8, 16), m.parkerizedSteel);
+  frontHood.position.set(0, 0.068, -0.315);
+  root.add(frontHood);
+
+  // Claw Mount Top Rail + Optic Mount (rail Y = 0.06)
+  const opticRailBridge = new THREE.Group();
+  addPicatinnyRail(opticRailBridge, m.anodizedReceiver, -0.085, 0.065, 0.054, 0.021, 0.01);
+  opticRailBridge.visible = true;
+  root.add(opticRailBridge);
+
+  const opticMount = new THREE.Group();
+  opticMount.position.set(0, 0.06, 0.002);
+  root.add(opticMount);
+
+  const gripMount = new THREE.Group();
+  gripMount.position.set(0, -0.006, -0.24);
+  root.add(gripMount);
+
+  // Muzzle Mount at Z = -0.615
+  const muzzleMount = new THREE.Group();
+  muzzleMount.position.set(0, 0.024, -0.615);
+  const muzzleStandardMesh = new THREE.Group();
+  const muzzleTip = new THREE.Mesh(makeCylinderZ(0.012, 0.012, 0.022, 16), m.parkerizedSteel);
+  muzzleTip.position.set(0, 0, -0.01);
+  muzzleStandardMesh.add(muzzleTip);
+  const bore = new THREE.Mesh(makeCylinderZ(0.0048, 0.0048, 0.008, 12), m.barrelBore);
+  bore.position.set(0, 0, -0.022);
+  muzzleStandardMesh.add(bore);
+  muzzleMount.add(muzzleStandardMesh);
+  root.add(muzzleMount);
+
+  // Steel 10-round 7.62 Box Magazine
+  const magazine = new THREE.Group();
+  magazine.position.set(0, -0.01, -0.036);
+  const stdMag = new THREE.Group();
+  const magBody = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.105, 0.068), m.bluedSteel);
+  magBody.position.set(0, -0.052, 0);
+  magBody.rotation.x = 0.08;
+  stdMag.add(magBody);
+  const magFoot = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.007, 0.072), m.parkerizedSteel);
+  magFoot.position.set(0, -0.105, -0.004);
+  magFoot.rotation.x = 0.08;
+  stdMag.add(magFoot);
+
+  const altMags = buildAltMagazines('psg1', m);
+  altMags.extended.visible = false;
+  altMags.drum.visible = false;
+  magazine.add(stdMag, altMags.extended, altMags.drum);
+  root.add(magazine);
+
+  const muzzlePoint = new THREE.Object3D();
+  muzzlePoint.position.set(0, 0.024, -0.64);
+  root.add(muzzlePoint);
+
+  const ejectionPoint = new THREE.Object3D();
+  ejectionPoint.position.set(0.02, 0.028, -0.025);
+  root.add(ejectionPoint);
+
+  finalizeShadows(root);
+
+  return {
+    root,
+    bolt,
+    boltRestPos: bolt.position.clone(),
+    boltTravelZ: 0.068,
+    trigger,
+    magazine,
+    magRestPos: magazine.position.clone(),
+    magDropOffset: new THREE.Vector3(0, -0.16, 0.01),
+    magMeshes: { standard: stdMag, extended: altMags.extended, drum: altMags.drum },
+    opticMount,
+    opticRestPos: opticMount.position.clone(),
+    opticRailBridge,
+    gripMount,
+    gripRestPos: gripMount.position.clone(),
+    stockMount,
+    stockRestPos: stockMount.position.clone(),
+    stockStandardMesh,
+    muzzleMount,
+    muzzleRestPos: muzzleMount.position.clone(),
+    muzzleStandardMesh,
+    muzzlePoint,
+    ejectionPoint,
+  };
+}
+
+// ============================================================================
+// 15. MOSSBERG 500 (12 Gauge Tactical Pump-Action Shotgun)
+// ============================================================================
+function buildMossberg500(m: GunMaterialLibrary): ArticulatedWeapon {
+  const root = new THREE.Group();
+  const safetyRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.1 });
+
+  // Anodized Aluminum Receiver + Top Tang Safety
+  const receiverPts: Array<[number, number]> = [
+    [-0.095, -0.018],
+    [0.105, -0.018],
+    [0.105, 0.022],
+    [0.088, 0.033],
+    [-0.095, 0.033],
+  ];
+  const receiver = new THREE.Mesh(extrudeProfile(receiverPts, 0.035, 0.003), m.anodizedReceiver);
+  tagSkin(receiver, 'body');
+  root.add(receiver);
+
+  // Top Tang Safety Slider
+  const tangSlider = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.005, 0.018), m.knurledSteel);
+  tangSlider.position.set(0, 0.032, 0.082);
+  root.add(tangSlider);
+  const tangRed = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.002, 0.005), safetyRedMat);
+  tangRed.position.set(0, 0.034, 0.07);
+  root.add(tangRed);
+
+  // Right Ejection Port + Reciprocating Chrome Bolt
+  const port = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.017, 0.072), m.barrelBore);
+  port.position.set(0.0165, 0.018, -0.02);
+  root.add(port);
+
+  const bolt = new THREE.Group();
+  const boltCarrier = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.016, 0.072), m.chromeSteel);
+  boltCarrier.position.set(0.007, 0.018, -0.02);
+  bolt.add(boltCarrier);
+  root.add(bolt);
+
+  // Trigger Guard & Trigger
+  const guardBot = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0045, 0.046), m.mattePolymer);
+  guardBot.position.set(0, -0.04, 0.056);
+  root.add(guardBot);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.02, 0.008), m.parkerizedSteel);
+  trigger.position.set(0, -0.022, 0.06);
+  trigger.rotation.x = 0.2;
+  root.add(trigger);
+
+  // Polymer Tactical Stock (Z = 0.105)
+  const stockMount = new THREE.Group();
+  stockMount.position.set(0, 0.002, 0.105);
+  const stockStandardMesh = new THREE.Group();
+  const stockPts: Array<[number, number]> = [
+    [0, 0.012],
+    [0.055, -0.005],
+    [0.235, -0.012],
+    [0.235, -0.102],
+    [0.2, -0.102],
+    [0.072, -0.048],
+    [0.045, -0.086],
+    [0.012, -0.08],
+    [0, -0.022],
+  ];
+  const polyStock = new THREE.Mesh(extrudeProfile(stockPts, 0.033, 0.003), m.mattePolymer);
+  tagSkin(polyStock, 'body');
+  stockStandardMesh.add(polyStock);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.094, 0.018), m.darkRubber);
+  pad.position.set(0, -0.056, 0.244);
+  stockStandardMesh.add(pad);
+  stockMount.add(stockStandardMesh);
+  root.add(stockMount);
+
+  // 18.5" Barrel + Iconic Perforated Heat Shield + Mag Tube
+  const barrel = new THREE.Mesh(makeCylinderZ(0.0118, 0.0128, 0.455, 20), m.parkerizedSteel);
+  barrel.position.set(0, 0.021, -0.322);
+  tagSkin(barrel, 'accent');
+  root.add(barrel);
+
+  const heatShield = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0155, 0.0155, 0.31, 16, 1, true, -Math.PI * 0.68, Math.PI * 1.36),
+    m.anodizedReceiver
+  );
+  heatShield.rotation.set(Math.PI / 2, 0, Math.PI);
+  heatShield.material = m.anodizedReceiver.clone();
+  heatShield.material.side = THREE.DoubleSide;
+  heatShield.position.set(0, 0.021, -0.275);
+  root.add(heatShield);
+  for (let i = 0; i < 10; i++) {
+    for (const sx of [-0.013, 0.013]) {
+      const hole = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.004, 0.014), m.barrelBore);
+      hole.position.set(sx, 0.03, -0.145 - i * 0.028);
+      root.add(hole);
+    }
+  }
+
+  const magTube = new THREE.Mesh(makeCylinderZ(0.011, 0.011, 0.425, 18), m.parkerizedSteel);
+  magTube.position.set(0, -0.004, -0.305);
+  root.add(magTube);
+  const magCap = new THREE.Mesh(makeCylinderZ(0.0128, 0.0128, 0.02, 16), m.knurledSteel);
+  magCap.position.set(0, -0.004, -0.52);
+  root.add(magCap);
+
+  // Ribbed Polymer Pump Forend
+  const pumpForend = new THREE.Group();
+  pumpForend.position.set(0, -0.004, -0.26);
+  const pumpBody = new THREE.Mesh(makeCylinderZ(0.0215, 0.0215, 0.175, 18), m.stippledPolymer);
+  tagSkin(pumpBody, 'body');
+  pumpForend.add(pumpBody);
+  for (let i = 0; i < 7; i++) {
+    const rib = new THREE.Mesh(makeCylinderZ(0.0226, 0.0226, 0.006, 16), m.darkRubber);
+    rib.position.set(0, 0, -0.072 + i * 0.024);
+    pumpForend.add(rib);
+  }
+  for (const sx of [-0.014, 0.014]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.0032, 0.006, 0.165), m.chromeSteel);
+    bar.position.set(sx, 0.004, 0.115);
+    pumpForend.add(bar);
+  }
+  root.add(pumpForend);
+
+  // Ghost Ring Rear Sight + Fiber Bead Front Sight (Y = 0.0385)
+  const ghostRing = new THREE.Mesh(new THREE.TorusGeometry(0.0055, 0.0014, 8, 18), m.parkerizedSteel);
+  ghostRing.position.set(0, 0.0385, 0.085);
+  root.add(ghostRing);
+  const frontRamp = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.007, 0.024), m.parkerizedSteel);
+  frontRamp.position.set(0, 0.0335, -0.525);
+  root.add(frontRamp);
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 10, 10), m.tritiumGreen);
+  bead.position.set(0, 0.0385, -0.527);
+  root.add(bead);
+
+  const opticRailBridge = new THREE.Group();
+  addPicatinnyRail(opticRailBridge, m.anodizedReceiver, -0.075, 0.085, 0.032, 0.021, 0.01);
+  opticRailBridge.visible = false;
+  root.add(opticRailBridge);
+
+  const opticMount = new THREE.Group();
+  opticMount.position.set(0, 0.037, 0.005);
+  root.add(opticMount);
+
+  const gripMount = new THREE.Group();
+  gripMount.position.set(0, -0.022, -0.26);
+  root.add(gripMount);
+
+  const muzzleMount = new THREE.Group();
+  muzzleMount.position.set(0, 0.021, -0.55);
+  const muzzleStandardMesh = new THREE.Group();
+  const crown = new THREE.Mesh(makeCylinderZ(0.0124, 0.0124, 0.012, 18), m.parkerizedSteel);
+  crown.position.set(0, 0, -0.004);
+  muzzleStandardMesh.add(crown);
+  const bore = new THREE.Mesh(makeCylinderZ(0.0085, 0.0085, 0.008, 14), m.barrelBore);
+  bore.position.set(0, 0, -0.008);
+  muzzleStandardMesh.add(bore);
+  muzzleMount.add(muzzleStandardMesh);
+  root.add(muzzleMount);
+
+  const magazine = new THREE.Group();
+  magazine.position.set(0, -0.014, -0.035);
+  const stdMag = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
+  const shell = new THREE.Mesh(makeCylinderZ(0.0085, 0.0085, 0.052, 14), hullMat);
+  shell.position.set(0, -0.003, 0);
+  const rim = new THREE.Mesh(makeCylinderZ(0.009, 0.009, 0.01, 14), m.brass);
+  rim.position.set(0, -0.003, 0.024);
+  stdMag.add(shell, rim);
+
+  const altMags = buildAltMagazines('mossberg500', m);
+  altMags.extended.visible = false;
+  altMags.drum.visible = false;
+  magazine.add(stdMag, altMags.extended, altMags.drum);
+  root.add(magazine);
+
+  const muzzlePoint = new THREE.Object3D();
+  muzzlePoint.position.set(0, 0.021, -0.562);
+  root.add(muzzlePoint);
+
+  const ejectionPoint = new THREE.Object3D();
+  ejectionPoint.position.set(0.02, 0.022, -0.02);
+  root.add(ejectionPoint);
+
+  finalizeShadows(root);
+
+  return {
+    root,
+    bolt,
+    boltRestPos: bolt.position.clone(),
+    boltTravelZ: 0.072,
+    pumpForend,
+    pumpRestZ: -0.26,
+    trigger,
+    magazine,
+    magRestPos: magazine.position.clone(),
+    magDropOffset: new THREE.Vector3(0, -0.15, 0.01),
+    magMeshes: { standard: stdMag, extended: altMags.extended, drum: altMags.drum },
+    opticMount,
+    opticRestPos: opticMount.position.clone(),
+    opticRailBridge,
+    gripMount,
+    gripRestPos: gripMount.position.clone(),
+    stockMount,
+    stockRestPos: stockMount.position.clone(),
+    stockStandardMesh,
+    muzzleMount,
+    muzzleRestPos: muzzleMount.position.clone(),
+    muzzleStandardMesh,
+    muzzlePoint,
+    ejectionPoint,
+  };
+}
+
+// ============================================================================
+// 16. ITHACA M37 (12 Gauge Solid-Side Bottom-Eject Pump Shotgun)
+// ============================================================================
+function buildIthaca37(m: GunMaterialLibrary): ArticulatedWeapon {
+  const root = new THREE.Group();
+
+  // Solid-Side Deep-Blued Steel Receiver (signature Ithaca: NO side ejection port!)
+  const receiverPts: Array<[number, number]> = [
+    [-0.092, -0.018],
+    [0.102, -0.018],
+    [0.102, 0.02],
+    [0.085, 0.032],
+    [-0.092, 0.032],
+  ];
+  const receiver = new THREE.Mesh(extrudeProfile(receiverPts, 0.033, 0.003), m.bluedSteel);
+  tagSkin(receiver, 'body');
+  root.add(receiver);
+
+  // Bottom Ejection/Loading Chute
+  const bottomChute = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.006, 0.068), m.barrelBore);
+  bottomChute.position.set(0, -0.017, -0.024);
+  root.add(bottomChute);
+
+  // Internal Breech Block (subtle longitudinal slide motion visible from rear/bottom)
+  const bolt = new THREE.Group();
+  const breechBlock = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.065), m.chromeSteel);
+  breechBlock.position.set(0, -0.01, -0.022);
+  bolt.add(breechBlock);
+  root.add(bolt);
+
+  const guardBot = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0045, 0.044), m.bluedSteel);
+  guardBot.position.set(0, -0.039, 0.054);
+  root.add(guardBot);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.02, 0.008), m.parkerizedSteel);
+  trigger.position.set(0, -0.021, 0.058);
+  trigger.rotation.x = 0.2;
+  root.add(trigger);
+
+  // Classic Oiled Walnut Stock (Z = 0.102)
+  const stockMount = new THREE.Group();
+  stockMount.position.set(0, 0.002, 0.102);
+  const stockStandardMesh = new THREE.Group();
+  const stockPts: Array<[number, number]> = [
+    [0, 0.012],
+    [0.055, -0.005],
+    [0.235, -0.012],
+    [0.235, -0.098],
+    [0.2, -0.098],
+    [0.072, -0.046],
+    [0.044, -0.084],
+    [0.012, -0.078],
+    [0, -0.022],
+  ];
+  const walnutStock = new THREE.Mesh(extrudeProfile(stockPts, 0.032, 0.004), m.walnutWood);
+  tagSkin(walnutStock, 'body');
+  stockStandardMesh.add(walnutStock);
+  const buttPlate = new THREE.Mesh(new THREE.BoxGeometry(0.033, 0.088, 0.01), m.mattePolymer);
+  buttPlate.position.set(0, -0.054, 0.24);
+  stockStandardMesh.add(buttPlate);
+  stockMount.add(stockStandardMesh);
+  root.add(stockMount);
+
+  // Barrel & Compact Magazine Tube
+  const barrel = new THREE.Mesh(makeCylinderZ(0.0114, 0.0124, 0.44, 20), m.bluedSteel);
+  barrel.position.set(0, 0.021, -0.312);
+  tagSkin(barrel, 'accent');
+  root.add(barrel);
+
+  const magTube = new THREE.Mesh(makeCylinderZ(0.0106, 0.0106, 0.38, 18), m.bluedSteel);
+  magTube.position.set(0, -0.004, -0.28);
+  root.add(magTube);
+  const magCap = new THREE.Mesh(makeCylinderZ(0.0122, 0.0122, 0.018, 16), m.knurledSteel);
+  magCap.position.set(0, -0.004, -0.475);
+  root.add(magCap);
+
+  // Iconic Corncob Grooved Walnut Pump Forend
+  const pumpForend = new THREE.Group();
+  pumpForend.position.set(0, -0.004, -0.255);
+  const pumpBody = new THREE.Mesh(makeCylinderZ(0.0205, 0.0205, 0.165, 18), m.walnutWood);
+  tagSkin(pumpBody, 'body');
+  pumpForend.add(pumpBody);
+  for (let i = 0; i < 11; i++) {
+    const ring = new THREE.Mesh(makeCylinderZ(0.0212, 0.0212, 0.004, 16), m.darkRubber);
+    ring.position.set(0, 0, -0.068 + i * 0.0135);
+    pumpForend.add(ring);
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.006, 0.155), m.chromeSteel);
+  bar.position.set(-0.013, 0.004, 0.11);
+  pumpForend.add(bar);
+  root.add(pumpForend);
+
+  // Rear Grooved Receiver Sight & Front Brass Bead (sightline Y = 0.038)
+  for (const sx of [-0.0055, 0.0055]) {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.006, 0.014), m.bluedSteel);
+    cheek.position.set(sx, 0.036, 0.078);
+    root.add(cheek);
+  }
+  const frontRamp = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.007, 0.02), m.bluedSteel);
+  frontRamp.position.set(0, 0.0335, -0.51);
+  root.add(frontRamp);
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 10, 10), m.brass);
+  bead.position.set(0, 0.038, -0.512);
+  root.add(bead);
+
+  const opticRailBridge = new THREE.Group();
+  addPicatinnyRail(opticRailBridge, m.anodizedReceiver, -0.075, 0.082, 0.031, 0.021, 0.01);
+  opticRailBridge.visible = false;
+  root.add(opticRailBridge);
+
+  const opticMount = new THREE.Group();
+  opticMount.position.set(0, 0.036, 0.005);
+  root.add(opticMount);
+
+  const gripMount = new THREE.Group();
+  gripMount.position.set(0, -0.022, -0.255);
+  root.add(gripMount);
+
+  const muzzleMount = new THREE.Group();
+  muzzleMount.position.set(0, 0.021, -0.532);
+  const muzzleStandardMesh = new THREE.Group();
+  const crown = new THREE.Mesh(makeCylinderZ(0.012, 0.012, 0.01, 18), m.bluedSteel);
+  crown.position.set(0, 0, -0.004);
+  muzzleStandardMesh.add(crown);
+  const bore = new THREE.Mesh(makeCylinderZ(0.0085, 0.0085, 0.008, 14), m.barrelBore);
+  bore.position.set(0, 0, -0.008);
+  muzzleStandardMesh.add(bore);
+  muzzleMount.add(muzzleStandardMesh);
+  root.add(muzzleMount);
+
+  const magazine = new THREE.Group();
+  magazine.position.set(0, -0.014, -0.035);
+  const stdMag = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
+  const shell = new THREE.Mesh(makeCylinderZ(0.0085, 0.0085, 0.052, 14), hullMat);
+  shell.position.set(0, -0.003, 0);
+  const rim = new THREE.Mesh(makeCylinderZ(0.009, 0.009, 0.01, 14), m.brass);
+  rim.position.set(0, -0.003, 0.024);
+  stdMag.add(shell, rim);
+
+  const altMags = buildAltMagazines('ithaca37', m);
+  altMags.extended.visible = false;
+  altMags.drum.visible = false;
+  magazine.add(stdMag, altMags.extended, altMags.drum);
+  root.add(magazine);
+
+  const muzzlePoint = new THREE.Object3D();
+  muzzlePoint.position.set(0, 0.021, -0.544);
+  root.add(muzzlePoint);
+
+  const ejectionPoint = new THREE.Object3D();
+  ejectionPoint.position.set(0, -0.024, -0.02);
+  root.add(ejectionPoint);
+
+  finalizeShadows(root);
+
+  return {
+    root,
+    bolt,
+    boltRestPos: bolt.position.clone(),
+    boltTravelZ: 0.068,
+    pumpForend,
+    pumpRestZ: -0.255,
+    trigger,
+    magazine,
+    magRestPos: magazine.position.clone(),
+    magDropOffset: new THREE.Vector3(0, -0.15, 0.01),
+    magMeshes: { standard: stdMag, extended: altMags.extended, drum: altMags.drum },
+    opticMount,
+    opticRestPos: opticMount.position.clone(),
+    opticRailBridge,
+    gripMount,
+    gripRestPos: gripMount.position.clone(),
+    stockMount,
+    stockRestPos: stockMount.position.clone(),
+    stockStandardMesh,
+    muzzleMount,
+    muzzleRestPos: muzzleMount.position.clone(),
+    muzzleStandardMesh,
+    muzzlePoint,
+    ejectionPoint,
+  };
+}
+
+// ============================================================================
+// 17. BENELLI M4 SUPER 90 (12 Gauge ARGO Semi-Auto Tactical Shotgun)
+// ============================================================================
+function buildBenelliM4(m: GunMaterialLibrary): ArticulatedWeapon {
+  const root = new THREE.Group();
+
+  // Tactical Receiver + Integrated Top Picatinny Rail
+  const receiverPts: Array<[number, number]> = [
+    [-0.1, -0.018],
+    [0.105, -0.018],
+    [0.105, 0.025],
+    [0.088, 0.036],
+    [-0.1, 0.036],
+  ];
+  const receiver = new THREE.Mesh(extrudeProfile(receiverPts, 0.035, 0.003), m.anodizedReceiver);
+  tagSkin(receiver, 'body');
+  root.add(receiver);
+
+  addPicatinnyRail(root, m.anodizedReceiver, -0.088, 0.078, 0.036, 0.021, 0.01);
+
+  const port = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.017, 0.072), m.barrelBore);
+  port.position.set(0.0165, 0.019, -0.02);
+  root.add(port);
+
+  // Oversized Knurled Tactical Charging Bolt
+  const bolt = new THREE.Group();
+  const carrier = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.016, 0.074), m.parkerizedSteel);
+  carrier.position.set(0.007, 0.019, -0.02);
+  bolt.add(carrier);
+  const chargeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.024, 12), m.knurledSteel);
+  chargeStem.rotation.z = Math.PI / 2;
+  chargeStem.position.set(0.025, 0.019, -0.032);
+  bolt.add(chargeStem);
+  root.add(bolt);
+
+  // Pistol Grip + Trigger Guard
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.029, 0.088, 0.042), m.stippledPolymer);
+  grip.position.set(0, -0.05, 0.094);
+  grip.rotation.x = 0.28;
+  tagSkin(grip, 'body');
+  root.add(grip);
+
+  const guardBot = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0045, 0.046), m.mattePolymer);
+  guardBot.position.set(0, -0.04, 0.052);
+  root.add(guardBot);
+  const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.02, 0.008), m.parkerizedSteel);
+  trigger.position.set(0, -0.022, 0.056);
+  trigger.rotation.x = 0.2;
+  root.add(trigger);
+
+  // M1014 Collapsible Tactical Stock w/ Adjustable Cheek Riser (Z = 0.105)
+  const stockMount = new THREE.Group();
+  stockMount.position.set(0, 0.008, 0.105);
+  const stockStandardMesh = new THREE.Group();
+  const tube = new THREE.Mesh(makeCylinderZ(0.014, 0.014, 0.19, 16), m.anodizedReceiver);
+  tube.position.set(0, 0.005, 0.095);
+  stockStandardMesh.add(tube);
+  const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.026, 0.11), m.stippledPolymer);
+  cheek.position.set(0, 0.014, 0.135);
+  tagSkin(cheek, 'body');
+  stockStandardMesh.add(cheek);
+  const buttBody = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.102, 0.04), m.mattePolymer);
+  buttBody.position.set(0, -0.034, 0.195);
+  tagSkin(buttBody, 'body');
+  stockStandardMesh.add(buttBody);
+  const buttPad = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.106, 0.016), m.darkRubber);
+  buttPad.position.set(0, -0.034, 0.22);
+  stockStandardMesh.add(buttPad);
+  stockMount.add(stockStandardMesh);
+  root.add(stockMount);
+
+  // 18.5" Heavy Barrel + Full-Length Mag Tube + Twin ARGO Gas Piston Cylinders
+  const barrel = new THREE.Mesh(makeCylinderZ(0.012, 0.013, 0.455, 20), m.parkerizedSteel);
+  barrel.position.set(0, 0.022, -0.328);
+  tagSkin(barrel, 'accent');
+  root.add(barrel);
+
+  const magTube = new THREE.Mesh(makeCylinderZ(0.0112, 0.0112, 0.44, 18), m.parkerizedSteel);
+  magTube.position.set(0, -0.003, -0.32);
+  root.add(magTube);
+  const magCap = new THREE.Mesh(makeCylinderZ(0.013, 0.013, 0.02, 16), m.knurledSteel);
+  magCap.position.set(0, -0.003, -0.542);
+  root.add(magCap);
+
+  // Twin ARGO Piston Housings visible ahead of handguard
+  for (const sx of [-0.0125, 0.0125]) {
+    const argoTube = new THREE.Mesh(makeCylinderZ(0.0055, 0.0055, 0.11, 12), m.chromeSteel);
+    argoTube.position.set(sx, 0.008, -0.22);
+    root.add(argoTube);
+  }
+
+  // Fixed Ergonomic Ribbed Polymer Handguard (NOT pumpAction)
+  const handguard = new THREE.Mesh(makeCylinderZ(0.022, 0.022, 0.185, 18), m.stippledPolymer);
+  handguard.position.set(0, -0.002, -0.2);
+  tagSkin(handguard, 'body');
+  root.add(handguard);
+  for (let i = 0; i < 6; i++) {
+    const hgRib = new THREE.Mesh(makeCylinderZ(0.023, 0.023, 0.006, 16), m.darkRubber);
+    hgRib.position.set(0, -0.002, -0.275 + i * 0.028);
+    root.add(hgRib);
+  }
+
+  // Ghost Ring Rear + Winged Green Tritium Front Sight (sightline Y = 0.045)
+  for (const sx of [-0.0085, 0.0085]) {
+    const rWing = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.011, 0.014), m.anodizedReceiver);
+    rWing.position.set(sx, 0.044, 0.088);
+    root.add(rWing);
+  }
+  const ghostRing = new THREE.Mesh(new THREE.TorusGeometry(0.0055, 0.0014, 8, 18), m.parkerizedSteel);
+  ghostRing.position.set(0, 0.045, 0.088);
+  root.add(ghostRing);
+
+  const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.013, 0.014), m.anodizedReceiver);
+  frontPost.position.set(0, 0.039, -0.525);
+  root.add(frontPost);
+  for (const sx of [-0.006, 0.006]) {
+    const fWing = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.011, 0.014), m.anodizedReceiver);
+    fWing.position.set(sx, 0.042, -0.525);
+    root.add(fWing);
+  }
+  const fDot = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0026, 0.002), m.tritiumGreen);
+  fDot.position.set(0, 0.045, -0.517);
+  root.add(fDot);
+
+  const opticMount = new THREE.Group();
+  opticMount.position.set(0, 0.043, 0.006);
+  root.add(opticMount);
+
+  const gripMount = new THREE.Group();
+  gripMount.position.set(0, -0.024, -0.22);
+  root.add(gripMount);
+
+  const muzzleMount = new THREE.Group();
+  muzzleMount.position.set(0, 0.022, -0.556);
+  const muzzleStandardMesh = new THREE.Group();
+  const choke = new THREE.Mesh(makeCylinderZ(0.0126, 0.0126, 0.016, 18), m.knurledSteel);
+  choke.position.set(0, 0, -0.006);
+  muzzleStandardMesh.add(choke);
+  const bore = new THREE.Mesh(makeCylinderZ(0.0085, 0.0085, 0.008, 14), m.barrelBore);
+  bore.position.set(0, 0, -0.012);
+  muzzleStandardMesh.add(bore);
+  muzzleMount.add(muzzleStandardMesh);
+  root.add(muzzleMount);
+
+  const magazine = new THREE.Group();
+  magazine.position.set(0, -0.014, -0.035);
+  const stdMag = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.45 });
+  const shell = new THREE.Mesh(makeCylinderZ(0.0085, 0.0085, 0.052, 14), hullMat);
+  shell.position.set(0, -0.003, 0);
+  const rim = new THREE.Mesh(makeCylinderZ(0.009, 0.009, 0.01, 14), m.brass);
+  rim.position.set(0, -0.003, 0.024);
+  stdMag.add(shell, rim);
+
+  const altMags = buildAltMagazines('benelli_m4', m);
+  altMags.extended.visible = false;
+  altMags.drum.visible = false;
+  magazine.add(stdMag, altMags.extended, altMags.drum);
+  root.add(magazine);
+
+  const muzzlePoint = new THREE.Object3D();
+  muzzlePoint.position.set(0, 0.022, -0.57);
+  root.add(muzzlePoint);
+
+  const ejectionPoint = new THREE.Object3D();
+  ejectionPoint.position.set(0.02, 0.023, -0.02);
+  root.add(ejectionPoint);
+
+  finalizeShadows(root);
+
+  return {
+    root,
+    bolt,
+    boltRestPos: bolt.position.clone(),
+    boltTravelZ: 0.072,
+    trigger,
+    magazine,
+    magRestPos: magazine.position.clone(),
+    magDropOffset: new THREE.Vector3(0, -0.15, 0.01),
+    magMeshes: { standard: stdMag, extended: altMags.extended, drum: altMags.drum },
+    opticMount,
+    opticRestPos: opticMount.position.clone(),
+    gripMount,
+    gripRestPos: gripMount.position.clone(),
+    stockMount,
+    stockRestPos: stockMount.position.clone(),
+    stockStandardMesh,
+    muzzleMount,
+    muzzleRestPos: muzzleMount.position.clone(),
+    muzzleStandardMesh,
+    muzzlePoint,
+    ejectionPoint,
+  };
+}
+
 export function buildWeaponModel(id: WeaponId, mats: GunMaterialLibrary): ArticulatedWeapon {
   switch (id) {
     case 'm4':
@@ -3496,5 +4716,17 @@ export function buildWeaponModel(id: WeaponId, mats: GunMaterialLibrary): Articu
       return buildM9(mats);
     case 'p90':
       return buildP90(mats);
+    case 'svd':
+      return buildSVD(mats);
+    case 'm700':
+      return buildRemingtonM700(mats);
+    case 'psg1':
+      return buildPSG1(mats);
+    case 'mossberg500':
+      return buildMossberg500(mats);
+    case 'ithaca37':
+      return buildIthaca37(mats);
+    case 'benelli_m4':
+      return buildBenelliM4(mats);
   }
 }

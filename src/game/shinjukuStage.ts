@@ -901,6 +901,7 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     group.add(g);
     shootables.push(base, upper);
     addColliderBox(bx, by, by + 1.05, bz, 2.68, 0.88, yaw);
+    addFlatSurface(bx - 1.34, bx + 1.34, bz - 0.44, bz + 0.44, by + 1.05, yaw);
   };
 
   const vendingBodyGeo = track(new THREE.BoxGeometry(1.18, 1.92, 0.82));
@@ -924,10 +925,11 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
       mossCap.position.set(0.05, 2.02, 0);
       unit.add(body, front, canopy, mossCap);
       pair.add(unit);
-      shootables.push(body, front, canopy);
+      shootables.push(body, front, canopy, mossCap);
     }
     group.add(pair);
     addColliderBox(vx, vy, vy + 2.05, vz, 2.55, 0.92, yaw);
+    addFlatSurface(vx - 1.28, vx + 1.28, vz - 0.46, vz + 0.46, vy + 2.05, yaw);
   };
 
   const addPlanterBox = (px: number, py: number, pz: number, w: number, d: number, yaw = 0) => {
@@ -955,7 +957,8 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     g.add(wall, soil, bush1, bush2);
     group.add(g);
     shootables.push(wall, soil);
-    addColliderBox(px, py, py + 1.15, pz, w, d, yaw);
+    addColliderBox(px, py, py + 1.05, pz, w, d, yaw);
+    addFlatSurface(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, py + 1.05, yaw);
   };
 
   const addRubblePile = (rx: number, ry: number, rz: number, scale = 1) => {
@@ -975,6 +978,7 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     }
     group.add(pile);
     addColliderBox(rx, ry, ry + 1.05 * scale, rz, 2.6 * scale, 2.2 * scale);
+    addFlatSurface(rx - 1.3 * scale, rx + 1.3 * scale, rz - 1.1 * scale, rz + 1.1 * scale, ry + 1.05 * scale);
   };
 
   const addContainerObstacle = (
@@ -1251,6 +1255,7 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   shootables.push(kioskBase, kioskRoof, kioskMoss, kioskCounter);
   addColliderBox(-2.2, QUAY_Y, QUAY_Y + 2.55, -22.5, 4.45, 3.45);
   addColliderBox(-2.2, QUAY_Y, QUAY_Y + 1.0, -20.6, 3.25, 0.6);
+  addFlatSurface(-3.82, -0.58, -20.9, -20.3, QUAY_Y + 1.0);
   addColliderBox(-2.2, QUAY_Y + 2.52, QUAY_Y + 2.84, -22.5, 5.1, 4.1);
   addFlatSurface(-4.75, 0.35, -24.55, -20.45, QUAY_Y + 2.93);
 
@@ -1280,6 +1285,7 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
     group.add(bench);
     shootables.push(seat, l1, l2);
     addColliderBox(bx, QUAY_Y, QUAY_Y + 0.52, bz, 2.35, 0.7, ry);
+    addFlatSurface(bx - 1.15, bx + 1.15, bz - 0.34, bz + 0.34, QUAY_Y + 0.52, ry);
   }
 
   addPlanterBox(-9.5, QUAY_Y, -22.5, 2.2, 4.2);
@@ -1499,14 +1505,25 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   // South Promenade Obstacles (Spawn 0 at (0, 24) stays clear)
   buildMossyTaxi(-14.5, QUAY_Y, 21.5, 0.42);
   buildAbandonedBus(16.5, QUAY_Y, 19.5, -0.28);
+  buildUtilityVan(37.5, QUAY_Y, 22.5, 0.32);
+  addContainerObstacle(47.5, QUAY_Y, 21.5, -0.12, containerRustMat);
   addJerseyBarrier(-4.2, QUAY_Y, 18.2, 0.15);
   addJerseyBarrier(4.4, QUAY_Y, 18.2, -0.15);
   addJerseyBarrier(-26.0, QUAY_Y, 19.5, 0.4);
+  addJerseyBarrier(-5.2, QUAY_Y, 27.2, 0.25);
+  addJerseyBarrier(5.5, QUAY_Y, 27.2, -0.25);
+  addJerseyBarrier(27.5, QUAY_Y, 19.5, -0.22);
+  addJerseyBarrier(-43.5, QUAY_Y, 22.5, 0.3);
   addPlanterBox(-8.5, QUAY_Y, 27.5, 3.2, 1.6);
   addPlanterBox(9.2, QUAY_Y, 27.5, 3.2, 1.6);
+  addPlanterBox(-14.5, QUAY_Y, 27.0, 2.8, 1.5, -0.15);
+  addPlanterBox(26.5, QUAY_Y, 28.5, 3.6, 1.8);
   addVendingPair(-22.5, QUAY_Y, 28.5, 0);
+  addVendingPair(12.5, QUAY_Y, 28.5, 0);
   addContainerObstacle(-34.5, QUAY_Y, 22.0, 0.18, containerBlueMat);
-  addRubblePile(27.5, QUAY_Y, 25.0, 1.1);
+  addRubblePile(27.5, QUAY_Y, 24.5, 1.1);
+  addRubblePile(-49.5, QUAY_Y, 25.5, 1.15);
+  addRubblePile(49.0, QUAY_Y, 27.5, 1.1);
 
   // =========================================================================
   // 6. SUBMERGED MOSSY JR COMMUTER TRAIN CARS (4 Train Wrecks across Canal!)
@@ -1610,20 +1627,35 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   // Train 4: North-east canal train car
   buildSubmergedTrainCar(11.2, -52.5, -0.22, 11.4);
 
-  // Canal concrete bridge piers & submerged rubble cover islands
+  // Canal concrete bridge piers, submerged containers/vehicles & rubble cover islands
   for (const [px, pz, pw, pd] of [
     [-16.5, -36.5, 2.2, 2.2],
     [-14.5, 4.5, 2.4, 2.4],
     [9.8, -4.5, 2.2, 2.2],
     [-18.0, -56.0, 2.4, 2.4],
     [2.5, -59.5, 2.2, 2.2],
+    [-20.5, -4.5, 2.2, 2.2],
+    [12.5, -9.5, 2.2, 2.2],
+    [12.8, 4.5, 2.2, 2.2],
+    [-10.5, -29.5, 2.0, 2.0],
   ] as const) {
     addShootableMesh(track(new THREE.BoxGeometry(pw, 1.9, pd)), concreteMat, px, 0.95, pz);
     addShootableMesh(track(new THREE.BoxGeometry(pw - 0.2, 0.12, pd - 0.2)), grassMat, px, 1.94, pz);
     addColliderBox(px, 0, 2.0, pz, pw + 0.1, pd + 0.1);
+    addFlatSurface(px - (pw + 0.1) / 2, px + (pw + 0.1) / 2, pz - (pd + 0.1) / 2, pz + (pd + 0.1) / 2, 2.0);
   }
+  addContainerObstacle(-19.5, -0.15, -34.5, 0.18, containerBlueMat);
+  addContainerObstacle(12.2, -0.15, -36.5, -0.22, containerRustMat);
+  addContainerObstacle(-12.2, -0.15, -60.5, 1.42, containerBlueMat);
+  buildMossyTaxi(-20.2, -0.05, 5.5, 0.55);
+  buildUtilityVan(4.5, -0.05, -58.5, -0.45);
+  addJerseyBarrier(-7.2, 0, 10.2, 0.22);
+  addJerseyBarrier(11.5, 0, -2.0, -0.35);
   addRubblePile(-14.2, 0, -2.5, 1.25);
   addRubblePile(10.5, 0, -37.5, 1.3);
+  addRubblePile(-14.8, 0, -48.5, 1.15);
+  addRubblePile(4.2, 0, -42.5, 1.1);
+  addRubblePile(-2.5, 0, -10.0, 1.1);
 
   // Tilted half-submerged yellow road signs
   for (const [rx, rz, rxr, ryr] of [
@@ -1753,21 +1785,29 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
 
   // Obstacles ON Odakyu Balcony (Spawn 2 at (-39, 4.2, -22) stays clear)
   addJerseyBarrier(-37.2, BALC_Y, -14.5, 0.1);
+  addJerseyBarrier(-38.0, BALC_Y, -8.5, 0.18);
   addPlanterBox(-41.5, BALC_Y, -29.5, 2.2, 1.6);
+  addPlanterBox(-41.8, BALC_Y, -38.2, 2.4, 1.6, -0.15);
   addHeroTree(-37.5, BALC_Y, -35.0, 1.12);
 
   // Obstacles ON Lower West Boulevard (Spawn 4 at (-35, 0.72, 4) stays clear)
   buildUtilityVan(-31.2, QUAY_Y, -26.0, 0.12);
+  buildUtilityVan(-40.8, QUAY_Y, -38.0, -0.2);
   buildMossyTaxi(-32.0, QUAY_Y, -54.0, 0.35);
   addContainerObstacle(-31.5, QUAY_Y, -11.5, -0.08, containerRustMat);
   addVendingPair(-44.0, QUAY_Y, -19.5, Math.PI / 2);
   addVendingPair(-44.0, QUAY_Y, -31.5, Math.PI / 2);
   addPlanterBox(-30.5, QUAY_Y, -40.5, 2.4, 3.6);
   addPlanterBox(-30.5, QUAY_Y, 13.5, 3.6, 2.0);
+  addPlanterBox(-49.5, QUAY_Y, 7.5, 2.8, 2.0, 0.2);
   addJerseyBarrier(-28.5, QUAY_Y, -2.5, Math.PI / 2);
   addJerseyBarrier(-34.5, QUAY_Y, -34.5, 0.22);
   addJerseyBarrier(-36.5, QUAY_Y, -60.0, -0.2);
+  addJerseyBarrier(-41.5, QUAY_Y, 10.5, 0.25);
+  addJerseyBarrier(-40.2, QUAY_Y, -12.0, -0.15);
+  addJerseyBarrier(-33.5, QUAY_Y, -49.5, 0.3);
   addRubblePile(-29.0, QUAY_Y, -61.5, 1.15);
+  addRubblePile(-50.5, QUAY_Y, -2.5, 1.1);
 
   // LUMINE 2 Arched Pavilion (x = -56..-40, z = -66..-43)
   addShootableMesh(track(new THREE.BoxGeometry(8.5, 16.5, 23)), concreteMat, -51.8, 8.25, -54.5);
@@ -1894,11 +1934,20 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   addColliderBox(16.5, QUAY_Y, QUAY_Y + 2.6, -86.5, 5.0, 3.6);
   addVendingPair(-14.0, QUAY_Y, -88.0, 0);
   addVendingPair(31.0, QUAY_Y, -87.0, 0);
+  addVendingPair(-46.5, QUAY_Y, -86.5, 0.15);
   addPlanterBox(-14.5, QUAY_Y, -72.5, 4.2, 1.8);
   addPlanterBox(14.5, QUAY_Y, -72.5, 4.2, 1.8);
+  addPlanterBox(46.5, QUAY_Y, -74.0, 3.4, 2.0, -0.18);
+  addPlanterBox(-47.5, QUAY_Y, -74.5, 3.2, 1.8, 0.2);
   addJerseyBarrier(-38.0, QUAY_Y, -71.5, 0.2);
   addJerseyBarrier(34.0, QUAY_Y, -73.0, -0.2);
+  addJerseyBarrier(-5.8, QUAY_Y, -71.5, 0.22);
+  addJerseyBarrier(6.2, QUAY_Y, -71.5, -0.22);
+  addJerseyBarrier(22.5, QUAY_Y, -73.0, 0.15);
+  addJerseyBarrier(5.5, QUAY_Y, -88.5, 0.1);
+  addJerseyBarrier(47.5, QUAY_Y, -88.0, -0.15);
   addRubblePile(40.5, QUAY_Y, -82.0, 1.1);
+  addRubblePile(-48.5, QUAY_Y, -80.5, 1.05);
 
   // =========================================================================
   // 10. EXPANDED EAST GRASSY OVERPASS & LOWER EAST BOULEVARD (x: +16..+56)
@@ -2034,8 +2083,15 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   addJerseyBarrier(22.0, OVERPASS_Y, 2.0, 0.28);
   addJerseyBarrier(35.5, OVERPASS_Y, -38.5, -0.15);
   addJerseyBarrier(22.5, OVERPASS_Y, -55.0, 0.18);
+  addJerseyBarrier(19.5, OVERPASS_Y, -27.0, 0.22);
+  addJerseyBarrier(38.5, OVERPASS_Y, -25.0, -0.25);
+  addJerseyBarrier(34.5, OVERPASS_Y, -13.0, 0.15);
+  addJerseyBarrier(22.0, OVERPASS_Y, 13.5, -0.2);
   addPlanterBox(37.5, OVERPASS_Y, 11.5, 2.4, 3.8);
   addPlanterBox(21.0, OVERPASS_Y, -18.0, 2.2, 3.2);
+  addPlanterBox(20.0, OVERPASS_Y, -46.5, 2.4, 3.0, -0.15);
+  addPlanterBox(38.0, OVERPASS_Y, -46.5, 2.4, 3.0, 0.2);
+  addPlanterBox(37.5, OVERPASS_Y, 4.0, 2.4, 2.8, 0.3);
   addRubblePile(36.5, OVERPASS_Y, -55.5, 1.2);
   addRubblePile(21.2, OVERPASS_Y, 12.5, 1.05);
 
@@ -2063,13 +2119,18 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   // Obstacles UNDER Overpass & Along East Lower Side Boulevard (Spawn (47,-48) stays clear!)
   addContainerObstacle(48.0, QUAY_Y, -24.0, 0.08, containerBlueMat);
   addContainerObstacle(48.5, QUAY_Y, 2.0, -0.12, containerRustMat);
+  addContainerObstacle(38.5, QUAY_Y, -56.5, -0.15, containerBlueMat);
   buildUtilityVan(28.5, QUAY_Y, -16.0, Math.PI / 2);
   buildMossyTaxi(28.5, QUAY_Y, -44.0, -0.32);
   addVendingPair(39.0, QUAY_Y, -20.5, -Math.PI / 2);
   addJerseyBarrier(28.5, QUAY_Y, -2.0, 0.1);
   addJerseyBarrier(46.5, QUAY_Y, -38.0, 0.25);
   addJerseyBarrier(47.5, QUAY_Y, -11.0, -0.2);
+  addJerseyBarrier(28.5, QUAY_Y, 5.5, 0.15);
+  addJerseyBarrier(22.5, QUAY_Y, -54.5, 0.2);
+  addJerseyBarrier(28.5, QUAY_Y, -30.5, 0.25);
   addPlanterBox(49.5, QUAY_Y, -60.0, 3.0, 2.2);
+  addPlanterBox(48.5, QUAY_Y, 10.0, 3.0, 2.2, -0.25);
   addRubblePile(27.5, QUAY_Y, -32.0, 1.15);
   addHeroTree(50.5, QUAY_Y, -34.0, 1.08);
   addHeroTree(49.5, QUAY_Y, 15.0, 1.0);
