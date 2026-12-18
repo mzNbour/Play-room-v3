@@ -875,12 +875,12 @@ export const WEAPON_DAMAGE: Record<WeaponId, { body: number; head: number }> = {
   ak74: { body: 17, head: 23 },
   m11a1: { body: 13, head: 17 },
   kar98k: { body: 75, head: 130 },
-  glock17: { body: 15, head: 20 },
+  glock17: { body: 15, head: 150 },
   m870: { body: 12, head: 15 }, // x8 pellets (headshot breaks all shield + 80 HP in PvP)
   stg44: { body: 18, head: 24 },
   uzi: { body: 15, head: 19 },
   tommy: { body: 16, head: 21 },
-  m9: { body: 15, head: 20 },
+  m9: { body: 15, head: 150 },
   p90: { body: 13, head: 17 },
   svd: { body: 75, head: 130 },
   m700: { body: 75, head: 130 },
@@ -938,6 +938,7 @@ export const STAGE_OPTIONS: ReadonlyArray<{ id: StageId; label: string }> = [
   { id: 'military_base', label: '軍の基地' },
   { id: 'shinjuku_ruins', label: '新宿廃駅' },
   { id: 'mountain', label: '山岳地帯' },
+  { id: 'desert', label: '砂漠の遺跡' },
 ];
 
 export const ALL_STAGE_LABELS: Record<StageId, string> = {
@@ -947,6 +948,91 @@ export const ALL_STAGE_LABELS: Record<StageId, string> = {
   military_base: '軍の基地',
   shinjuku_ruins: '新宿廃駅',
   mountain: '山岳地帯',
+  desert: '砂漠の遺跡',
+};
+
+export interface StageMetaInfo {
+  id: StageId;
+  label: string;
+  englishName: string;
+  coords: string;
+  region: string;
+  modeTag: string;
+  summary: string;
+  accentHex: string;
+}
+
+export const STAGE_META: Record<StageId, StageMetaInfo> = {
+  factory: {
+    id: 'factory',
+    label: '工場',
+    englishName: 'FOUNDRY',
+    coords: "35°26'14\"N 139°38'09\"E",
+    region: 'Yokohama Industrial Sector',
+    modeTag: 'スタンダード · カスタム',
+    summary: '鉄骨キャットウォークとコンテナが交差する立体近中距離工場アリーナ。',
+    accentHex: '#f59e0b',
+  },
+  urban: {
+    id: 'urban',
+    label: '市街地',
+    englishName: 'METRO DISTRICT',
+    coords: "35°39'51\"N 139°44'12\"E",
+    region: 'Central City Block',
+    modeTag: 'スタンダード · カスタム',
+    summary: '高架バルコニーと車両遮蔽が並ぶ戦術的市街地ブロック。',
+    accentHex: '#38bdf8',
+  },
+  ruined_city: {
+    id: 'ruined_city',
+    label: '廃墟の都市',
+    englishName: 'SHATTERED CITY',
+    coords: "48°51'18\"N 002°21'07\"E",
+    region: 'Contested Ruins Zone',
+    modeTag: 'スタンダード · カスタム',
+    summary: '崩壊ビルの高所射線と路面瓦礫の遮蔽が絡み合う廃墟戦線。',
+    accentHex: '#94a3b8',
+  },
+  military_base: {
+    id: 'military_base',
+    label: '軍の基地',
+    englishName: 'FORT VANGUARD',
+    coords: "36°14'09\"N 115°03'26\"W",
+    region: 'Forward Operating Base',
+    modeTag: 'スタンダード · カスタム',
+    summary: '格納庫・監視塔・防空バンカーが対峙する大規模軍事拠点。',
+    accentHex: '#4ade80',
+  },
+  shinjuku_ruins: {
+    id: 'shinjuku_ruins',
+    label: '新宿廃駅',
+    englishName: 'SHINJUKU STATION',
+    coords: "35°41'22\"N 139°42'01\"E",
+    region: 'Tokyo',
+    modeTag: 'スタンダード · カスタム',
+    summary: '廃棄車両・改札コンコース・連絡橋が続く新宿地下・地上複合廃駅。',
+    accentHex: '#a78bfa',
+  },
+  mountain: {
+    id: 'mountain',
+    label: '山岳地帯',
+    englishName: 'ALPINE RIDGE',
+    coords: "36°38'05\"N 137°51'44\"E",
+    region: 'Northern Alps Pass',
+    modeTag: 'スタンダード · カスタム',
+    summary: '渓流の木橋と岩稜の高低差を活かした山岳フィールド。',
+    accentHex: '#34d399',
+  },
+  desert: {
+    id: 'desert',
+    label: '砂漠の遺跡',
+    englishName: 'KASBAH',
+    coords: "31°37'44\"N 007°59'18\"W",
+    region: 'Sahara Border',
+    modeTag: 'スタンダード · カスタム',
+    summary: '日干し煉瓦の狭い3レーン通路と空中渡り廊下が交差する砂漠遺跡。',
+    accentHex: '#fbbf24',
+  },
 };
 
 export const TIME_OF_DAY_OPTIONS: ReadonlyArray<{ id: TimeOfDay; label: string }> = [
@@ -1024,6 +1110,16 @@ export const STAGE_SPAWNS: Record<StageId, SpawnPoint[]> = {
     { x: 2, y: mountainHeightAt(2, -46) + 3.2, z: -45.2, yaw: 0 },
     { x: 24, y: mountainHeightAt(24, -10.5), z: -10.5, yaw: 0 },
     { x: 0, y: mountainHeightAt(0, -58), z: -58, yaw: Math.PI * 0.1 },
+  ],
+  desert: [
+    { x: 0, y: 0, z: 6.2, yaw: 0 },
+    { x: 0, y: 0, z: -79.0, yaw: Math.PI },
+    { x: -26.8, y: 0, z: 6.8, yaw: 0 },
+    { x: 26.8, y: 0, z: 6.8, yaw: 0 },
+    { x: -18.0, y: 2.8, z: -38.0, yaw: -Math.PI / 2 },
+    { x: 18.0, y: 2.8, z: -38.0, yaw: Math.PI / 2 },
+    { x: -27.0, y: 0, z: -66.5, yaw: -Math.PI * 0.8 },
+    { x: 27.0, y: 0, z: -66.5, yaw: Math.PI * 0.8 },
   ],
 };
 

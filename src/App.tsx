@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArmoryMenu } from './components/ArmoryMenu';
 import { HUD } from './components/HUD';
 import { LobbyOverlay } from './components/LobbyOverlay';
+import { MapSelectOverlay } from './components/MapSelectOverlay';
 import { ballisticAudio } from './game/audio';
 import { FPSEngine } from './game/FPSEngine';
 import {
@@ -128,6 +129,9 @@ export default function App() {
   const [username, setUsername] = useState<string>(getInitialUsername);
   const [initialRoomCode] = useState<string>(getInitialRoomCodeFromUrl);
   const [showLobby, setShowLobby] = useState<boolean>(true);
+  const [showMapSelect, setShowMapSelect] = useState<boolean>(false);
+  const [lobbyStageId, setLobbyStageId] = useState<StageId>('factory');
+  const [lobbyTimeOfDay, setLobbyTimeOfDay] = useState<TimeOfDay>('normal');
   const [connecting, setConnecting] = useState<boolean>(false);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
 
@@ -162,6 +166,10 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setPreferTouchMode(mobileControlsEnabled);
   }, [mobileControlsEnabled]);
+
+  useEffect(() => {
+    engineRef.current?.setMapPreview(showMapSelect);
+  }, [showMapSelect]);
 
   const handleUsernameChange = useCallback((name: string) => {
     setUsername(name);
@@ -247,6 +255,7 @@ export default function App() {
         engineRef.current?.setStage(opts.stageId);
         engineRef.current?.setTimeOfDay(opts.timeOfDay);
         engineRef.current?.setMultiplayerClient(client);
+        setShowMapSelect(false);
         setShowLobby(false);
       } catch (err) {
         setLobbyError(err instanceof Error ? err.message : 'ルームの作成に失敗しました。');
@@ -271,6 +280,7 @@ export default function App() {
         });
         mpClientRef.current = client;
         engineRef.current?.setMultiplayerClient(client);
+        setShowMapSelect(false);
         setShowLobby(false);
       } catch (err) {
         setLobbyError(err instanceof Error ? err.message : 'ルームへの参加に失敗しました。');
@@ -285,20 +295,25 @@ export default function App() {
     mpClientRef.current?.dispose();
     mpClientRef.current = null;
     engineRef.current?.setMultiplayerClient(null);
+    engineRef.current?.setStage(lobbyStageId);
+    engineRef.current?.setTimeOfDay(lobbyTimeOfDay);
     setLobbyError(null);
+    setShowMapSelect(false);
     setShowLobby(false);
-  }, []);
+  }, [lobbyStageId, lobbyTimeOfDay]);
 
   const handleLeaveRoom = useCallback(() => {
     mpClientRef.current?.dispose();
     mpClientRef.current = null;
     engineRef.current?.setMultiplayerClient(null);
     engineRef.current?.setViewMode('armory');
+    setShowMapSelect(false);
     setLobbyError(null);
     setShowLobby(true);
   }, []);
 
   const handleRematch = useCallback(() => {
+    setShowMapSelect(false);
     mpClientRef.current?.requestRematchAsHost();
     engineRef.current?.setViewMode('fps');
     engineRef.current?.lockPointer(mobileControlsEnabled);
@@ -310,9 +325,18 @@ export default function App() {
 
   const handleReturnToArmory = useCallback(() => {
     setEditingLayout(false);
+    setShowMapSelect(false);
     engineRef.current?.setMobileMove(0, 0);
     engineRef.current?.setMobileFiring(false);
     engineRef.current?.setViewMode('armory');
+  }, []);
+
+  const handleOpenMapSelectFromMatch = useCallback(() => {
+    setEditingLayout(false);
+    engineRef.current?.setMobileMove(0, 0);
+    engineRef.current?.setMobileFiring(false);
+    engineRef.current?.setViewMode('armory');
+    setShowMapSelect(true);
   }, []);
 
   const handleSelectWeapon = useCallback((id: WeaponId) => {
@@ -361,30 +385,47 @@ export default function App() {
     engineRef.current?.setExplodedView(next);
   }, [hud.explodedView]);
 
-  const handleSelectStage = useCallback((stageId: StageId) => {
-    if (mpClientRef.current) {
-      if (mpClientRef.current.isHost) {
-        mpClientRef.current.setStageAsHost(stageId);
+  const handleSelectStage = useCallback(
+    (stageId: StageId) => {
+      if (showLobby) {
+        setLobbyStageId(stageId);
         engineRef.current?.setStage(stageId);
+        return;
       }
-      return;
-    }
-    engineRef.current?.setStage(stageId);
-  }, []);
+      if (mpClientRef.current) {
+        if (mpClientRef.current.isHost) {
+          mpClientRef.current.setStageAsHost(stageId);
+          engineRef.current?.setStage(stageId);
+        }
+        return;
+      }
+      engineRef.current?.setStage(stageId);
+    },
+    [showLobby]
+  );
 
-  const handleSelectTimeOfDay = useCallback((timeOfDay: TimeOfDay) => {
-    if (mpClientRef.current) {
-      if (mpClientRef.current.isHost) {
-        mpClientRef.current.setTimeOfDayAsHost(timeOfDay);
+  const handleSelectTimeOfDay = useCallback(
+    (timeOfDay: TimeOfDay) => {
+      if (showLobby) {
+        setLobbyTimeOfDay(timeOfDay);
         engineRef.current?.setTimeOfDay(timeOfDay);
+        return;
       }
-      return;
-    }
-    engineRef.current?.setTimeOfDay(timeOfDay);
-  }, []);
+      if (mpClientRef.current) {
+        if (mpClientRef.current.isHost) {
+          mpClientRef.current.setTimeOfDayAsHost(timeOfDay);
+          engineRef.current?.setTimeOfDay(timeOfDay);
+        }
+        return;
+      }
+      engineRef.current?.setTimeOfDay(timeOfDay);
+    },
+    [showLobby]
+  );
 
   const handleEnterRange = useCallback(() => {
     setEditingLayout(false);
+    setShowMapSelect(false);
     engineRef.current?.setViewMode('fps');
     engineRef.current?.lockPointer(mobileControlsEnabled);
   }, [mobileControlsEnabled]);
@@ -491,10 +532,17 @@ export default function App() {
       <div ref={mountRef} className="w-full h-full" />
 
       {/* Initial Username + Room Creation/Join Lobby */}
-      {showLobby && (
+      {showLobby && !showMapSelect && (
         <LobbyOverlay
           username={username}
           onUsernameChange={handleUsernameChange}
+          stageId={lobbyStageId}
+          timeOfDay={lobbyTimeOfDay}
+          onOpenMapSelect={() => {
+            engineRef.current?.setStage(lobbyStageId);
+            engineRef.current?.setTimeOfDay(lobbyTimeOfDay);
+            setShowMapSelect(true);
+          }}
           initialRoomCode={initialRoomCode}
           connecting={connecting}
           error={lobbyError}
@@ -505,9 +553,10 @@ export default function App() {
       )}
 
       {/* Armory 3D Customization Studio */}
-      {!showLobby && hud.viewMode === 'armory' && (
+      {!showLobby && !showMapSelect && hud.viewMode === 'armory' && (
         <ArmoryMenu
           hud={hud}
+          weaponThumbnails={weaponThumbnails}
           activeSlot={activeSlot}
           onSelectSlot={setActiveSlot}
           sensitivity={sensitivity}
@@ -517,8 +566,7 @@ export default function App() {
           onSelectWeapon={handleSelectWeapon}
           onSetEquippedSlot={handleSetEquippedSlot}
           onSelectTactical={handleSelectTactical}
-          onSelectStage={handleSelectStage}
-          onSelectTimeOfDay={handleSelectTimeOfDay}
+          onOpenMapSelect={() => setShowMapSelect(true)}
           onSetAttachment={handleSetAttachment}
           onToggleExplodedView={handleToggleExplodedView}
           onEnterRange={handleEnterRange}
@@ -531,8 +579,23 @@ export default function App() {
         />
       )}
 
+      {/* Dedicated Full-Screen Map Selection Overlay (Aerial 3D Preview) */}
+      {showMapSelect && (showLobby || hud.viewMode === 'armory') && (
+        <MapSelectOverlay
+          stageId={showLobby ? lobbyStageId : hud.stageId}
+          timeOfDay={showLobby ? lobbyTimeOfDay : hud.timeOfDay}
+          canChange={showLobby || !hud.room || hud.room.isHost}
+          confirmLabel={showLobby ? 'ロビーへ戻る' : '武器選択へ戻る'}
+          onSelectStage={handleSelectStage}
+          onSelectTimeOfDay={handleSelectTimeOfDay}
+          onConfirm={() => setShowMapSelect(false)}
+          onEnterRange={!showLobby ? handleEnterRange : undefined}
+          enterRangeLabel={hud.room ? '戦闘に出撃' : '射撃場へ出撃'}
+        />
+      )}
+
       {/* Tactical Range / FFA / Team Combat HUD */}
-      {!showLobby && (
+      {!showLobby && !showMapSelect && (
         <HUD
           hud={hud}
           weaponThumbnails={weaponThumbnails}
@@ -564,6 +627,7 @@ export default function App() {
           onCycleSpectator={handleCycleSpectator}
           onRematch={handleRematch}
           onReturnToArmory={handleReturnToArmory}
+          onOpenMapSelect={handleOpenMapSelectFromMatch}
           onLeaveRoom={handleLeaveRoom}
           getMinimapData={getMinimapData}
         />

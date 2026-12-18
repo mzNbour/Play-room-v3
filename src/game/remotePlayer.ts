@@ -16,11 +16,12 @@ function drawNameplateCanvas(
 ): void {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = 'rgba(12, 14, 20, 0.84)';
-  ctx.fillRect(10, 6, 236, 62);
+  const boxH = relation === 'ally' ? 68 : 62;
+  ctx.fillStyle = 'rgba(12, 14, 20, 0.86)';
+  ctx.fillRect(10, 4, 236, boxH);
   ctx.strokeStyle = invulnerable ? '#fde047' : relation === 'ally' ? '#22d3ee' : color;
   ctx.lineWidth = invulnerable ? 4 : 3;
-  ctx.strokeRect(10, 6, 236, 62);
+  ctx.strokeRect(10, 4, 236, boxH);
 
   const baseLabel =
     relation === 'ally'
@@ -30,12 +31,35 @@ function drawNameplateCanvas(
         : name.slice(0, 13);
   const label = invulnerable ? `[無敵] ${baseLabel}` : baseLabel;
 
-  ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
+  ctx.font = 'bold 19px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = invulnerable ? '#fde047' : relation === 'ally' ? '#67e8f9' : '#f8fafc';
-  ctx.fillText(label, 128, 31);
+  ctx.fillText(label, 128, 26);
 
+  const safeShield = Math.max(0, Math.ceil(shield));
+  const safeHp = Math.max(0, Math.ceil(hp));
   const shieldFrac = Math.max(0, Math.min(1, shield / 50));
+  const hpFrac = Math.max(0, Math.min(1, hp / 100));
+
+  if (relation === 'ally') {
+    ctx.font = 'bold 12px "Plus Jakarta Sans", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(`HP ${safeHp}  ·  SH ${safeShield}`, 128, 41);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(24, 46, 208, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(24, 46, Math.round(208 * shieldFrac), 6);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(24, 55, 208, 10);
+    ctx.fillStyle =
+      hpFrac > 0.5 ? '#4ade80' : hpFrac > 0.25 ? '#fbbf24' : '#f43f5e';
+    ctx.fillRect(24, 55, Math.round(208 * hpFrac), 10);
+    return;
+  }
+
   if (shieldFrac > 0) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.fillRect(24, 39, 208, 6);
@@ -48,15 +72,8 @@ function drawNameplateCanvas(
   ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.fillRect(24, hpY, 208, hpH);
 
-  const hpFrac = Math.max(0, Math.min(1, hp / 100));
   ctx.fillStyle =
-    relation === 'ally'
-      ? '#38bdf8'
-      : hpFrac > 0.5
-        ? '#34d399'
-        : hpFrac > 0.25
-          ? '#fbbf24'
-          : '#f43f5e';
+    hpFrac > 0.5 ? '#34d399' : hpFrac > 0.25 ? '#fbbf24' : '#f43f5e';
   ctx.fillRect(24, hpY, Math.round(208 * hpFrac), hpH);
 }
 

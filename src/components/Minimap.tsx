@@ -19,7 +19,8 @@ function drawArenaGeometry(
   const bw = bounds.maxX - bounds.minX;
   const bd = bounds.maxZ - bounds.minZ;
   const isMountain = data.stageId === 'mountain';
-  ctx.fillStyle = isMountain ? '#48663a' : '#756d63';
+  const isDesert = data.stageId === 'desert';
+  ctx.fillStyle = isMountain ? '#48663a' : isDesert ? '#9b6e4a' : '#756d63';
   ctx.fillRect(bounds.minX, bounds.minZ, bw, bd);
 
   if (isMountain) {
@@ -210,7 +211,12 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.clip();
 
-      ctx.fillStyle = data.stageId === 'mountain' ? '#24361d' : '#3b250b';
+      ctx.fillStyle =
+        data.stageId === 'mountain'
+          ? '#24361d'
+          : data.stageId === 'desert'
+            ? '#6a4828'
+            : '#3b250b';
       ctx.fillRect(0, 0, size, size);
 
       ctx.save();
@@ -245,7 +251,7 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
 
       ctx.restore();
 
-      if (curRoom && data.remotePlayers.length > 0) {
+      if (curRoom && isTeamMode && data.remotePlayers.length > 0) {
         const cosY = Math.cos(data.playerYaw);
         const sinY = Math.sin(data.playerYaw);
         const dotBaseR = size < 130 ? 3.5 : 4.6;
@@ -253,7 +259,7 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
 
         for (let i = 0; i < data.remotePlayers.length; i++) {
           const rp = data.remotePlayers[i];
-          if (!rp.alive || rp.inArmory) continue;
+          if (!rp.alive || rp.inArmory || rp.relation !== 'ally') continue;
 
           const wx = rp.x - data.playerX;
           const wz = rp.z - data.playerZ;
@@ -263,17 +269,12 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
           const distPx = Math.hypot(sx, sy);
           if (distPx > maxBlipR) continue;
 
-          let dotColor: string;
-          let strokeColor: string;
-          if (isTeamMode) {
-            if (rp.team === 'red') dotColor = TEAM_RED_COLOR;
-            else if (rp.team === 'blue') dotColor = TEAM_BLUE_COLOR;
-            else dotColor = rp.relation === 'ally' ? localArrowColor : TEAM_RED_COLOR;
-            strokeColor = rp.relation === 'ally' ? '#ffffff' : '#18181b';
-          } else {
-            dotColor = TEAM_RED_COLOR;
-            strokeColor = '#18181b';
-          }
+          const dotColor =
+            rp.team === 'red'
+              ? TEAM_RED_COLOR
+              : rp.team === 'blue'
+                ? TEAM_BLUE_COLOR
+                : localArrowColor;
 
           ctx.save();
           ctx.beginPath();
@@ -281,7 +282,7 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
           ctx.fillStyle = dotColor;
           ctx.fill();
           ctx.lineWidth = 1.3;
-          ctx.strokeStyle = strokeColor;
+          ctx.strokeStyle = '#ffffff';
           ctx.stroke();
           ctx.restore();
         }
@@ -375,15 +376,6 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
               }}
             />
             <span>味方</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <span
-              className="w-2 h-2 rounded-full border border-zinc-900"
-              style={{
-                backgroundColor: localTeam === 'red' ? TEAM_BLUE_COLOR : TEAM_RED_COLOR,
-              }}
-            />
-            <span>敵</span>
           </span>
         </div>
       )}

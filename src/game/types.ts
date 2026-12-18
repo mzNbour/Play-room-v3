@@ -187,7 +187,8 @@ export type StageId =
   | 'ruined_city'
   | 'military_base'
   | 'shinjuku_ruins'
-  | 'mountain';
+  | 'mountain'
+  | 'desert';
 
 export type TimeOfDay = 'normal' | 'morning' | 'night';
 

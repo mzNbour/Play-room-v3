@@ -9,6 +9,7 @@ import {
 } from './attachments';
 import { ballisticAudio } from './audio';
 import { createFactoryStage } from './factoryStage';
+import { createDesertStage } from './desertStage';
 import { createGunMaterialLibrary, type GunMaterialLibrary } from './materials';
 import { createMilitaryBaseStage } from './militaryBaseStage';
 import { createMountainStage } from './mountainStage';
@@ -200,6 +201,7 @@ const RUINED_CITY_BG = 0x8b8478;
 const MILITARY_BASE_BG = 0x8aa8c4;
 const SHINJUKU_RUINS_BG = 0x7bc7f2;
 const MOUNTAIN_BG = 0x9ac8eb;
+const DESERT_BG = 0x3ea8c4;
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
@@ -345,6 +347,7 @@ export class FPSEngine {
   private smokeBlindAlpha = 0;
   private explosionShake = 0;
   private viewMode: 'fps' | 'armory' = 'armory';
+  private mapPreviewActive = false;
   private explodedView = true;
   private explodeBlend = 1;
   private sensitivity = 1.0;
@@ -613,6 +616,7 @@ export class FPSEngine {
       military_base: createMilitaryBaseStage(maxAniso),
       shinjuku_ruins: createShinjukuStage(maxAniso),
       mountain: createMountainStage(maxAniso),
+      desert: createDesertStage(maxAniso),
     };
     for (const [id, st] of Object.entries(this.stages)) {
       st.group.visible = false;
@@ -691,8 +695,8 @@ export class FPSEngine {
     this.enterArmorySceneSetup();
 
     this.thumbRenderer = new WeaponThumbnailRenderer(this.scene.environment);
-    for (const eqId of this.equippedWeapons) {
-      this.refreshWeaponThumbnail(eqId, false);
+    for (const id of WEAPON_ORDER) {
+      this.refreshWeaponThumbnail(id, false);
     }
 
     // 9. Muzzle Flash & Light
@@ -1723,10 +1727,14 @@ export class FPSEngine {
     this.cameraRoll = 0;
 
     this.syncTargetsVisibility();
-    if (this.viewMode === 'fps') {
+    if (this.viewMode === 'fps' || this.mapPreviewActive) {
       this.applyStageAtmosphere(stageId, this.timeOfDay);
-      this.camera.position.copy(this.savedFpsCamPos);
-      this.camera.quaternion.copy(this.savedFpsCamQuat);
+      if (this.viewMode === 'fps') {
+        this.camera.position.copy(this.savedFpsCamPos);
+        this.camera.quaternion.copy(this.savedFpsCamQuat);
+      } else {
+        this.updateMapPreviewCamera();
+      }
     }
 
     ballisticAudio.playMechanicalClick(800, 0.03, 0.12);
@@ -1736,11 +1744,46 @@ export class FPSEngine {
   public setTimeOfDay(timeOfDay: TimeOfDay): void {
     if (this.timeOfDay === timeOfDay) return;
     this.timeOfDay = timeOfDay;
-    if (this.viewMode === 'fps') {
+    if (this.viewMode === 'fps' || this.mapPreviewActive) {
       this.applyStageAtmosphere(this.stageId, timeOfDay);
     }
     ballisticAudio.playMechanicalClick(860, 0.03, 0.12);
     this.emitHud(true);
+  }
+
+  public setMapPreview(active: boolean): void {
+    if (this.mapPreviewActive === active) return;
+    this.mapPreviewActive = active;
+    if (this.viewMode !== 'armory') return;
+    if (active) {
+      this.showcasePivot.visible = false;
+      this.applyStageAtmosphere(this.stageId, this.timeOfDay);
+      this.updateMapPreviewCamera();
+    } else {
+      this.enterArmorySceneSetup();
+    }
+  }
+
+  private updateMapPreviewCamera(): void {
+    const b = this.rangeStage.bounds;
+    const cx = (b.minX + b.maxX) * 0.5;
+    const cz = (b.minZ + b.maxZ) * 0.5;
+    const spanX = b.maxX - b.minX;
+    const spanZ = b.maxZ - b.minZ;
+    const span = Math.max(spanX, spanZ);
+    const orbitRadius = span * 0.44;
+    const camHeight = Math.max(22, span * 0.34);
+    const angle = Math.PI * 0.24 + Math.sin(performance.now() * 0.00014) * 0.28;
+    this.camera.position.set(
+      cx + Math.sin(angle) * orbitRadius,
+      camHeight,
+      cz + Math.cos(angle) * orbitRadius
+    );
+    this.camera.lookAt(cx, 1.5, cz);
+    if (this.camera.fov !== 52) {
+      this.camera.fov = 52;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   private applyStageAtmosphere(
@@ -1762,7 +1805,9 @@ export class FPSEngine {
               ? MILITARY_BASE_BG
               : stageId === 'shinjuku_ruins'
                 ? SHINJUKU_RUINS_BG
-                : MOUNTAIN_BG;
+                : stageId === 'desert'
+                  ? DESERT_BG
+                  : MOUNTAIN_BG;
     const baseDensity =
       stageId === 'factory'
         ? 0.006
@@ -1774,7 +1819,9 @@ export class FPSEngine {
               ? 0.0038
               : stageId === 'shinjuku_ruins'
                 ? 0.0021
-                : 0.0028;
+                : stageId === 'desert'
+                  ? 0.0026
+                  : 0.0028;
 
     const skyColor = new THREE.Color(baseBgHex);
     if (timeOfDay === 'morning') {
@@ -1791,6 +1838,7 @@ export class FPSEngine {
         skyColor.copy(_nightSky);
         if (stageId === 'ruined_city') skyColor.setHex(0x0c101b);
         else if (stageId === 'mountain') skyColor.setHex(0x070d1c);
+        else if (stageId === 'desert') skyColor.setHex(0x0a111f);
       }
       this.rangeFog.density = baseDensity * 1.24;
     } else {
@@ -1882,6 +1930,16 @@ export class FPSEngine {
       this.rimLight.color.setHex(0xb9d1e8);
       this.rimLight.intensity = 0.46;
       this.rimLight.position.set(-26, 20, -30);
+    } else if (stageId === 'desert') {
+      this.hemiLight.color.setHex(0xa8e4f4);
+      this.hemiLight.groundColor.setHex(0x7d4f30);
+      this.hemiLight.intensity = 1.04;
+      this.sunLight.color.setHex(0xffe1ae);
+      this.sunLight.intensity = 2.95;
+      this.sunLight.position.set(-34, 62, 18);
+      this.rimLight.color.setHex(0xf6cfa0);
+      this.rimLight.intensity = 0.48;
+      this.rimLight.position.set(28, 18, -32);
     } else {
       this.hemiLight.color.setHex(0xc7d6e6);
       this.hemiLight.groundColor.setHex(0x343840);
@@ -1911,6 +1969,12 @@ export class FPSEngine {
     this.rimLight.color.setHex(0x67e8f9);
     this.rimLight.intensity = 0.85;
     this.rimLight.position.set(-14, 10, -20);
+    if (this.mapPreviewActive) {
+      this.showcasePivot.visible = false;
+      this.applyStageAtmosphere(this.stageId, this.timeOfDay);
+      this.updateMapPreviewCamera();
+      return;
+    }
     for (const st of Object.values(this.stages)) {
       st.group.visible = false;
     }
@@ -2741,6 +2805,7 @@ export class FPSEngine {
     } else {
       // Snap all exploded parts back to exact combat rest before switching to FPS
       this.resetWeaponSubPartTransforms(this.currentWeaponId, currentModel);
+      this.mapPreviewActive = false;
 
       this.showcasePivot.remove(currentModel.root);
       this.showcasePivot.visible = false;
@@ -4457,6 +4522,11 @@ export class FPSEngine {
     );
 
     if (this.viewMode === 'armory') {
+      if (this.mapPreviewActive) {
+        this.updateMapPreviewCamera();
+        this.rangeStage.update(dt);
+        return;
+      }
       this.applyExplodedOffsets(this.currentWeaponId, model, state, this.explodeBlend);
       this.showcasePivot.rotation.y = THREE.MathUtils.damp(
         this.showcasePivot.rotation.y,
@@ -5711,6 +5781,7 @@ export class FPSEngine {
       for (const p of snapshot.players) {
         if (p.id === snapshot.localPlayerId || p.id === spectateTarget?.id) continue;
         const relation = this.getTeamRelation(p, localTeam);
+        if (relation !== 'ally') continue;
         const avatar = this.remoteAvatars.get(p.id);
         const rx = avatar ? avatar.root.position.x : p.x;
         const rz = avatar ? avatar.root.position.z : p.z;
@@ -5727,7 +5798,7 @@ export class FPSEngine {
       }
       if (snapshot.gameMode === 'team' && snapshot.rebootCards) {
         for (const c of snapshot.rebootCards) {
-          if (localTeam && c.team !== localTeam) continue;
+          if (!localTeam || c.team !== localTeam) continue;
           rebootCards.push({
             id: c.id,
             ownerId: c.ownerId,

@@ -1,6 +1,22 @@
-import { Box, Check, Copy, Crosshair, Layers, LogOut, Move, SlidersHorizontal, Smartphone, Users, Volume2, VolumeX } from 'lucide-react';
+import {
+  ArrowLeft,
+  Box,
+  Check,
+  Copy,
+  Crosshair,
+  Layers,
+  LogOut,
+  MapPin,
+  Move,
+  SlidersHorizontal,
+  Smartphone,
+  Users,
+  Volume2,
+  VolumeX,
+  Wrench,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
-import { TacticalSilhouette, WeaponSilhouette } from './WeaponSilhouette';
+import { TacticalRealisticIcon, WeaponSilhouette } from './WeaponSilhouette';
 import type {
   AttachmentSlot,
   GripId,
@@ -9,10 +25,8 @@ import type {
   MuzzleId,
   OpticId,
   SkinId,
-  StageId,
   StockId,
   TacticalId,
-  TimeOfDay,
   WeaponId,
   WeaponLoadout,
 } from '../game/types';
@@ -29,18 +43,19 @@ import {
   SKIN_ORDER,
   SKINS,
   SLOT_ORDER,
-  STAGE_OPTIONS,
+  STAGE_META,
   STOCK_ORDER,
   STOCKS,
   TACTICAL_ORDER,
   TACTICALS,
-  TIME_OF_DAY_OPTIONS,
-  WEAPON_ORDER,
+  TIME_OF_DAY_LABELS,
+  WEAPON_DAMAGE,
   WEAPONS,
 } from '../game/weaponsData';
 
 interface ArmoryMenuProps {
   hud: HudSnapshot;
+  weaponThumbnails: Partial<Record<WeaponId, string>>;
   activeSlot: AttachmentSlot;
   onSelectSlot: (slot: AttachmentSlot) => void;
   sensitivity: number;
@@ -50,8 +65,7 @@ interface ArmoryMenuProps {
   onSelectWeapon: (id: WeaponId) => void;
   onSetEquippedSlot: (slotIndex: 0 | 1, id: WeaponId) => void;
   onSelectTactical: (id: TacticalId) => void;
-  onSelectStage: (stage: StageId) => void;
-  onSelectTimeOfDay: (timeOfDay: TimeOfDay) => void;
+  onOpenMapSelect: () => void;
   onSetAttachment: (
     weaponId: WeaponId,
     slot: keyof WeaponLoadout,
@@ -75,6 +89,12 @@ const SLOT_META: Record<AttachmentSlot, { jp: string; en: string }> = {
   mag: { jp: 'マガジン', en: 'MAGAZINE' },
   muzzle: { jp: 'マズル', en: 'MUZZLE' },
 };
+
+const SIDEARM_IDS: WeaponId[] = ['glock17', 'm9'];
+const SMG_IDS: WeaponId[] = ['m11a1', 'uzi', 'tommy', 'p90'];
+const SHOTGUN_IDS: WeaponId[] = ['m870', 'mossberg500', 'ithaca37', 'benelli_m4'];
+const RIFLE_IDS: WeaponId[] = ['m4', 'ak74', 'stg44'];
+const SNIPER_IDS: WeaponId[] = ['kar98k', 'svd', 'm700', 'psg1'];
 
 function AttachmentGlyph({ slot, id }: { slot: AttachmentSlot; id: string }) {
   const c = '#67e8f9';
@@ -183,6 +203,7 @@ function AttachmentGlyph({ slot, id }: { slot: AttachmentSlot; id: string }) {
 
 export function ArmoryMenu({
   hud,
+  weaponThumbnails,
   activeSlot,
   onSelectSlot,
   sensitivity,
@@ -192,8 +213,7 @@ export function ArmoryMenu({
   onSelectWeapon,
   onSetEquippedSlot,
   onSelectTactical,
-  onSelectStage,
-  onSelectTimeOfDay,
+  onOpenMapSelect,
   onSetAttachment,
   onToggleExplodedView,
   onEnterRange,
@@ -204,6 +224,8 @@ export function ArmoryMenu({
   onToggleMobileControls,
   onOpenHudCustomizer,
 }: ArmoryMenuProps) {
+  const [armoryView, setArmoryView] = useState<'collection' | 'customize'>('customize');
+  const [targetEquipSlot, setTargetEquipSlot] = useState<0 | 1>(0);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const tapStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const lastTouchAtRef = useRef<number>(0);
@@ -255,6 +277,17 @@ export function ArmoryMenu({
     setCopiedInvite(true);
     window.setTimeout(() => setCopiedInvite(false), 1800);
   };
+
+  const handlePickWeaponFromGrid = (id: WeaponId) => {
+    onSelectWeapon(id);
+    const alreadyInSlot = hud.equippedWeapons.indexOf(id);
+    if (alreadyInSlot === 0 || alreadyInSlot === 1) {
+      setTargetEquipSlot(alreadyInSlot);
+    } else {
+      onSetEquippedSlot(targetEquipSlot, id);
+    }
+  };
+
   const activeSpec = WEAPONS[hud.weaponId];
   const activeOptic = OPTICS[hud.loadout.optic];
   const activeStock = STOCKS[hud.loadout.stock];
@@ -262,6 +295,7 @@ export function ArmoryMenu({
   const activeMag = MAGAZINES[hud.loadout.mag];
   const activeMuzzle = MUZZLES[hud.loadout.muzzle];
   const activeSkin = SKINS[hud.loadout.skin];
+  const activeDmg = WEAPON_DAMAGE[hud.weaponId];
 
   const effectiveMag = getEffectiveMagSize(activeSpec, hud.loadout.mag);
   const totalRecoilPct = Math.round(
@@ -303,219 +337,282 @@ export function ArmoryMenu({
     }
   })();
 
+  const renderCollectionCard = (id: WeaponId, heightClass: string) => {
+    const w = WEAPONS[id];
+    const dmg = WEAPON_DAMAGE[id];
+    const selected = hud.weaponId === id;
+    const equippedSlotIdx = hud.equippedWeapons.indexOf(id);
+    const thumbUrl = weaponThumbnails[id];
+    const isPellet = Boolean(w.pellets && w.pellets > 1);
+
+    return (
+      <div
+        key={id}
+        className={`group relative flex flex-col justify-between overflow-hidden border transition-all duration-150 ${heightClass} ${
+          selected
+            ? 'bg-gradient-to-b from-[#edf5fc]/30 via-[#c8dcec]/22 to-[#a4bed4]/24 border-[#7dd3fc]/85 shadow-[0_0_18px_rgba(79,209,197,0.22)]'
+            : 'bg-gradient-to-b from-[#dce6f0]/18 via-[#b8c8d8]/12 to-[#8fa2b6]/14 border-white/18 hover:from-[#e6f0f9]/28 hover:to-[#c2d2e2]/22 hover:border-white/40'
+        }`}
+      >
+        <button
+          type="button"
+          {...makeTapProps(() => handlePickWeaponFromGrid(id))}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            handlePickWeaponFromGrid(id);
+            setArmoryView('customize');
+          }}
+          className="touch-manipulation relative flex-1 min-h-0 w-full flex items-center justify-center px-3 py-1 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#4fd1c5]"
+        >
+          {thumbUrl ? (
+            <img
+              src={thumbUrl}
+              alt={w.japaneseName}
+              draggable={false}
+              className="max-h-[86%] max-w-[86%] object-contain scale-x-[-1] pointer-events-none select-none drop-shadow-[0_6px_10px_rgba(0,0,0,0.48)] transition-transform duration-150 group-hover:scale-x-[-1.05] group-hover:scale-y-[1.05]"
+            />
+          ) : (
+            <WeaponSilhouette id={id} active={selected} className="w-24 h-10 opacity-90" />
+          )}
+
+          {/* Subtle top-left damage telemetry */}
+          <span
+            className={`absolute top-1 left-1.5 text-[9px] font-mono-tabular tracking-tight pointer-events-none transition-colors ${
+              selected ? 'text-white font-semibold' : 'text-slate-200/70 group-hover:text-white/90'
+            }`}
+          >
+            胴{dmg.body}
+            {isPellet ? `×${w.pellets}` : ''} / 頭{dmg.head}
+          </span>
+        </button>
+
+        {/* Top-right 1 / 2 quick slot assign buttons */}
+        <div className="absolute top-1 right-1 flex items-center gap-0.5 z-10">
+          {([0, 1] as const).map((idx) => {
+            const isAssigned = equippedSlotIdx === idx;
+            return (
+              <button
+                key={idx}
+                type="button"
+                {...makeTapProps(() => {
+                  onSelectWeapon(id);
+                  onSetEquippedSlot(idx, id);
+                  setTargetEquipSlot(idx);
+                })}
+                title={`持ち込み枠${idx + 1}にセット`}
+                className={`touch-manipulation w-4.5 h-4.5 rounded-[2px] text-[9px] font-mono-tabular font-extrabold transition-colors cursor-pointer ${
+                  isAssigned
+                    ? idx === 0
+                      ? 'bg-amber-400 text-slate-950 shadow-xs'
+                      : 'bg-[#4fd1c5] text-slate-950 shadow-xs'
+                    : 'bg-slate-950/45 text-slate-200/80 hover:bg-slate-950/80 hover:text-white border border-white/15'
+                }`}
+              >
+                {idx + 1}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Signature Valorant frosted bottom nameplate bar */}
+        <button
+          type="button"
+          {...makeTapProps(() => handlePickWeaponFromGrid(id))}
+          className={`touch-manipulation w-full px-2 py-0.5 text-center border-t transition-colors cursor-pointer shrink-0 ${
+            selected
+              ? 'bg-[#f1f5f9]/65 border-white/70 text-slate-950 font-extrabold'
+              : 'bg-[#cbd5e1]/22 border-white/15 text-white/95 font-bold group-hover:bg-[#e2e8f0]/34'
+          }`}
+        >
+          <span className="block text-[10px] sm:text-[11px] tracking-[0.12em] uppercase truncate">
+            {w.japaneseName}
+          </span>
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between gap-2 p-2.5 sm:p-4 md:p-5 select-none overflow-hidden">
-      {/* TOP BAR: 3-column grid on md+ so right controls never wrap left onto the weapon list */}
-      <div className="shrink-0 flex flex-wrap md:grid md:grid-cols-[minmax(204px,248px)_minmax(0,1fr)_minmax(220px,310px)] lg:grid-cols-[minmax(220px,264px)_minmax(0,1fr)_minmax(250px,360px)] xl:grid-cols-[264px_minmax(0,1fr)_auto] items-start justify-between gap-2 md:gap-3">
-        {/* Top Left brand + Room Status + Stage Selector */}
-        <div className="order-1 pointer-events-auto flex flex-col gap-1.5 bg-[#1a1529]/95 border border-white/15 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 w-auto max-w-[58vw] md:max-w-none md:w-full">
+    <div
+      className={`fixed inset-0 z-20 flex flex-col justify-between select-none overflow-hidden transition-colors duration-200 ${
+        armoryView === 'collection'
+          ? 'pointer-events-auto bg-gradient-to-b from-[#364453]/88 via-[#445464]/84 to-[#26313e]/92 backdrop-blur-md'
+          : 'pointer-events-none p-2.5 sm:p-4 md:p-5 gap-2'
+      }`}
+    >
+      {/* ==================== VALORANT TOP NAVIGATION BAR ==================== */}
+      <header
+        className={`shrink-0 pointer-events-auto flex flex-wrap items-center justify-between gap-2 ${
+          armoryView === 'collection'
+            ? 'px-3 sm:px-6 py-2 border-b border-white/18 bg-[#1e2733]/78'
+            : 'bg-[#1a1529]/90 border border-white/15 rounded-xl px-3 py-2'
+        }`}
+      >
+        {/* Zone 1: Room Status or Solo Lobby Link */}
+        <div className="flex items-center gap-2 min-w-0">
           {hud.room ? (
-            <div className="flex flex-col gap-1.5 pb-1.5 border-b border-white/10">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex items-center gap-1.5">
-                  <span className="text-xs font-extrabold text-white truncate max-w-[110px]">
-                    {hud.room.roomName}
-                  </span>
-                  <span
-                    className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
-                      hud.room.gameMode === 'team'
-                        ? 'bg-gradient-to-r from-rose-500/85 to-blue-500/85 text-white'
-                        : 'bg-[#4fd1c5]/20 text-[#4fd1c5]'
-                    }`}
-                  >
-                    {hud.room.gameMode === 'team' ? 'チーム戦' : '個人戦'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    {...makeTapProps(handleCopyInvite)}
-                    className="touch-manipulation flex items-center gap-1 px-2 py-0.5 rounded bg-[#231c38] hover:bg-[#2d2448] border border-white/15 text-[10px] font-bold text-slate-200 cursor-pointer whitespace-nowrap"
-                  >
-                    {copiedInvite ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-400" />
-                        <span className="text-emerald-300">完了</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3 text-[#4fd1c5]" />
-                        <span>招待</span>
-                      </>
-                    )}
-                  </button>
-                  {onLeaveRoom && (
-                    <button
-                      type="button"
-                      {...makeTapProps(onLeaveRoom)}
-                      title="ルームを退出"
-                      className="touch-manipulation p-1 rounded bg-red-500/15 hover:bg-red-500/30 border border-red-400/30 text-red-300 cursor-pointer"
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <span className="text-xs font-extrabold text-white truncate max-w-[120px]">
+                {hud.room.roomName}
+              </span>
+              <span className="text-[10px] font-bold text-[#4fd1c5] whitespace-nowrap">
+                {hud.room.gameMode === 'team' ? 'チーム戦' : '個人戦'} · {hud.room.players.length}/
+                {hud.room.maxPlayers}人
+              </span>
+              {hud.room.gameMode === 'team' && (() => {
+                const me = hud.room.players.find((pl) => pl.id === hud.room?.localPlayerId);
+                const isRed = me?.team === 'red';
+                return (
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`text-[10px] font-extrabold whitespace-nowrap ${
+                        isRed ? 'text-rose-400' : 'text-blue-400'
+                      }`}
                     >
-                      <LogOut className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {hud.room.gameMode === 'team' && (
-                <div className="flex items-center justify-between gap-1.5 bg-[#120e1c] border border-white/10 rounded-md px-2 py-1">
-                  {(() => {
-                    const me = hud.room.players.find((pl) => pl.id === hud.room?.localPlayerId);
-                    const isRed = me?.team === 'red';
-                    return (
-                      <>
-                        <span
-                          className={`text-[10px] font-extrabold ${
-                            isRed ? 'text-rose-400' : 'text-blue-400'
-                          }`}
-                        >
-                          自チーム: {isRed ? 'RED TEAM' : 'BLUE TEAM'}
-                        </span>
-                        {onSwitchTeam && (
-                          <button
-                            type="button"
-                            {...makeTapProps(onSwitchTeam)}
-                            className="touch-manipulation px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[9px] font-bold text-slate-200 cursor-pointer"
-                          >
-                            チーム切替
-                          </button>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
+                      {isRed ? 'RED' : 'BLUE'}
+                    </span>
+                    {onSwitchTeam && (
+                      <button
+                        type="button"
+                        {...makeTapProps(onSwitchTeam)}
+                        className="touch-manipulation px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-200 cursor-pointer whitespace-nowrap"
+                      >
+                        チーム切替
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+              <button
+                type="button"
+                {...makeTapProps(handleCopyInvite)}
+                className="touch-manipulation flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-bold text-slate-100 cursor-pointer whitespace-nowrap"
+              >
+                {copiedInvite ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-400" />
+                    <span className="text-emerald-300">完了</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3 text-[#4fd1c5]" />
+                    <span>招待</span>
+                  </>
+                )}
+              </button>
+              {onLeaveRoom && (
+                <button
+                  type="button"
+                  {...makeTapProps(onLeaveRoom)}
+                  title="ルームを退出"
+                  className="touch-manipulation p-1 rounded bg-red-500/15 hover:bg-red-500/30 border border-red-400/30 text-red-300 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
               )}
-
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-300 flex-wrap">
-                <Users className="w-3 h-3 text-amber-400 shrink-0" />
-                <span>
-                  {hud.room.players.length}/{hud.room.maxPlayers}人
-                </span>
-                {hud.room.players.map((p) => (
-                  <span
-                    key={p.id}
-                    className="px-1.5 py-0.5 rounded bg-black/30 border border-white/10 text-[10px] font-semibold truncate max-w-[82px]"
-                    style={{ borderLeftColor: p.color, borderLeftWidth: 3 }}
-                  >
-                    {p.name}
-                  </span>
-                ))}
-              </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2">
-              <span className="hidden lg:block font-display text-xs font-bold tracking-wider text-white truncate">
-                TACTICAL ARMORY 3D
+            <div className="flex items-center gap-3">
+              <span className="font-display text-xs sm:text-sm font-extrabold tracking-[0.16em] text-white whitespace-nowrap shrink-0">
+                ARSENAL
               </span>
               {onOpenLobby && (
                 <button
                   type="button"
                   {...makeTapProps(onOpenLobby)}
-                  className="touch-manipulation px-2 py-0.5 rounded bg-[#4fd1c5]/15 hover:bg-[#4fd1c5]/25 border border-[#4fd1c5]/50 text-[10px] font-bold text-[#4fd1c5] cursor-pointer whitespace-nowrap"
+                  className="touch-manipulation px-2.5 py-1 rounded bg-[#4fd1c5]/15 hover:bg-[#4fd1c5]/25 border border-[#4fd1c5]/50 text-[11px] font-bold text-[#4fd1c5] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   対戦ロビーへ
                 </button>
               )}
             </div>
           )}
-
-          <div className="grid grid-cols-3 gap-1">
-            {STAGE_OPTIONS.map((stage) => {
-              const active = hud.stageId === stage.id;
-              const disabled = Boolean(hud.room && !hud.room.isHost);
-              return (
-                <button
-                  key={stage.id}
-                  type="button"
-                  disabled={disabled}
-                  {...makeTapProps(() => onSelectStage(stage.id), disabled)}
-                  className={`touch-manipulation px-1.5 py-1 rounded-md text-[10px] font-bold transition-colors whitespace-nowrap text-center ${
-                    active
-                      ? 'bg-[#4fd1c5] text-slate-950'
-                      : 'bg-[#141020] text-slate-300 hover:text-white hover:bg-white/10'
-                  } ${disabled ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
-                >
-                  {stage.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1 pt-0.5 border-t border-white/10">
-            {TIME_OF_DAY_OPTIONS.map((tod) => {
-              const active = hud.timeOfDay === tod.id;
-              const disabled = Boolean(hud.room && !hud.room.isHost);
-              return (
-                <button
-                  key={tod.id}
-                  type="button"
-                  disabled={disabled}
-                  {...makeTapProps(() => onSelectTimeOfDay(tod.id), disabled)}
-                  className={`touch-manipulation px-1.5 py-1 rounded-md text-[10px] font-bold transition-colors whitespace-nowrap text-center ${
-                    active
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-[#141020] text-slate-300 hover:text-white hover:bg-white/10'
-                  } ${disabled ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
-                >
-                  {tod.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
-        {/* Center Header: Weapon Title + Ballistic Summary */}
-        <div className="order-3 md:order-2 w-full md:w-auto min-w-0 mx-auto flex flex-col items-center">
-          <div className="mt-0.5 md:mt-1 text-center max-w-full">
-            <div className="flex items-center justify-center gap-2">
-              <h1 className="font-display text-lg sm:text-2xl md:text-2xl lg:text-3xl font-extrabold tracking-wide text-white drop-shadow truncate">
-                {activeSpec.japaneseName}
-              </h1>
-              <span className="px-1.5 sm:px-2 py-0.5 rounded border border-emerald-400/50 bg-emerald-500/10 text-[9px] sm:text-[10px] font-mono-tabular font-bold text-emerald-300 uppercase whitespace-nowrap shrink-0">
-                {activeSpec.category}
-              </span>
-            </div>
-
-            <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 text-[10px] sm:text-xs font-mono-tabular text-amber-300">
-              <span>{activeSpec.caliber}</span>
-              <span>装弾 {effectiveMag}発</span>
-              <span>反動 {totalRecoilPct}%</span>
-              <span className="hidden sm:inline">ADS {totalAdsPct}%</span>
-              <span>倍率 {activeOptic.zoomLabel}</span>
-              {activeMuzzle.suppressed && <span className="text-cyan-300">消音化</span>}
-            </div>
-          </div>
-        </div>
-
-        {/* Top Right: Exploded Toggle + Touch Toggle + Layout + Sensitivity + Mute */}
-        <div className="order-2 md:order-3 pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 max-w-[40vw] md:max-w-full xl:max-w-none md:justify-self-end">
+        {/* Zone 2: Valorant-style Center Nav (COLLECTION / DEPLOY / CUSTOMIZE / MAP) */}
+        <nav className="flex items-center gap-3 sm:gap-5">
           <button
             type="button"
-            {...makeTapProps(onToggleExplodedView)}
-            className={`touch-manipulation flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              hud.explodedView
-                ? 'bg-[#4fd1c5]/15 border-[#4fd1c5] text-[#4fd1c5]'
-                : 'bg-[#1a1529]/95 border-white/15 text-slate-200 hover:border-white/30'
+            {...makeTapProps(() => setArmoryView('collection'))}
+            className={`touch-manipulation relative px-2 py-1 text-xs sm:text-sm font-extrabold tracking-[0.14em] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              armoryView === 'collection'
+                ? 'text-[#fef08a]'
+                : 'text-slate-300 hover:text-white'
             }`}
           >
-            {hud.explodedView ? <Layers className="w-3.5 h-3.5" /> : <Box className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{hud.explodedView ? '分解プレビュー' : '組立プレビュー'}</span>
-            <span className="sm:hidden">{hud.explodedView ? '分解' : '組立'}</span>
+            武器選択
+            {armoryView === 'collection' && (
+              <span className="absolute left-0 right-0 -bottom-2 h-[2px] bg-[#fef08a]" aria-hidden="true" />
+            )}
           </button>
+
+          <button
+            type="button"
+            {...makeTapProps(onOpenMapSelect)}
+            className="touch-manipulation relative flex items-center gap-1 px-2 py-1 text-xs sm:text-sm font-extrabold tracking-[0.14em] text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <MapPin className="w-3.5 h-3.5 text-amber-300" />
+            <span>マップ選択</span>
+          </button>
+
+          <button
+            type="button"
+            {...makeTapProps(onEnterRange)}
+            className="touch-manipulation flex items-center gap-1.5 px-4 sm:px-6 py-1.5 bg-gradient-to-b from-[#f0f6fc] to-[#cbd7e3] hover:from-white hover:to-[#dce6f0] text-slate-950 font-extrabold text-xs sm:text-sm tracking-[0.14em] border border-white/80 shadow-[0_2px_12px_rgba(255,255,255,0.2)] transition-transform active:scale-95 cursor-pointer whitespace-nowrap shrink-0 -skew-x-12"
+          >
+            <span className="skew-x-12 flex items-center gap-1.5">
+              <Crosshair className="w-3.5 h-3.5" />
+              <span>{hud.room ? '戦闘へ出撃' : '射撃場へ出撃'}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            {...makeTapProps(() => setArmoryView('customize'))}
+            className={`touch-manipulation relative flex items-center gap-1.5 px-2 py-1 text-xs sm:text-sm font-extrabold tracking-[0.14em] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              armoryView === 'customize'
+                ? 'text-[#4fd1c5]'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>3Dカスタム</span>
+            {armoryView === 'customize' && (
+              <span className="absolute left-0 right-0 -bottom-2 h-[2px] bg-[#4fd1c5]" aria-hidden="true" />
+            )}
+          </button>
+        </nav>
+
+        {/* Zone 3: Real Utility Controls (Exploded Preview / Touch / Sensitivity / Mute) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {armoryView === 'customize' && (
+            <button
+              type="button"
+              {...makeTapProps(onToggleExplodedView)}
+              className={`touch-manipulation flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                hud.explodedView
+                  ? 'bg-[#4fd1c5]/15 border-[#4fd1c5] text-[#4fd1c5]'
+                  : 'bg-white/5 border-white/15 text-slate-200 hover:border-white/35'
+              }`}
+            >
+              {hud.explodedView ? <Layers className="w-3.5 h-3.5" /> : <Box className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{hud.explodedView ? '分解' : '組立'}</span>
+            </button>
+          )}
 
           <button
             type="button"
             {...makeTapProps(onToggleMobileControls)}
             aria-label="タッチ操作切替"
             title="モバイル用タッチ操作のON/OFF"
-            className={`touch-manipulation flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`touch-manipulation flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
               mobileControlsEnabled
                 ? 'bg-[#4fd1c5]/15 border-[#4fd1c5] text-[#4fd1c5]'
-                : 'bg-[#1a1529]/95 border-white/15 text-slate-300 hover:border-white/30'
+                : 'bg-white/5 border-white/15 text-slate-300 hover:border-white/30'
             }`}
           >
             <Smartphone className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{mobileControlsEnabled ? 'タッチON' : 'タッチOFF'}</span>
+            <span className="hidden xl:inline">{mobileControlsEnabled ? 'タッチON' : 'タッチOFF'}</span>
           </button>
 
           {mobileControlsEnabled && (
@@ -523,17 +620,14 @@ export function ArmoryMenu({
               type="button"
               {...makeTapProps(onOpenHudCustomizer)}
               aria-label="ボタン配置編集"
-              title="モバイルボタンの位置・サイズをカスタマイズ"
-              className="touch-manipulation flex items-center gap-1 px-2 py-1.5 rounded-lg border bg-[#1a1529]/95 border-amber-400/45 text-amber-300 hover:bg-amber-400/15 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              className="touch-manipulation flex items-center gap-1 px-2 py-1 rounded border bg-white/5 border-amber-400/45 text-amber-300 hover:bg-amber-400/15 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Move className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">配置</span>
             </button>
           )}
 
-          <div className="flex items-center gap-1.5 bg-[#1a1529]/95 border border-white/15 rounded-lg px-2 py-1">
+          <div className="flex items-center gap-1.5 bg-white/5 border border-white/15 rounded px-2 py-1">
             <SlidersHorizontal className="w-3.5 h-3.5 text-[#4fd1c5] shrink-0" />
-            <span className="text-[10px] text-slate-400 hidden sm:inline">感度</span>
             <input
               type="range"
               aria-label="マウス・視点感度"
@@ -542,9 +636,9 @@ export function ArmoryMenu({
               step={0.05}
               value={sensitivity}
               onChange={(e) => onSensitivityChange(parseFloat(e.target.value))}
-              className="touch-pan-x w-14 sm:w-20 accent-[#4fd1c5] cursor-pointer"
+              className="touch-pan-x w-12 sm:w-16 accent-[#4fd1c5] cursor-pointer"
             />
-            <span className="text-[10px] sm:text-[11px] font-mono-tabular text-slate-200 w-7 sm:w-8 text-right">
+            <span className="text-[10px] font-mono-tabular text-slate-200 w-7 text-right">
               {sensitivity.toFixed(1)}x
             </span>
           </div>
@@ -553,412 +647,606 @@ export function ArmoryMenu({
             type="button"
             {...makeTapProps(onToggleMute)}
             aria-label={muted ? '音声オン' : 'ミュート'}
-            className="touch-manipulation bg-[#1a1529]/95 hover:bg-[#241d38] border border-white/15 rounded-lg p-1.5 text-slate-200 hover:text-white transition-colors cursor-pointer"
+            className="touch-manipulation bg-white/5 hover:bg-white/15 border border-white/15 rounded p-1.5 text-slate-200 hover:text-white transition-colors cursor-pointer"
           >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* MIDDLE SECTION: Left Weapon List + Open Center 3D Viewport + Right Options Drawer */}
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row md:items-stretch justify-between gap-2 md:gap-4 overflow-hidden">
-        {/* Left Vertical Weapon List + 2-Gun + 3rd Tactical Loadout */}
-        <div className="pointer-events-auto flex flex-col gap-1.5 w-full md:w-56 shrink-0 min-h-0">
-          <div className="shrink-0 bg-[#1a1529]/95 border border-white/15 rounded-lg p-1.5 sm:p-2">
-            <div className="text-[10px] font-bold tracking-wider text-slate-400 mb-1">
-              持ち込み装備（銃2丁 ＋ 枠3）
-            </div>
-            <div className="grid grid-cols-2 gap-1">
+      {/* ==================== VIEW 1: VALORANT 4-COLUMN COLLECTION GRID ==================== */}
+      {armoryView === 'collection' ? (
+        <div className="flex-1 min-h-0 flex flex-col max-w-[1380px] w-full mx-auto px-3 sm:px-6 py-2 sm:py-3 gap-2.5 overflow-hidden">
+          {/* Sub-bar: Equipped Slots (1 / 2 / 3) + Active Weapon Ballistics & Quick Customize */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/12">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <span className="text-[10px] font-bold tracking-[0.14em] text-slate-300 mr-1">
+                持ち込み装備:
+              </span>
               {([0, 1] as const).map((slotIdx) => {
                 const eqId = hud.equippedWeapons[slotIdx];
                 const eqSpec = WEAPONS[eqId];
-                const isCustomizing = hud.weaponId === eqId;
+                const isTarget = targetEquipSlot === slotIdx;
                 return (
                   <button
                     key={slotIdx}
                     type="button"
-                    {...makeTapProps(() => onSelectWeapon(eqId))}
-                    className={`touch-manipulation flex items-center gap-1 px-2 py-1 rounded border text-left transition-colors cursor-pointer min-w-0 ${
-                      isCustomizing
-                        ? 'bg-amber-400/15 border-amber-400/70 text-amber-200'
-                        : 'bg-[#141020] border-white/10 text-slate-200 hover:border-white/25'
+                    {...makeTapProps(() => {
+                      setTargetEquipSlot(slotIdx);
+                      onSelectWeapon(eqId);
+                    })}
+                    className={`touch-manipulation flex items-center gap-2 px-2.5 py-1 border text-left transition-colors cursor-pointer whitespace-nowrap ${
+                      isTarget
+                        ? 'bg-[#e2edf7]/25 border-[#7dd3fc] text-white'
+                        : 'bg-[#1e2733]/55 border-white/15 text-slate-200 hover:border-white/35'
                     }`}
                   >
-                    <span className="font-mono-tabular text-[10px] font-extrabold text-amber-400 shrink-0">
-                      {slotIdx + 1}
+                    <span
+                      className={`font-mono-tabular text-[10px] font-extrabold px-1 rounded-[2px] ${
+                        slotIdx === 0
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-[#4fd1c5] text-slate-950'
+                      }`}
+                    >
+                      枠{slotIdx + 1}
                     </span>
-                    <span className="text-[11px] font-bold truncate">{eqSpec.japaneseName}</span>
+                    <span className="text-[11px] font-bold">{eqSpec.japaneseName}</span>
                   </button>
                 );
               })}
-            </div>
 
-            <div className="mt-1.5 pt-1.5 border-t border-white/10">
-              <div className="flex items-center justify-between text-[9px] font-bold tracking-wider text-slate-400 mb-1">
-                <span>枠3（投擲装備）</span>
-                <span className="font-mono-tabular text-[#4fd1c5]">
-                  ×{TACTICALS[hud.equippedTactical].maxCount}
+              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#1e2733]/55 border border-white/15 text-slate-200 whitespace-nowrap">
+                <span className="font-mono-tabular text-[10px] font-extrabold text-slate-400">
+                  枠3
+                </span>
+                <span className="text-[11px] font-bold">
+                  {TACTICALS[hud.equippedTactical].shortName} ×{TACTICALS[hud.equippedTactical].maxCount}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-1">
-                {TACTICAL_ORDER.map((tid) => {
-                  const tSpec = TACTICALS[tid];
-                  const active = hud.equippedTactical === tid;
-                  return (
-                    <button
-                      key={tid}
-                      type="button"
-                      {...makeTapProps(() => onSelectTactical(tid))}
-                      title={tSpec.description}
-                      className={`touch-manipulation flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded border text-center transition-colors cursor-pointer min-w-0 ${
-                        active
-                          ? 'bg-[#4fd1c5] border-[#99f6e4] text-slate-950 font-extrabold shadow-xs'
-                          : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25 font-semibold'
-                      }`}
-                    >
-                      <TacticalSilhouette id={tid} active={active} className="w-4 h-4 shrink-0" />
-                      <span className="text-[9px] leading-tight truncate w-full">
-                        {tSpec.shortName}
-                      </span>
-                    </button>
-                  );
-                })}
+            </div>
+
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2 text-[11px] font-mono-tabular text-slate-200">
+                <span className="font-display font-extrabold text-white text-xs sm:text-sm">
+                  {activeSpec.japaneseName}
+                </span>
+                <span className="text-slate-400">·</span>
+                <span className="text-amber-300">
+                  胴{activeDmg.body}
+                  {activeSpec.pellets ? `×${activeSpec.pellets}` : ''} / 頭{activeDmg.head}
+                </span>
+                <span className="text-slate-400 hidden sm:inline">·</span>
+                <span className="hidden sm:inline text-slate-300">装弾 {effectiveMag}発</span>
               </div>
+              <button
+                type="button"
+                {...makeTapProps(() => setArmoryView('customize'))}
+                className="touch-manipulation flex items-center gap-1.5 px-3 py-1 bg-[#4fd1c5]/20 hover:bg-[#4fd1c5]/35 border border-[#4fd1c5]/70 text-[#99f6e4] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                <span>スキン・パーツ設定</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex md:flex-col gap-1.5 md:gap-2 overflow-x-auto md:overflow-x-visible md:flex-1 md:min-h-0 md:overflow-y-auto touch-pan-x md:touch-pan-y pb-0.5 md:pb-1 md:pr-1">
-            {WEAPON_ORDER.map((id) => {
-              const w = WEAPONS[id];
-              const selected = hud.weaponId === id;
-              const slotIdx = hud.equippedWeapons.indexOf(id);
-              return (
-                <div
-                  key={id}
-                  className={`group shrink-0 md:shrink min-w-[144px] md:min-w-0 flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg border transition-all -skew-x-6 ${
-                    selected
-                      ? 'bg-[#4fd1c5] border-[#99f6e4] text-slate-950 shadow-[0_4px_0_#0f766e] md:translate-x-1'
-                      : 'bg-[#1a1529]/95 border-white/12 text-slate-200 hover:border-white/30 hover:bg-[#231d37]'
-                  }`}
-                >
+          {/* 4-Column Valorant Arsenal Grid */}
+          <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 xl:gap-4 overflow-y-auto lg:overflow-y-auto pr-0.5">
+            {/* COLUMN 1: SIDEARMS + STAGE & TIME SETTINGS */}
+            <div className="flex flex-col gap-3 min-w-0">
+              <section className="flex flex-col gap-1.5">
+                <h2 className="text-[11px] font-extrabold tracking-[0.22em] text-white/90 text-center">
+                  SIDEARMS
+                </h2>
+                <div className="flex flex-col gap-1.5">
+                  {SIDEARM_IDS.map((id) =>
+                    renderCollectionCard(id, 'h-[76px] xl:h-[92px]')
+                  )}
+                </div>
+              </section>
+
+              {/* Active Map Launch Card (Map Selection is separated into its own full-screen view) */}
+              <section className="flex flex-col gap-2 mt-auto bg-[#1e2733]/60 border border-white/15 p-3">
+                <div className="flex items-center justify-between text-[10px] font-extrabold tracking-[0.18em] text-slate-300 border-b border-white/12 pb-1">
+                  <span>CURRENT MAP</span>
+                  <span className="text-amber-300 font-mono-tabular">
+                    {TIME_OF_DAY_LABELS[hud.timeOfDay]}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="font-display text-base font-black text-white">
+                    {STAGE_META[hud.stageId].label}
+                  </div>
+                  <div className="text-[10px] font-mono-tabular text-slate-300">
+                    {STAGE_META[hud.stageId].englishName} · {STAGE_META[hud.stageId].coords}
+                  </div>
+                </div>
+
                 <button
                   type="button"
-                  {...makeTapProps(() => onSelectWeapon(id))}
-                  className="touch-manipulation skew-x-6 flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer"
+                  {...makeTapProps(onOpenMapSelect)}
+                  className="touch-manipulation w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-[#2a3644] hover:bg-[#38495c] border border-white/25 hover:border-amber-300/75 text-xs font-extrabold text-white transition-colors cursor-pointer"
                 >
-                  <WeaponSilhouette id={id} active={selected} />
+                  <MapPin className="w-3.5 h-3.5 text-amber-300" />
+                  <span>マップ選択画面を開く</span>
+                </button>
+              </section>
+            </div>
+
+            {/* COLUMN 2: SMGS + SHOTGUNS */}
+            <div className="flex flex-col gap-3 min-w-0">
+              <section className="flex flex-col gap-1.5">
+                <h2 className="text-[11px] font-extrabold tracking-[0.22em] text-white/90 text-center">
+                  SMGS
+                </h2>
+                <div className="flex flex-col gap-1.5">
+                  {SMG_IDS.map((id) =>
+                    renderCollectionCard(id, 'h-[58px] xl:h-[66px]')
+                  )}
+                </div>
+              </section>
+
+              <section className="flex flex-col gap-1.5">
+                <h2 className="text-[11px] font-extrabold tracking-[0.22em] text-white/90 text-center">
+                  SHOTGUNS
+                </h2>
+                <div className="flex flex-col gap-1.5">
+                  {SHOTGUN_IDS.map((id) =>
+                    renderCollectionCard(id, 'h-[58px] xl:h-[66px]')
+                  )}
+                </div>
+              </section>
+            </div>
+
+            {/* COLUMN 3: RIFLES + SELECTED WEAPON LOADOUT SUMMARY */}
+            <div className="flex flex-col gap-3 min-w-0">
+              <section className="flex flex-col gap-1.5">
+                <h2 className="text-[11px] font-extrabold tracking-[0.22em] text-white/90 text-center">
+                  RIFLES
+                </h2>
+                <div className="flex flex-col gap-2">
+                  {RIFLE_IDS.map((id) =>
+                    renderCollectionCard(id, 'h-[92px] xl:h-[110px]')
+                  )}
+                </div>
+              </section>
+
+              {/* Selected Weapon Detail Card */}
+              <section className="mt-auto bg-[#1e2733]/55 border border-white/15 p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 border-b border-white/12 pb-1.5">
                   <div className="min-w-0">
-                    <div
-                      className={`font-display text-sm font-extrabold truncate ${
-                        selected ? 'text-slate-950' : 'text-white'
-                      }`}
-                    >
-                      {w.japaneseName}
+                    <div className="text-xs font-extrabold text-white truncate">
+                      {activeSpec.japaneseName}
                     </div>
-                    <div
-                      className={`text-[10px] font-mono-tabular truncate ${
-                        selected ? 'text-slate-800 font-semibold' : 'text-slate-400'
-                      }`}
-                    >
-                      {w.caliber}
+                    <div className="text-[10px] font-mono-tabular text-slate-300 truncate">
+                      {activeSpec.category} · {activeSpec.caliber}
                     </div>
                   </div>
-                </button>
+                  <button
+                    type="button"
+                    {...makeTapProps(() => setArmoryView('customize'))}
+                    className="touch-manipulation shrink-0 px-2.5 py-1 bg-[#4fd1c5] hover:bg-[#81e6d9] text-slate-950 text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                  >
+                    3Dカスタム
+                  </button>
+                </div>
 
-                <div className="skew-x-6 flex items-center gap-1 shrink-0">
-                  {([0, 1] as const).map((idx) => {
-                    const isAssigned = slotIdx === idx;
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono-tabular text-slate-200">
+                  <div>
+                    スキン: <span className="text-white font-bold">{activeSkin.name}</span>
+                  </div>
+                  <div>
+                    照準器: <span className="text-white font-bold">{activeOptic.name}</span>
+                  </div>
+                  <div>
+                    反動制御: <span className="text-[#4fd1c5] font-bold">{totalRecoilPct}%</span>
+                  </div>
+                  <div>
+                    ADS速度: <span className="text-[#4fd1c5] font-bold">{totalAdsPct}%</span>
+                  </div>
+                </div>
+
+                <p className="text-[10px] text-slate-300/90 leading-relaxed line-clamp-2">
+                  {activeSpec.description}
+                </p>
+              </section>
+            </div>
+
+            {/* COLUMN 4: SNIPERS + TACTICAL (MELEE POSITION) */}
+            <div className="flex flex-col gap-3 min-w-0">
+              <section className="flex flex-col gap-1.5">
+                <h2 className="text-[11px] font-extrabold tracking-[0.22em] text-white/90 text-center">
+                  SNIPERS
+                </h2>
+                <div className="flex flex-col gap-1.5">
+                  {SNIPER_IDS.map((id) =>
+                    renderCollectionCard(id, 'h-[70px] xl:h-[84px]')
+                  )}
+                </div>
+              </section>
+
+              <section className="flex flex-col gap-1.5 mt-auto">
+                <h2 className="text-[11px] font-extrabold tracking-[0.22em] text-white/90 text-center">
+                  TACTICAL
+                </h2>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {TACTICAL_ORDER.map((tid) => {
+                    const tSpec = TACTICALS[tid];
+                    const active = hud.equippedTactical === tid;
                     return (
                       <button
-                        key={idx}
+                        key={tid}
                         type="button"
-                        {...makeTapProps(() => onSetEquippedSlot(idx, id))}
-                        title={`持ち込み枠${idx + 1}にセット`}
-                        className={`touch-manipulation w-5 h-5 rounded text-[10px] font-mono-tabular font-extrabold transition-colors cursor-pointer ${
-                          isAssigned
-                            ? selected
-                              ? 'bg-slate-950 text-amber-300'
-                              : 'bg-amber-400 text-slate-950'
-                            : selected
-                              ? 'bg-slate-950/20 text-slate-900 hover:bg-slate-950/35'
-                              : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                        {...makeTapProps(() => onSelectTactical(tid))}
+                        title={tSpec.description}
+                        className={`touch-manipulation flex flex-col justify-between overflow-hidden border h-[82px] xl:h-[94px] transition-all cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-b from-[#edf5fc]/30 via-[#c8dcec]/22 to-[#a4bed4]/24 border-[#7dd3fc]/85 shadow-[0_0_16px_rgba(79,209,197,0.2)]'
+                            : 'bg-gradient-to-b from-[#dce6f0]/18 via-[#b8c8d8]/12 to-[#8fa2b6]/14 border-white/18 hover:from-[#e6f0f9]/28 hover:to-[#c2d2e2]/22 hover:border-white/40'
                         }`}
                       >
-                        {idx + 1}
+                        <div className="flex-1 min-h-0 flex items-center justify-center p-1">
+                          <TacticalRealisticIcon id={tid} className="w-10 h-10 drop-shadow" />
+                        </div>
+                        <div
+                          className={`w-full px-1 py-0.5 text-center border-t ${
+                            active
+                              ? 'bg-[#f1f5f9]/65 border-white/70 text-slate-950 font-extrabold'
+                              : 'bg-[#cbd5e1]/22 border-white/15 text-white/95 font-bold'
+                          }`}
+                        >
+                          <span className="block text-[9px] sm:text-[10px] tracking-wider truncate">
+                            {tSpec.shortName}
+                          </span>
+                        </div>
                       </button>
                     );
                   })}
                 </div>
-                </div>
-              );
-            })}
+              </section>
+            </div>
           </div>
 
-          <div className="shrink-0 mt-0.5 px-1.5 text-[11px] text-slate-400 leading-snug line-clamp-2 hidden md:block">
-            {activeSpec.description}
-          </div>
-        </div>
-
-        {/* Center stays completely open (pointer-events-none) so user can orbit/zoom/click 3D gun parts */}
-        <div className="flex-1 min-h-[100px] min-w-0 flex flex-col items-center justify-end self-stretch pb-1">
-          <div className="text-[10px] sm:text-[11px] text-slate-400 tracking-wide text-center px-2">
-            <span className="hidden md:inline">
-              ドラッグで360°回転 · ホイールでズーム · 3Dパーツをクリックして部位選択
-            </span>
-            <span className="md:hidden">
-              スワイプで360°回転 · ピンチでズーム · パーツをタップで選択
-            </span>
-          </div>
-        </div>
-
-        {/* Right Vertical Slot Options Drawer (Compact grid drawer on mobile) */}
-        <div className="pointer-events-auto w-full md:w-60 lg:w-64 shrink-0 md:self-center bg-[#1a1529]/95 border border-white/15 rounded-xl p-2 sm:p-3 flex flex-col max-h-[22vh] sm:max-h-[26vh] md:max-h-full min-h-0">
-          <div className="flex items-center justify-between pb-1.5 sm:pb-2 mb-1.5 sm:mb-2 border-b border-white/10">
-            <span className="font-display text-[11px] sm:text-xs font-extrabold tracking-widest text-[#4fd1c5]">
-              {SLOT_META[activeSlot].en} / {SLOT_META[activeSlot].jp}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5 sm:gap-2 overflow-y-auto touch-pan-y pr-0.5">
-            {activeSlot === 'skin' &&
-              SKIN_ORDER.map((skinId) => {
-                const skin = SKINS[skinId];
-                const active = hud.loadout.skin === skinId;
-                return (
-                  <button
-                    key={skinId}
-                    type="button"
-                    {...makeTapProps(() => onSetAttachment(hud.weaponId, 'skin', skinId))}
-                    className={`touch-manipulation flex items-center gap-3 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                        : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
-                    }`}
-                  >
-                    <div
-                      className="w-11 h-9 rounded-md border border-white/25 shrink-0"
-                      style={{ background: skin.swatchCss }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">{skin.name}</div>
-                      <div className="text-[10px] font-mono-tabular text-slate-400 truncate">
-                        {skin.englishName}
-                      </div>
-                    </div>
-                    {active && (
-                      <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
-                    )}
-                  </button>
-                );
-              })}
-
-            {activeSlot === 'optic' &&
-              OPTIC_ORDER.map((optId) => {
-                const opt = OPTICS[optId];
-                const active = hud.loadout.optic === optId;
-                return (
-                  <button
-                    key={optId}
-                    type="button"
-                    {...makeTapProps(() => onSetAttachment(hud.weaponId, 'optic', optId))}
-                    className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                        : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
-                    }`}
-                  >
-                    <AttachmentGlyph slot="optic" id={optId} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">{opt.name}</div>
-                      <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
-                        倍率 {opt.zoomLabel}
-                      </div>
-                    </div>
-                    {active && (
-                      <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
-                    )}
-                  </button>
-                );
-              })}
-
-            {activeSlot === 'stock' &&
-              STOCK_ORDER.map((stockId) => {
-                const stock = STOCKS[stockId];
-                const active = hud.loadout.stock === stockId;
-                const recPct = Math.round((stock.recoilMult - 1) * 100);
-                const adsPct = Math.round((stock.adsSpeedMult - 1) * 100);
-                return (
-                  <button
-                    key={stockId}
-                    type="button"
-                    {...makeTapProps(() => onSetAttachment(hud.weaponId, 'stock', stockId))}
-                    className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                        : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
-                    }`}
-                  >
-                    <AttachmentGlyph slot="stock" id={stockId} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">{stock.name}</div>
-                      <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
-                        {stockId === 'standard'
-                          ? '標準バランス'
-                          : `${recPct < 0 ? `反動${recPct}%` : `ADS+${adsPct}%`}`}
-                      </div>
-                    </div>
-                    {active && (
-                      <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
-                    )}
-                  </button>
-                );
-              })}
-
-            {activeSlot === 'grip' &&
-              GRIP_ORDER.map((gripId) => {
-                const grip = GRIPS[gripId];
-                const active = hud.loadout.grip === gripId;
-                const redPct = Math.round((1 - grip.recoilMult) * 100);
-                return (
-                  <button
-                    key={gripId}
-                    type="button"
-                    {...makeTapProps(() => onSetAttachment(hud.weaponId, 'grip', gripId))}
-                    className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                        : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
-                    }`}
-                  >
-                    <AttachmentGlyph slot="grip" id={gripId} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">{grip.name}</div>
-                      <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
-                        {redPct > 0 ? `反動-${redPct}%` : '標準'}
-                      </div>
-                    </div>
-                    {active && (
-                      <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
-                    )}
-                  </button>
-                );
-              })}
-
-            {activeSlot === 'mag' &&
-              MAG_ORDER.map((magId) => {
-                const mag = MAGAZINES[magId];
-                const cap = getEffectiveMagSize(activeSpec, magId);
-                const active = hud.loadout.mag === magId;
-                return (
-                  <button
-                    key={magId}
-                    type="button"
-                    {...makeTapProps(() => onSetAttachment(hud.weaponId, 'mag', magId))}
-                    className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                        : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
-                    }`}
-                  >
-                    <AttachmentGlyph slot="mag" id={magId} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">{mag.name}</div>
-                      <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">{cap}発</div>
-                    </div>
-                    {active && (
-                      <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
-                    )}
-                  </button>
-                );
-              })}
-
-            {activeSlot === 'muzzle' &&
-              MUZZLE_ORDER.map((muzzleId) => {
-                const muzzle = MUZZLES[muzzleId];
-                const active = hud.loadout.muzzle === muzzleId;
-                const redPct = Math.round((1 - muzzle.recoilMult) * 100);
-                return (
-                  <button
-                    key={muzzleId}
-                    type="button"
-                    {...makeTapProps(() => onSetAttachment(hud.weaponId, 'muzzle', muzzleId))}
-                    className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                        : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
-                    }`}
-                  >
-                    <AttachmentGlyph slot="muzzle" id={muzzleId} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold truncate">{muzzle.name}</div>
-                      <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
-                        {muzzle.suppressed
-                          ? `消音 · 反動-${redPct}%`
-                          : redPct > 0
-                            ? `反動-${redPct}%`
-                            : '標準'}
-                      </div>
-                    </div>
-                    {active && (
-                      <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
-                    )}
-                  </button>
-                );
-              })}
-          </div>
-
-          <div className="hidden md:block mt-2.5 pt-2 border-t border-white/10 text-[11px] text-slate-400 leading-snug">
-            {activeSlotDescription}
-          </div>
-        </div>
-      </div>
-
-      {/* BOTTOM BAR: Bottom-Left Deploy Button + Bottom-Center Horizontal 6-Slot Category Tabs */}
-      <div className="shrink-0 flex items-center justify-between gap-2 sm:gap-3">
-        <button
-          type="button"
-          {...makeTapProps(onEnterRange)}
-          className="touch-manipulation flex shrink-0 pointer-events-auto items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <Crosshair className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span>{hud.room ? '戦闘へ出撃' : '射撃場へ出撃'}</span>
-        </button>
-
-        <div className="pointer-events-auto mx-auto flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full touch-pan-x bg-[#1a1529]/95 border border-white/15 rounded-xl p-1 sm:p-1.5 shadow-xl">
-          {SLOT_ORDER.map((slot) => {
-            const active = activeSlot === slot;
-            const customized = isSlotCustomized(slot);
-            return (
-              <button
-                key={slot}
-                type="button"
-                {...makeTapProps(() => onSelectSlot(slot))}
-                className={`touch-manipulation shrink-0 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs tracking-wide transition-colors cursor-pointer whitespace-nowrap -skew-x-6 ${
-                  active
-                    ? 'bg-[#4fd1c5] text-slate-950 font-extrabold'
-                    : 'text-slate-200 hover:bg-white/10 font-semibold'
-                }`}
-              >
-                <span className="skew-x-6 flex items-center gap-1.5">
-                  <span>{SLOT_META[slot].jp}</span>
-                  {customized && (
-                    <span
-                      className={`w-1.5 h-1.5 rounded-xs ${
-                        active ? 'bg-slate-950' : 'bg-emerald-400'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  )}
+          {hud.room && (
+            <div className="shrink-0 flex items-center gap-2 pt-1.5 border-t border-white/12 text-[10px] text-slate-300 overflow-x-auto">
+              <Users className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="shrink-0 font-bold">参加中:</span>
+              {hud.room.players.map((p) => (
+                <span
+                  key={p.id}
+                  className="px-2 py-0.5 bg-[#1e2733]/75 border border-white/15 text-[10px] font-semibold truncate max-w-[110px] shrink-0"
+                >
+                  {p.name}
                 </span>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* ==================== VIEW 2: 3D CUSTOMIZATION STUDIO ==================== */
+        <>
+          <div className="flex-1 min-h-0 flex flex-col md:flex-row md:items-stretch justify-between gap-2 md:gap-4 overflow-hidden">
+            {/* Left Compact Info + Back to Valorant Grid */}
+            <div className="pointer-events-auto flex flex-col gap-2 w-full md:w-56 shrink-0">
+              <button
+                type="button"
+                {...makeTapProps(() => setArmoryView('collection'))}
+                className="touch-manipulation flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#1a1529]/95 hover:bg-[#251f3b] border border-[#7dd3fc]/60 text-[#7dd3fc] text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>武器選択一覧へ戻る</span>
               </button>
-            );
-          })}
-        </div>
 
-        <div className="hidden lg:block w-68 text-right text-[11px] font-mono-tabular text-slate-400">
-          1/2・Q 切替 · H 回復 · C しゃがみ · Shift スライド · Tab 射撃場
-        </div>
-      </div>
+              <div className="bg-[#1a1529]/95 border border-white/15 rounded-lg p-2.5 flex flex-col gap-2">
+                <div>
+                  <div className="font-display text-base font-extrabold text-white truncate">
+                    {activeSpec.japaneseName}
+                  </div>
+                  <div className="text-[10px] font-mono-tabular text-slate-400">
+                    {activeSpec.category} · {activeSpec.caliber}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1 text-[10px] font-mono-tabular text-amber-300 border-t border-white/10 pt-1.5">
+                  <span>胴 {activeDmg.body}{activeSpec.pellets ? `×${activeSpec.pellets}` : ''}</span>
+                  <span>頭 {activeDmg.head}</span>
+                  <span>装弾 {effectiveMag}発</span>
+                  <span>反動 {totalRecoilPct}%</span>
+                  <span>ADS {totalAdsPct}%</span>
+                  <span>倍率 {activeOptic.zoomLabel}</span>
+                </div>
+
+                <div className="pt-1.5 border-t border-white/10 flex flex-col gap-1">
+                  <div className="text-[10px] font-bold text-slate-400">持ち込み枠に登録</div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {([0, 1] as const).map((idx) => {
+                      const assigned = hud.equippedWeapons[idx] === hud.weaponId;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          {...makeTapProps(() => onSetEquippedSlot(idx, hud.weaponId))}
+                          className={`touch-manipulation px-2 py-1 rounded text-[10px] font-bold border cursor-pointer ${
+                            assigned
+                              ? 'bg-amber-400 border-amber-200 text-slate-950 font-extrabold'
+                              : 'bg-[#141020] border-white/15 text-slate-200 hover:bg-white/10'
+                          }`}
+                        >
+                          {assigned ? `枠${idx + 1} 装備中` : `枠${idx + 1} にセット`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="hidden md:block px-1.5 text-[11px] text-slate-400 leading-snug line-clamp-3">
+                {activeSpec.description}
+              </div>
+            </div>
+
+            {/* Open Center 3D Viewport */}
+            <div className="flex-1 min-h-[100px] min-w-0 flex flex-col items-center justify-end self-stretch pb-1">
+              <div className="text-[10px] sm:text-[11px] text-slate-300/90 tracking-wide text-center px-2">
+                <span className="hidden md:inline">
+                  ドラッグで360°回転 · ホイールでズーム · 3Dパーツをクリックして部位選択
+                </span>
+                <span className="md:hidden">
+                  スワイプで360°回転 · ピンチでズーム · パーツをタップで選択
+                </span>
+              </div>
+            </div>
+
+            {/* Right Vertical Slot Options Drawer */}
+            <div className="pointer-events-auto w-full md:w-60 lg:w-64 shrink-0 md:self-center bg-[#1a1529]/95 border border-white/15 rounded-xl p-2 sm:p-3 flex flex-col max-h-[24vh] sm:max-h-[28vh] md:max-h-full min-h-0">
+              <div className="flex items-center justify-between pb-1.5 sm:pb-2 mb-1.5 sm:mb-2 border-b border-white/10">
+                <span className="font-display text-[11px] sm:text-xs font-extrabold tracking-widest text-[#4fd1c5]">
+                  {SLOT_META[activeSlot].en} / {SLOT_META[activeSlot].jp}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5 sm:gap-2 overflow-y-auto touch-pan-y pr-0.5">
+                {activeSlot === 'skin' &&
+                  SKIN_ORDER.map((skinId) => {
+                    const skin = SKINS[skinId];
+                    const active = hud.loadout.skin === skinId;
+                    return (
+                      <button
+                        key={skinId}
+                        type="button"
+                        {...makeTapProps(() => onSetAttachment(hud.weaponId, 'skin', skinId))}
+                        className={`touch-manipulation flex items-center gap-3 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
+                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <div
+                          className="w-11 h-9 rounded-md border border-white/25 shrink-0"
+                          style={{ background: skin.swatchCss }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{skin.name}</div>
+                          <div className="text-[10px] font-mono-tabular text-slate-400 truncate">
+                            {skin.englishName}
+                          </div>
+                        </div>
+                        {active && (
+                          <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                {activeSlot === 'optic' &&
+                  OPTIC_ORDER.map((optId) => {
+                    const opt = OPTICS[optId];
+                    const active = hud.loadout.optic === optId;
+                    return (
+                      <button
+                        key={optId}
+                        type="button"
+                        {...makeTapProps(() => onSetAttachment(hud.weaponId, 'optic', optId))}
+                        className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
+                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <AttachmentGlyph slot="optic" id={optId} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{opt.name}</div>
+                          <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
+                            倍率 {opt.zoomLabel}
+                          </div>
+                        </div>
+                        {active && (
+                          <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                {activeSlot === 'stock' &&
+                  STOCK_ORDER.map((stockId) => {
+                    const stock = STOCKS[stockId];
+                    const active = hud.loadout.stock === stockId;
+                    const recPct = Math.round((stock.recoilMult - 1) * 100);
+                    const adsPct = Math.round((stock.adsSpeedMult - 1) * 100);
+                    return (
+                      <button
+                        key={stockId}
+                        type="button"
+                        {...makeTapProps(() => onSetAttachment(hud.weaponId, 'stock', stockId))}
+                        className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
+                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <AttachmentGlyph slot="stock" id={stockId} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{stock.name}</div>
+                          <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
+                            {stockId === 'standard'
+                              ? '標準バランス'
+                              : `${recPct < 0 ? `反動${recPct}%` : `ADS+${adsPct}%`}`}
+                          </div>
+                        </div>
+                        {active && (
+                          <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                {activeSlot === 'grip' &&
+                  GRIP_ORDER.map((gripId) => {
+                    const grip = GRIPS[gripId];
+                    const active = hud.loadout.grip === gripId;
+                    const redPct = Math.round((1 - grip.recoilMult) * 100);
+                    return (
+                      <button
+                        key={gripId}
+                        type="button"
+                        {...makeTapProps(() => onSetAttachment(hud.weaponId, 'grip', gripId))}
+                        className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
+                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <AttachmentGlyph slot="grip" id={gripId} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{grip.name}</div>
+                          <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
+                            {redPct > 0 ? `反動-${redPct}%` : '標準'}
+                          </div>
+                        </div>
+                        {active && (
+                          <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                {activeSlot === 'mag' &&
+                  MAG_ORDER.map((magId) => {
+                    const mag = MAGAZINES[magId];
+                    const cap = getEffectiveMagSize(activeSpec, magId);
+                    const active = hud.loadout.mag === magId;
+                    return (
+                      <button
+                        key={magId}
+                        type="button"
+                        {...makeTapProps(() => onSetAttachment(hud.weaponId, 'mag', magId))}
+                        className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
+                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <AttachmentGlyph slot="mag" id={magId} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{mag.name}</div>
+                          <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">{cap}発</div>
+                        </div>
+                        {active && (
+                          <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                {activeSlot === 'muzzle' &&
+                  MUZZLE_ORDER.map((muzzleId) => {
+                    const muzzle = MUZZLES[muzzleId];
+                    const active = hud.loadout.muzzle === muzzleId;
+                    const redPct = Math.round((1 - muzzle.recoilMult) * 100);
+                    return (
+                      <button
+                        key={muzzleId}
+                        type="button"
+                        {...makeTapProps(() => onSetAttachment(hud.weaponId, 'muzzle', muzzleId))}
+                        className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
+                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        <AttachmentGlyph slot="muzzle" id={muzzleId} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{muzzle.name}</div>
+                          <div className="text-[10px] font-mono-tabular text-[#4fd1c5]">
+                            {muzzle.suppressed
+                              ? `消音 · 反動-${redPct}%`
+                              : redPct > 0
+                                ? `反動-${redPct}%`
+                                : '標準'}
+                          </div>
+                        </div>
+                        {active && (
+                          <span className="text-[10px] font-bold text-[#4fd1c5] shrink-0">装備中</span>
+                        )}
+                      </button>
+                    );
+                  })}
+              </div>
+
+              <div className="hidden md:block mt-2.5 pt-2 border-t border-white/10 text-[11px] text-slate-400 leading-snug">
+                {activeSlotDescription}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Bar for 3D Customize View */}
+          <div className="shrink-0 flex items-center justify-between gap-2 sm:gap-3">
+            <button
+              type="button"
+              {...makeTapProps(onEnterRange)}
+              className="touch-manipulation flex shrink-0 pointer-events-auto items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Crosshair className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>{hud.room ? '戦闘へ出撃' : '射撃場へ出撃'}</span>
+            </button>
+
+            <div className="pointer-events-auto mx-auto flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full touch-pan-x bg-[#1a1529]/95 border border-white/15 rounded-xl p-1 sm:p-1.5 shadow-xl">
+              {SLOT_ORDER.map((slot) => {
+                const active = activeSlot === slot;
+                const customized = isSlotCustomized(slot);
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    {...makeTapProps(() => onSelectSlot(slot))}
+                    className={`touch-manipulation shrink-0 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs tracking-wide transition-colors cursor-pointer whitespace-nowrap -skew-x-6 ${
+                      active
+                        ? 'bg-[#4fd1c5] text-slate-950 font-extrabold'
+                        : 'text-slate-200 hover:bg-white/10 font-semibold'
+                    }`}
+                  >
+                    <span className="skew-x-6 flex items-center gap-1.5">
+                      <span>{SLOT_META[slot].jp}</span>
+                      {customized && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-xs ${
+                            active ? 'bg-slate-950' : 'bg-emerald-400'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden lg:block w-68 text-right text-[11px] font-mono-tabular text-slate-400">
+              1/2・Q 切替 · H 回復 · C しゃがみ · Shift スライド · Tab 射撃場
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
