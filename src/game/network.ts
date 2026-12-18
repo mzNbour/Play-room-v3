@@ -5,6 +5,7 @@ import type {
   MedkitDrop,
   PlayerMatchState,
   PublicRoomListing,
+  RebootCard,
   RoomSnapshot,
   SpawnPoint,
   StageId,
@@ -33,6 +34,7 @@ const RESPAWN_MEDKITS = 1;
 const MEDKIT_HEAL_AMOUNT = 100;
 const MEDKIT_HEAL_DURATION_SEC = 20;
 const RESPAWN_INVULN_MS = 7000;
+const REBOOT_CARD_DURATION_MS = 60000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function generateRoomCode(): string {
@@ -582,6 +584,7 @@ type WireMessage =
   | { type: 'damage_taken'; targetId: string; attackerName: string; hp: number; shield: number }
   | { type: 'use_medkit'; playerId: string }
   | { type: 'medkit_pickup'; playerId: string; count: number; totalMedkits: number }
+  | { type: 'card_revive'; ownerId: string; ownerName: string; saviorName: string }
   | { type: 'spawn_invuln'; playerId: string; durationMs: number }
   | { type: 'respawn'; playerId: string; spawn: SpawnPoint }
   | { type: 'rematch'; spawns: Record<string, SpawnPoint> }
@@ -593,6 +596,8 @@ interface HostInternalPlayer extends PlayerMatchState {
   lastDamagedAt: number;
   invulnerableUntil: number;
   hasDeployed: boolean;
+  hasUsedCardRevive: boolean;
+  eliminated: boolean;
   healRemaining: number;
   healTimeLeft: number;
 }
@@ -607,6 +612,7 @@ export interface MultiplayerCallbacks {
   onDamageTaken: (hp: number, shield: number, attackerName: string) => void;
   onKilled: (killerName: string, respawnAtMs: number) => void;
   onMedkitPickup?: (count: number, totalMedkits: number) => void;
+  onCardRevive?: (ev: { ownerId: string; ownerName: string; saviorName: string }) => void;
   onInvulnerableStart?: (durationMs: number) => void;
   onError: (msg: string) => void;
 }
@@ -639,6 +645,7 @@ export class MultiplayerClient {
   private winnerTeam: TeamId | null = null;
   private hostPlayers = new Map<string, HostInternalPlayer>();
   private medkitDrops: MedkitDrop[] = [];
+  private rebootCards: RebootCard[] = [];
   private killFeed: KillFeedEntry[] = [];
   private winnerId: string | null = null;
   private winnerName: string | null = null;
@@ -799,6 +806,8 @@ export class MultiplayerClient {
       lastDamagedAt: 0,
       invulnerableUntil: 0,
       hasDeployed: false,
+      hasUsedCardRevive: false,
+      eliminated: false,
       healRemaining: 0,
       healTimeLeft: 0,
     };
@@ -871,7 +880,13 @@ export class MultiplayerClient {
       if (this.killFeed.length !== beforeLen) changed = true;
 
       for (const p of this.hostPlayers.values()) {
-        if (!p.alive && p.respawnAt !== null && now >= p.respawnAt && this.winnerId === null) {
+        if (
+          this.gameMode !== 'team' &&
+          !p.alive &&
+          p.respawnAt !== null &&
+          now >= p.respawnAt &&
+          this.winnerId === null
+        ) {
           p.alive = true;
           p.hp = MAX_HP;
           p.shield = MAX_SHIELD;
@@ -955,6 +970,98 @@ export class MultiplayerClient {
         }
       }
 
+      if (this.gameMode === 'team' && this.rebootCards.length > 0 && this.winnerId === null) {
+        for (let i = this.rebootCards.length - 1; i >= 0; i--) {
+          const card = this.rebootCards[i];
+          if (now >= card.expiresAt) {
+            this.rebootCards.splice(i, 1);
+            const owner = this.hostPlayers.get(card.ownerId);
+            if (owner && !owner.alive) {
+              owner.eliminated = true;
+              this.killFeed.unshift({
+                id: `cexp-${now}-${Math.random().toString(36).slice(2, 6)}`,
+                killerId: owner.id,
+                killerName: owner.name,
+                victimId: owner.id,
+                victimName: owner.name,
+                weaponId: owner.weaponId,
+                headshot: false,
+                eventType: 'card_expired',
+                timestamp: now,
+              });
+              if (this.killFeed.length > 5) this.killFeed.length = 5;
+              this.checkTeamWipe(owner.team);
+            }
+            changed = true;
+            continue;
+          }
+
+          for (const p of this.hostPlayers.values()) {
+            if (!p.alive || p.inArmory || p.team !== card.team || p.id === card.ownerId) {
+              continue;
+            }
+            const dx = p.x - card.x;
+            const dz = p.z - card.z;
+            const dy = Math.abs(p.y - card.y);
+            if (dx * dx + dz * dz <= 1.85 * 1.85 && dy <= 2.0) {
+              this.rebootCards.splice(i, 1);
+              const owner = this.hostPlayers.get(card.ownerId);
+              if (owner && !owner.alive && !owner.eliminated && !owner.hasUsedCardRevive) {
+                owner.hasUsedCardRevive = true;
+                owner.eliminated = false;
+                owner.alive = true;
+                owner.hp = MAX_HP;
+                owner.shield = MAX_SHIELD;
+                owner.medkits = RESPAWN_MEDKITS;
+                owner.lastDamagedAt = 0;
+                owner.respawnAt = null;
+                owner.healRemaining = 0;
+                owner.healTimeLeft = 0;
+                owner.invulnerableUntil = now + RESPAWN_INVULN_MS;
+                owner.invulnerable = !owner.inArmory;
+                const sp = this.pickSpawnForPlayer(owner.id, owner.team);
+                owner.x = sp.x;
+                owner.y = sp.y;
+                owner.z = sp.z;
+                owner.yaw = sp.yaw;
+
+                this.sendToPlayer(owner.id, { type: 'respawn', playerId: owner.id, spawn: sp });
+                this.sendToPlayer(owner.id, {
+                  type: 'spawn_invuln',
+                  playerId: owner.id,
+                  durationMs: RESPAWN_INVULN_MS,
+                });
+                const reviveMsg: WireMessage = {
+                  type: 'card_revive',
+                  ownerId: owner.id,
+                  ownerName: owner.name,
+                  saviorName: p.name,
+                };
+                this.sendToPlayer(owner.id, reviveMsg);
+                if (p.id !== owner.id) {
+                  this.sendToPlayer(p.id, reviveMsg);
+                }
+
+                this.killFeed.unshift({
+                  id: `crev-${now}-${Math.random().toString(36).slice(2, 6)}`,
+                  killerId: p.id,
+                  killerName: p.name,
+                  victimId: owner.id,
+                  victimName: owner.name,
+                  weaponId: p.weaponId,
+                  headshot: false,
+                  eventType: 'card_revive',
+                  timestamp: now,
+                });
+                if (this.killFeed.length > 5) this.killFeed.length = 5;
+              }
+              changed = true;
+              break;
+            }
+          }
+        }
+      }
+
       if (changed) {
         this.broadcastSnapshot();
       } else if (this.hostPlayers.size > 1) {
@@ -1004,7 +1111,10 @@ export class MultiplayerClient {
           this.hostPoseConnections.delete(pid);
           pConn.close();
         }
+        const leavingTeam = this.hostPlayers.get(pid)?.team ?? null;
         this.hostPlayers.delete(pid);
+        this.rebootCards = this.rebootCards.filter((c) => c.ownerId !== pid);
+        this.checkTeamWipe(leavingTeam);
         this.broadcastSnapshot();
         this.publishListing();
       }
@@ -1085,6 +1195,8 @@ export class MultiplayerClient {
       alive: p.alive,
       invulnerable: p.alive && !p.inArmory && now < p.invulnerableUntil,
       inArmory: p.inArmory,
+      hasUsedCardRevive: p.hasUsedCardRevive,
+      eliminated: p.eliminated,
       weaponId: p.weaponId,
       suppressed: p.suppressed,
       sliding: p.sliding,
@@ -1110,6 +1222,7 @@ export class MultiplayerClient {
       scoreLimit: this.scoreLimit,
       players,
       medkitDrops: this.medkitDrops.map((d) => ({ ...d })),
+      rebootCards: this.rebootCards.map((c) => ({ ...c })),
       killFeed: [...this.killFeed],
       winnerId: this.winnerId,
       winnerName: this.winnerName,
@@ -1158,6 +1271,25 @@ export class MultiplayerClient {
     return { hitShield: res.hitShield, shieldBroken: res.shieldBroken };
   }
 
+  private checkTeamWipe(lostTeam: TeamId | null): boolean {
+    if (this.gameMode !== 'team' || !lostTeam || this.winnerId !== null) return false;
+    const teamPlayers = Array.from(this.hostPlayers.values()).filter((p) => p.team === lostTeam);
+    if (teamPlayers.length === 0) return false;
+    if (teamPlayers.every((p) => !p.alive)) {
+      const winningTeam: TeamId = lostTeam === 'red' ? 'blue' : 'red';
+      for (const p of teamPlayers) {
+        p.eliminated = true;
+        p.respawnAt = null;
+      }
+      this.rebootCards = [];
+      this.winnerTeam = winningTeam;
+      this.winnerId = `team:${winningTeam}`;
+      this.winnerName = winningTeam === 'red' ? 'RED TEAM' : 'BLUE TEAM';
+      return true;
+    }
+    return false;
+  }
+
   private applyKillScoring(
     attacker: HostInternalPlayer,
     target: HostInternalPlayer,
@@ -1165,6 +1297,7 @@ export class MultiplayerClient {
     headshot: boolean,
     tacticalId?: TacticalId
   ): void {
+    const now = Date.now();
     target.alive = false;
     target.shield = 0;
     target.invulnerable = false;
@@ -1172,13 +1305,13 @@ export class MultiplayerClient {
     target.healRemaining = 0;
     target.healTimeLeft = 0;
     target.deaths += 1;
-    target.respawnAt = Date.now() + 3000;
+    target.respawnAt = this.gameMode === 'team' ? null : now + 3000;
 
     if (target.medkits > 0) {
       const dropCount = target.medkits;
       target.medkits = 0;
       this.medkitDrops.push({
-        id: `mk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `mk-${now}-${Math.random().toString(36).slice(2, 6)}`,
         x: target.x,
         y: target.y,
         z: target.z,
@@ -1197,7 +1330,7 @@ export class MultiplayerClient {
     }
 
     this.killFeed.unshift({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
       killerId: attacker.id,
       killerName: attacker.name,
       victimId: target.id,
@@ -1205,22 +1338,36 @@ export class MultiplayerClient {
       weaponId,
       tacticalId,
       headshot,
-      timestamp: Date.now(),
+      eventType: 'kill',
+      timestamp: now,
     });
     if (this.killFeed.length > 5) this.killFeed.length = 5;
 
-    if (this.scoreLimit > 0) {
-      if (this.gameMode === 'team') {
-        if (attacker.team && this.teamScores[attacker.team] >= this.scoreLimit) {
-          this.winnerTeam = attacker.team;
-          this.winnerId = `team:${attacker.team}`;
-          this.winnerName = attacker.team === 'red' ? 'RED TEAM' : 'BLUE TEAM';
+    if (this.gameMode === 'team') {
+      const wiped = this.checkTeamWipe(target.team);
+      if (!wiped) {
+        if (!target.hasUsedCardRevive && target.team) {
+          target.eliminated = false;
+          this.rebootCards = this.rebootCards.filter((c) => c.ownerId !== target.id);
+          this.rebootCards.push({
+            id: `card-${now}-${Math.random().toString(36).slice(2, 6)}`,
+            ownerId: target.id,
+            ownerName: target.name,
+            team: target.team,
+            x: target.x,
+            y: target.y,
+            z: target.z,
+            createdAt: now,
+            expiresAt: now + REBOOT_CARD_DURATION_MS,
+          });
+        } else {
+          target.eliminated = true;
         }
-      } else if (attacker.kills >= this.scoreLimit) {
-        this.winnerTeam = null;
-        this.winnerId = attacker.id;
-        this.winnerName = attacker.name;
       }
+    } else if (this.scoreLimit > 0 && attacker.kills >= this.scoreLimit) {
+      this.winnerTeam = null;
+      this.winnerId = attacker.id;
+      this.winnerName = attacker.name;
     }
   }
 
@@ -1279,6 +1426,8 @@ export class MultiplayerClient {
         lastDamagedAt: 0,
         invulnerableUntil: 0,
         hasDeployed: false,
+        hasUsedCardRevive: false,
+        eliminated: false,
         healRemaining: 0,
         healTimeLeft: 0,
       };
@@ -1303,7 +1452,7 @@ export class MultiplayerClient {
     if (msg.type === 'switch_team') {
       if (this.gameMode !== 'team') return;
       const p = this.hostPlayers.get(msg.playerId);
-      if (!p) return;
+      if (!p || !p.alive || p.eliminated) return;
       const nextTeam: TeamId = p.team === 'red' ? 'blue' : 'red';
       p.team = nextTeam;
       p.color = TEAM_COLORS[nextTeam];
@@ -1336,19 +1485,21 @@ export class MultiplayerClient {
         p.weaponId !== msg.pose.weaponId ||
         p.suppressed !== msg.pose.suppressed ||
         p.inArmory !== msg.pose.inArmory;
-      p.x = msg.pose.x;
-      p.y = msg.pose.y;
-      p.z = msg.pose.z;
-      p.yaw = msg.pose.yaw;
-      p.pitch = msg.pose.pitch;
-      p.weaponId = msg.pose.weaponId;
-      p.suppressed = msg.pose.suppressed;
-      p.sliding = msg.pose.sliding;
-      p.crouching = Boolean(msg.pose.crouching);
-      p.inArmory = msg.pose.inArmory;
+      if (p.alive) {
+        p.x = msg.pose.x;
+        p.y = msg.pose.y;
+        p.z = msg.pose.z;
+        p.yaw = msg.pose.yaw;
+        p.pitch = msg.pose.pitch;
+        p.weaponId = msg.pose.weaponId;
+        p.suppressed = msg.pose.suppressed;
+        p.sliding = msg.pose.sliding;
+        p.crouching = Boolean(msg.pose.crouching);
+        p.inArmory = msg.pose.inArmory;
+      }
 
       let invulnActivated = false;
-      if (!p.hasDeployed && !p.inArmory) {
+      if (p.alive && !p.hasDeployed && !p.inArmory) {
         p.hasDeployed = true;
         p.invulnerableUntil = Date.now() + RESPAWN_INVULN_MS;
         p.invulnerable = true;
@@ -1521,7 +1672,10 @@ export class MultiplayerClient {
     }
 
     if (msg.type === 'leave') {
+      const leavingTeam = this.hostPlayers.get(msg.playerId)?.team ?? null;
       this.hostPlayers.delete(msg.playerId);
+      this.rebootCards = this.rebootCards.filter((c) => c.ownerId !== msg.playerId);
+      this.checkTeamWipe(leavingTeam);
       const poseConnToDrop = this.hostPoseConnections.get(msg.playerId);
       if (poseConnToDrop) {
         this.hostPoseConnections.delete(msg.playerId);
@@ -1733,12 +1887,19 @@ export class MultiplayerClient {
     } else if (msg.type === 'damage_taken' && msg.targetId === this.localPlayerId) {
       this.callbacks.onDamageTaken(msg.hp, msg.shield ?? 0, msg.attackerName);
       if (msg.hp <= 0) {
-        this.callbacks.onKilled(msg.attackerName, Date.now() + 3000);
+        const activeMode = this.latestSnapshot?.gameMode ?? this.gameMode;
+        this.callbacks.onKilled(msg.attackerName, activeMode === 'team' ? 0 : Date.now() + 3000);
       }
     } else if (msg.type === 'respawn' && msg.playerId === this.localPlayerId) {
       this.callbacks.onSpawn(msg.spawn);
     } else if (msg.type === 'medkit_pickup' && msg.playerId === this.localPlayerId) {
       this.callbacks.onMedkitPickup?.(msg.count, msg.totalMedkits);
+    } else if (msg.type === 'card_revive') {
+      this.callbacks.onCardRevive?.({
+        ownerId: msg.ownerId,
+        ownerName: msg.ownerName,
+        saviorName: msg.saviorName,
+      });
     } else if (msg.type === 'spawn_invuln' && msg.playerId === this.localPlayerId) {
       this.callbacks.onInvulnerableStart?.(msg.durationMs);
     }
@@ -1881,6 +2042,7 @@ export class MultiplayerClient {
     if (!this.isHost || this.stageId === stageId) return;
     this.stageId = stageId;
     this.medkitDrops = [];
+    this.rebootCards = [];
     const now = Date.now();
     const spawns: Record<string, SpawnPoint> = {};
     for (const p of this.hostPlayers.values()) {
@@ -1897,6 +2059,8 @@ export class MultiplayerClient {
       p.lastDamagedAt = 0;
       p.alive = true;
       p.respawnAt = null;
+      p.hasUsedCardRevive = false;
+      p.eliminated = false;
       p.hasDeployed = !p.inArmory;
       p.invulnerableUntil = p.inArmory ? 0 : now + RESPAWN_INVULN_MS;
       p.invulnerable = !p.inArmory;
@@ -1932,6 +2096,7 @@ export class MultiplayerClient {
     this.teamScores = { red: 0, blue: 0 };
     this.killFeed = [];
     this.medkitDrops = [];
+    this.rebootCards = [];
     const now = Date.now();
     const spawns: Record<string, SpawnPoint> = {};
     for (const p of this.hostPlayers.values()) {
@@ -1945,6 +2110,8 @@ export class MultiplayerClient {
       p.lastDamagedAt = 0;
       p.alive = true;
       p.respawnAt = null;
+      p.hasUsedCardRevive = false;
+      p.eliminated = false;
       p.hasDeployed = !p.inArmory;
       p.invulnerableUntil = p.inArmory ? 0 : now + RESPAWN_INVULN_MS;
       p.invulnerable = !p.inArmory;

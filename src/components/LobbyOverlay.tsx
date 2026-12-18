@@ -254,17 +254,23 @@ export function LobbyOverlay({
                     <Crosshair className="w-3 h-3" />
                     <span>勝利条件</span>
                   </div>
-                  <select
-                    value={scoreLimit}
-                    onChange={(e) => setScoreLimit(Number(e.target.value))}
-                    className="w-full bg-[#1a1529] border border-white/15 rounded-md px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[#4fd1c5]"
-                  >
-                    <option value={10}>10 キル先取</option>
-                    <option value={15}>15 キル先取</option>
-                    <option value={20}>20 キル先取</option>
-                    <option value={30}>30 キル先取</option>
-                    <option value={0}>無制限</option>
-                  </select>
+                  {gameMode === 'team' ? (
+                    <div className="w-full bg-[#1a1529] border border-amber-400/35 rounded-md px-2.5 py-1.5 text-[11px] font-bold text-amber-200 leading-tight">
+                      相手チーム全滅（カード復活1回・60秒）
+                    </div>
+                  ) : (
+                    <select
+                      value={scoreLimit}
+                      onChange={(e) => setScoreLimit(Number(e.target.value))}
+                      className="w-full bg-[#1a1529] border border-white/15 rounded-md px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[#4fd1c5]"
+                    >
+                      <option value={10}>10 キル先取</option>
+                      <option value={15}>15 キル先取</option>
+                      <option value={20}>20 キル先取</option>
+                      <option value={30}>30 キル先取</option>
+                      <option value={0}>無制限</option>
+                    </select>
+                  )}
                 </div>
               </div>
             </div>
@@ -279,7 +285,7 @@ export function LobbyOverlay({
                   stageId,
                   timeOfDay,
                   maxPlayers,
-                  scoreLimit,
+                  scoreLimit: gameMode === 'team' ? 0 : scoreLimit,
                 })
               }
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#4fd1c5] hover:bg-[#6ae0d5] disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
@@ -362,7 +368,11 @@ export function LobbyOverlay({
                             <span className="truncate text-slate-400">Host: {rm.hostName}</span>
                             <span className="text-slate-500">·</span>
                             <span className="text-slate-400">
-                              {rm.scoreLimit > 0 ? `${rm.scoreLimit}キル` : '無制限'}
+                              {rm.gameMode === 'team'
+                                ? '全滅勝利(カード1回)'
+                                : rm.scoreLimit > 0
+                                  ? `${rm.scoreLimit}キル`
+                                  : '無制限'}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">

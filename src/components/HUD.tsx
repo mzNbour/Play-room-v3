@@ -1,5 +1,5 @@
-import { Crown, RotateCcw, Shield, ShieldCheck, Skull, Trophy } from 'lucide-react';
-import { useRef } from 'react';
+import { Crown, Eye, RefreshCw, RotateCcw, Shield, ShieldCheck, Skull, Trophy } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { HudControlId, HudControlPlacement, HudLayoutMap } from '../game/hudLayout';
 import type { HudSnapshot, MinimapFrameData, WeaponId } from '../game/types';
 import { TACTICALS, WEAPONS } from '../game/weaponsData';
@@ -39,6 +39,7 @@ interface HUDProps {
   onMobileReload: () => void;
   onToggleFireMode?: () => void;
   onUseMedkit?: () => void;
+  onCycleSpectator?: () => void;
   onRematch?: () => void;
   onReturnToArmory?: () => void;
   onLeaveRoom?: () => void;
@@ -77,6 +78,7 @@ export function HUD({
   onMobileReload,
   onToggleFireMode,
   onUseMedkit,
+  onCycleSpectator,
   onRematch,
   onReturnToArmory,
   onLeaveRoom,
@@ -90,6 +92,22 @@ export function HUD({
     origYPct: number;
   } | null>(null);
   const barTouchTapRef = useRef<number>(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const hasActiveCards = Boolean(
+    hud.room?.gameMode === 'team' &&
+      !hud.room.winnerId &&
+      (hud.room.rebootCards?.length ?? 0) > 0
+  );
+
+  useEffect(() => {
+    if (!hasActiveCards) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [hasActiveCards]);
 
   if (hud.viewMode !== 'fps') {
     return null;
@@ -113,9 +131,37 @@ export function HUD({
       : 0;
 
   const room = hud.room;
+  const isTeamMode = room?.gameMode === 'team';
   const sortedPlayers = room
-    ? [...room.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+    ? [...room.players].sort(
+        (a, b) =>
+          (isTeamMode ? Number(b.alive) - Number(a.alive) : 0) ||
+          b.kills - a.kills ||
+          a.deaths - b.deaths
+      )
     : [];
+
+  const localPlayer = room?.players.find((p) => p.id === room.localPlayerId) ?? null;
+  const localTeam = localPlayer?.team ?? null;
+  const spectatePlayer =
+    !hud.alive && isTeamMode && hud.spectatingPlayerId
+      ? room?.players.find((p) => p.id === hud.spectatingPlayerId) ?? null
+      : null;
+
+  const activeRebootCards = room?.rebootCards ?? [];
+  const localCard = activeRebootCards.find((c) => c.ownerId === room?.localPlayerId) ?? null;
+  const allyCardsToRescue =
+    hud.alive && isTeamMode && localTeam
+      ? activeRebootCards.filter((c) => c.team === localTeam && c.ownerId !== room?.localPlayerId)
+      : [];
+
+  const redPlayers = isTeamMode ? room!.players.filter((p) => p.team === 'red') : [];
+  const bluePlayers = isTeamMode ? room!.players.filter((p) => p.team === 'blue') : [];
+  const redAliveCount = redPlayers.filter((p) => p.alive).length;
+  const blueAliveCount = bluePlayers.filter((p) => p.alive).length;
+
+  const displayHp = spectatePlayer ? spectatePlayer.hp : hud.hp;
+  const displayShield = spectatePlayer ? spectatePlayer.shield : hud.shield;
 
   const weaponBarPlacement = hudLayout.weaponBar;
   const tacticalSpec = TACTICALS[hud.equippedTactical];
@@ -321,7 +367,7 @@ export function HUD({
                 style={{
                   width: `${
                     hud.maxShield > 0
-                      ? Math.max(0, Math.min(100, (hud.shield / hud.maxShield) * 100))
+                      ? Math.max(0, Math.min(100, (displayShield / hud.maxShield) * 100))
                       : 0
                   }%`,
                 }}
@@ -330,7 +376,7 @@ export function HUD({
                 className="absolute inset-0 flex items-center px-2 font-display text-[13px] font-black font-mono-tabular leading-none tracking-tight"
                 style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.92)' }}
               >
-                <span className="text-white">{Math.max(0, Math.ceil(hud.shield))}</span>
+                <span className="text-white">{Math.max(0, Math.ceil(displayShield))}</span>
                 <span className="mx-1 text-white/60 font-semibold">|</span>
                 <span className="text-white/80 text-[12px] font-bold">{hud.maxShield}</span>
               </div>
@@ -349,19 +395,19 @@ export function HUD({
             <div className="relative w-[228px] h-[21px] bg-[#19281f]/82 border border-white/12 rounded-[2px] overflow-hidden shadow-md">
               <div
                 className={`h-full transition-all duration-100 ${
-                  hud.hp <= 25
+                  displayHp <= 25
                     ? 'bg-gradient-to-r from-rose-600 to-rose-400'
-                    : hud.hp <= 55
+                    : displayHp <= 55
                       ? 'bg-gradient-to-r from-amber-500 to-lime-400'
                       : 'bg-gradient-to-r from-[#4ade80] to-[#65e856]'
                 }`}
-                style={{ width: `${Math.max(0, Math.min(100, hud.hp))}%` }}
+                style={{ width: `${Math.max(0, Math.min(100, displayHp))}%` }}
               />
               <div
                 className="absolute inset-0 flex items-center px-2 font-display text-[13px] font-black font-mono-tabular leading-none tracking-tight"
                 style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.92)' }}
               >
-                <span className="text-white">{Math.max(0, Math.ceil(hud.hp))}</span>
+                <span className="text-white">{Math.max(0, Math.ceil(displayHp))}</span>
                 <span className="mx-1 text-white/60 font-semibold">|</span>
                 <span className="text-white/80 text-[12px] font-bold">100</span>
               </div>
@@ -383,26 +429,26 @@ export function HUD({
                 <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono-tabular text-slate-400 pb-1 mb-1 border-b border-white/10">
                   <span className="font-bold text-[#4fd1c5] truncate">{room.roomName}</span>
                   <span className="shrink-0">
-                    {room.scoreLimit > 0
-                      ? `目標 ${room.scoreLimit}`
-                      : room.gameMode === 'team'
-                        ? 'TEAM'
+                    {isTeamMode
+                      ? '全滅勝利'
+                      : room.scoreLimit > 0
+                        ? `目標 ${room.scoreLimit}`
                         : 'FFA'}
                   </span>
                 </div>
 
-                {room.gameMode === 'team' && (
+                {isTeamMode && (
                   <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 mb-1.5 bg-black/40 border border-white/10 rounded-md px-2 py-0.5 sm:py-1">
                     <div className="flex items-center justify-between text-xs font-extrabold text-rose-400">
                       <span className="text-[10px]">RED</span>
-                      <span className="font-mono-tabular text-xs sm:text-sm">
-                        {room.teamScores.red}
+                      <span className="font-mono-tabular text-[11px] sm:text-xs">
+                        生存 {redAliveCount}/{redPlayers.length}
                       </span>
                     </div>
                     <span className="text-[10px] font-mono-tabular text-slate-500">VS</span>
                     <div className="flex items-center justify-between text-xs font-extrabold text-blue-400">
-                      <span className="font-mono-tabular text-xs sm:text-sm">
-                        {room.teamScores.blue}
+                      <span className="font-mono-tabular text-[11px] sm:text-xs">
+                        {blueAliveCount}/{bluePlayers.length} 生存
                       </span>
                       <span className="text-[10px]">BLUE</span>
                     </div>
@@ -412,11 +458,20 @@ export function HUD({
                 <div className="flex flex-col gap-0.5 sm:gap-1">
                   {sortedPlayers.map((p) => {
                     const isMe = p.id === room.localPlayerId;
+                    const hasCard =
+                      isTeamMode &&
+                      !p.alive &&
+                      !p.eliminated &&
+                      activeRebootCards.some((c) => c.ownerId === p.id);
                     return (
                       <div
                         key={p.id}
                         className={`flex items-center justify-between px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[11px] sm:text-xs ${
-                          isMe ? 'bg-[#4fd1c5]/15 text-white font-bold' : 'text-slate-200'
+                          isMe
+                            ? 'bg-[#4fd1c5]/15 text-white font-bold'
+                            : !p.alive && isTeamMode
+                              ? 'text-slate-400 opacity-75'
+                              : 'text-slate-200'
                         }`}
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -426,6 +481,21 @@ export function HUD({
                           />
                           <span className="truncate">{p.name}</span>
                           {p.isHost && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
+                          {isTeamMode && !p.alive && p.eliminated && (
+                            <span className="text-[9px] px-1 rounded bg-rose-500/25 text-rose-300 font-bold shrink-0">
+                              脱落
+                            </span>
+                          )}
+                          {isTeamMode && hasCard && (
+                            <span className="text-[9px] px-1 rounded bg-amber-500/25 text-amber-300 font-bold shrink-0">
+                              カード
+                            </span>
+                          )}
+                          {isTeamMode && p.alive && p.hasUsedCardRevive && (
+                            <span className="text-[9px] px-1 rounded bg-cyan-500/20 text-cyan-300 font-bold shrink-0">
+                              復活済
+                            </span>
+                          )}
                         </div>
                         <span className="font-mono-tabular text-[10px] sm:text-[11px] shrink-0">
                           {p.kills}K / {p.deaths}D
@@ -444,14 +514,37 @@ export function HUD({
                     key={k.id}
                     className="bg-zinc-950/80 border border-white/10 rounded px-2.5 py-1 text-[11px] flex items-center gap-1.5 max-w-full"
                   >
-                    <span className="font-bold text-slate-100 truncate max-w-[78px]">
-                      {k.killerName}
-                    </span>
-                    <span className="font-mono-tabular text-[10px] text-amber-300 shrink-0">
-                      [{k.tacticalId ? TACTICALS[k.tacticalId].shortName : WEAPONS[k.weaponId].japaneseName}]
-                    </span>
-                    {k.headshot && <span className="text-[10px] font-bold text-rose-400">HS</span>}
-                    <span className="text-slate-400 truncate max-w-[78px]">{k.victimName}</span>
+                    {k.eventType === 'card_revive' ? (
+                      <>
+                        <span className="font-bold text-cyan-300 truncate max-w-[78px]">
+                          {k.killerName}
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-300 shrink-0">
+                          [カード復活]
+                        </span>
+                        <span className="text-slate-200 truncate max-w-[78px]">{k.victimName}</span>
+                      </>
+                    ) : k.eventType === 'card_expired' ? (
+                      <>
+                        <span className="font-bold text-slate-300 truncate max-w-[85px]">
+                          {k.victimName}
+                        </span>
+                        <span className="text-[10px] font-bold text-rose-400 shrink-0">
+                          カード期限切れ
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-bold text-slate-100 truncate max-w-[78px]">
+                          {k.killerName}
+                        </span>
+                        <span className="font-mono-tabular text-[10px] text-amber-300 shrink-0">
+                          [{k.tacticalId ? TACTICALS[k.tacticalId].shortName : WEAPONS[k.weaponId].japaneseName}]
+                        </span>
+                        {k.headshot && <span className="text-[10px] font-bold text-rose-400">HS</span>}
+                        <span className="text-slate-400 truncate max-w-[78px]">{k.victimName}</span>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
@@ -465,21 +558,67 @@ export function HUD({
                     key={k.id}
                     className="bg-zinc-950/80 border border-white/10 rounded px-2 py-0.5 text-[10px] flex items-center gap-1 max-w-full"
                   >
-                    <span className="font-bold text-slate-100 truncate max-w-[54px]">
-                      {k.killerName}
-                    </span>
-                    <span className="font-mono-tabular text-[9px] text-amber-300 shrink-0">
-                      [{k.tacticalId ? TACTICALS[k.tacticalId].shortName : WEAPONS[k.weaponId].japaneseName}]
-                    </span>
-                    <span className="text-slate-400 truncate max-w-[54px]">{k.victimName}</span>
+                    {k.eventType === 'card_revive' ? (
+                      <>
+                        <span className="font-bold text-cyan-300 truncate max-w-[54px]">
+                          {k.killerName}
+                        </span>
+                        <span className="text-[9px] font-bold text-emerald-300 shrink-0">
+                          [復活]
+                        </span>
+                        <span className="text-slate-200 truncate max-w-[54px]">{k.victimName}</span>
+                      </>
+                    ) : k.eventType === 'card_expired' ? (
+                      <>
+                        <span className="font-bold text-slate-300 truncate max-w-[58px]">
+                          {k.victimName}
+                        </span>
+                        <span className="text-[9px] font-bold text-rose-400 shrink-0">
+                          カード切れ
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-bold text-slate-100 truncate max-w-[54px]">
+                          {k.killerName}
+                        </span>
+                        <span className="font-mono-tabular text-[9px] text-amber-300 shrink-0">
+                          [{k.tacticalId ? TACTICALS[k.tacticalId].shortName : WEAPONS[k.weaponId].japaneseName}]
+                        </span>
+                        <span className="text-slate-400 truncate max-w-[54px]">{k.victimName}</span>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Respawn Countdown Overlay */}
-          {!hud.alive && !room.winnerId && (
+          {/* Ally Reboot Card Pickup Alert (while alive in Team Mode) */}
+          {allyCardsToRescue.length > 0 && !room.winnerId && !editingLayout && (
+            <div className="pointer-events-none fixed top-14 sm:top-4 left-1/2 -translate-x-1/2 z-[19] flex flex-col items-center gap-1">
+              {allyCardsToRescue.map((card) => {
+                const remSec = Math.max(0, (card.expiresAt - nowMs) / 1000);
+                return (
+                  <div
+                    key={card.id}
+                    className="flex items-center gap-2 bg-zinc-950/90 border border-amber-400/80 rounded-lg px-3 py-1.5 shadow-lg"
+                  >
+                    <span className="w-2.5 h-3.5 rounded-[2px] bg-amber-300 animate-pulse shrink-0" />
+                    <span className="text-[11px] sm:text-xs font-extrabold text-amber-100">
+                      味方 {card.ownerName} のカードを回収せよ
+                    </span>
+                    <span className="font-display text-xs sm:text-sm font-black font-mono-tabular text-amber-300">
+                      {remSec.toFixed(1)}s
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* FFA Respawn Countdown Overlay */}
+          {!hud.alive && !room.winnerId && !isTeamMode && (
             <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center bg-rose-950/35">
               <div className="bg-zinc-950/90 border border-rose-400/40 rounded-xl px-7 py-5 text-center">
                 <div className="flex items-center justify-center gap-2 text-rose-400 text-xs font-bold tracking-wider">
@@ -496,10 +635,89 @@ export function HUD({
             </div>
           )}
 
+          {/* Team Mode Spectator Mode Overlay */}
+          {!hud.alive && !room.winnerId && isTeamMode && (
+            <>
+              <div className="pointer-events-none fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-20 w-[92vw] max-w-md">
+                <div className="bg-zinc-950/90 border border-white/20 rounded-xl px-4 py-2.5 text-center shadow-xl backdrop-blur-xs">
+                  {localCard ? (
+                    <>
+                      <div className="flex items-center justify-center gap-2 text-amber-300 text-xs font-extrabold tracking-wider">
+                        <Skull className="w-4 h-4 text-rose-400" />
+                        <span>
+                          {hud.killedBy ? `${hud.killedBy} に倒された` : '撃破された'} · 仲間のカード回収待ち
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-center gap-2">
+                        <span className="font-mono-tabular text-xl font-black text-amber-300">
+                          残り {Math.max(0, (localCard.expiresAt - nowMs) / 1000).toFixed(1)}s
+                        </span>
+                        <span className="text-[11px] font-bold text-slate-300">
+                          （1分以内に味方が回収で復活・1回のみ）
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-center gap-2 text-rose-400 text-xs font-extrabold tracking-wider">
+                        <Skull className="w-4 h-4" />
+                        <span>復活不可 — 観戦モード</span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] font-semibold text-slate-300">
+                        {localPlayer?.hasUsedCardRevive
+                          ? 'カードによる復活は1試合1回までのため、試合終了まで観戦します'
+                          : '1分以内にカードが回収されなかったため復活できません'}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="pointer-events-auto fixed bottom-16 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 bg-zinc-950/90 border border-white/20 rounded-xl px-4 py-2.5 shadow-2xl max-w-[94vw]">
+                <div className="flex items-center gap-2 pr-2 border-r border-white/15">
+                  <Eye className="w-4 h-4 text-[#4fd1c5]" />
+                  <div className="text-left">
+                    <div className="text-[10px] font-bold text-slate-400 leading-none">
+                      観戦モード
+                    </div>
+                    <div className="text-xs sm:text-sm font-extrabold text-white leading-tight">
+                      {spectatePlayer ? spectatePlayer.name : '味方を探索中...'}
+                    </div>
+                  </div>
+                </div>
+                {onCycleSpectator && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCycleSpectator();
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4fd1c5] hover:bg-[#6ae0d5] text-slate-950 text-xs font-extrabold cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>視点切替 (Space)</span>
+                  </button>
+                )}
+                {onLeaveRoom && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onLeaveRoom();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-400/35 text-xs font-bold text-red-200 cursor-pointer"
+                  >
+                    退出
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
           {/* Match Over Overlay */}
           {room.winnerId && (
             <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-              <div className="w-full max-w-md bg-[#161224] border border-amber-400/40 rounded-2xl p-6 text-center shadow-2xl">
+              <div className="w-full max-w-lg bg-[#161224] border border-amber-400/40 rounded-2xl p-6 text-center shadow-2xl">
                 <div className="flex items-center justify-center gap-2 text-amber-300 text-xs font-extrabold tracking-widest">
                   <Trophy className="w-5 h-5" />
                   <span>MATCH COMPLETE</span>
@@ -515,26 +733,31 @@ export function HUD({
                 >
                   {room.winnerName} の勝利！
                 </h2>
-                {room.gameMode === 'team' && (
+                {isTeamMode && (
+                  <div className="mt-1 text-xs font-bold text-slate-300">
+                    相手チーム全員撃破により決着
+                  </div>
+                )}
+                {isTeamMode && (
                   <div className="mt-2 inline-flex items-center gap-3 px-4 py-1.5 rounded-lg bg-[#100d1b] border border-white/10 text-sm font-mono-tabular font-extrabold">
-                    <span className="text-rose-400">RED {room.teamScores.red}</span>
+                    <span className="text-rose-400">RED {room.teamScores.red} キル</span>
                     <span className="text-slate-500">-</span>
-                    <span className="text-blue-400">{room.teamScores.blue} BLUE</span>
+                    <span className="text-blue-400">{room.teamScores.blue} キル BLUE</span>
                   </div>
                 )}
 
-                <div className="mt-4 bg-[#100d1b] border border-white/10 rounded-xl p-3 flex flex-col gap-1.5">
+                <div className="mt-4 bg-[#100d1b] border border-white/10 rounded-xl p-3 flex flex-col gap-1.5 max-h-[42vh] overflow-y-auto">
                   {sortedPlayers.map((p, idx) => (
                     <div
                       key={p.id}
-                      className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-sm ${
+                      className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-sm ${
                         p.id === room.localPlayerId
                           ? 'bg-[#4fd1c5]/15 text-white font-bold'
                           : 'text-slate-300'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono-tabular text-xs text-amber-300 w-5 text-left">
+                        <span className="font-mono-tabular text-xs text-amber-300 w-5 text-left shrink-0">
                           #{idx + 1}
                         </span>
                         <span
@@ -542,9 +765,20 @@ export function HUD({
                           style={{ backgroundColor: p.color }}
                         />
                         <span className="truncate">{p.name}</span>
+                        {isTeamMode && (
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                              p.alive
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-rose-500/20 text-rose-300'
+                            }`}
+                          >
+                            {p.alive ? '生存' : '脱落'}
+                          </span>
+                        )}
                       </div>
-                      <span className="font-mono-tabular text-xs">
-                        {p.kills}K / {p.deaths}D
+                      <span className="font-mono-tabular text-xs shrink-0">
+                        <strong className="text-white">{p.kills}</strong> キル / {p.deaths} デス
                       </span>
                     </div>
                   ))}
@@ -651,7 +885,7 @@ export function HUD({
                   style={{
                     width: `${
                       hud.maxShield > 0
-                        ? Math.max(0, Math.min(100, (hud.shield / hud.maxShield) * 100))
+                        ? Math.max(0, Math.min(100, (displayShield / hud.maxShield) * 100))
                         : 0
                     }%`,
                   }}
@@ -660,7 +894,7 @@ export function HUD({
                   className="absolute inset-0 flex items-center px-1.5 font-display text-[10px] font-black font-mono-tabular leading-none"
                   style={{ textShadow: '0 1px 2px rgba(0, 0, 0, 0.92)' }}
                 >
-                  <span className="text-white">{Math.max(0, Math.ceil(hud.shield))}</span>
+                  <span className="text-white">{Math.max(0, Math.ceil(displayShield))}</span>
                   <span className="mx-0.5 text-white/60">|</span>
                   <span className="text-white/80 text-[9px]">{hud.maxShield}</span>
                 </div>
@@ -677,19 +911,19 @@ export function HUD({
               <div className="relative w-[134px] h-[16px] bg-[#19281f]/85 border border-white/12 rounded-[2px] overflow-hidden shadow-md">
                 <div
                   className={`h-full transition-all duration-100 ${
-                    hud.hp <= 25
+                    displayHp <= 25
                       ? 'bg-gradient-to-r from-rose-600 to-rose-400'
-                      : hud.hp <= 55
+                      : displayHp <= 55
                         ? 'bg-gradient-to-r from-amber-500 to-lime-400'
                         : 'bg-gradient-to-r from-[#4ade80] to-[#65e856]'
                   }`}
-                  style={{ width: `${Math.max(0, Math.min(100, hud.hp))}%` }}
+                  style={{ width: `${Math.max(0, Math.min(100, displayHp))}%` }}
                 />
                 <div
                   className="absolute inset-0 flex items-center px-1.5 font-display text-[10px] font-black font-mono-tabular leading-none"
                   style={{ textShadow: '0 1px 2px rgba(0, 0, 0, 0.92)' }}
                 >
-                  <span className="text-white">{Math.max(0, Math.ceil(hud.hp))}</span>
+                  <span className="text-white">{Math.max(0, Math.ceil(displayHp))}</span>
                   <span className="mx-0.5 text-white/60">|</span>
                   <span className="text-white/80 text-[9px]">100</span>
                 </div>
@@ -994,6 +1228,8 @@ export function HUD({
 
       {/* Subtle Desktop Fire-Mode Hint when multi-mode weapon is equipped */}
       {!mobileControlsEnabled &&
+        hud.alive &&
+        !room?.winnerId &&
         !hud.activeSlotIsTactical &&
         spec.availableFireModes.length > 1 && (
           <div

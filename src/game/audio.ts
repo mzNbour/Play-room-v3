@@ -650,6 +650,28 @@ class ProceduralBallisticAudio {
     }
   }
 
+  public playCardRevive(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const [offset, freq] of [
+      [0, 523.25],
+      [0.07, 659.25],
+      [0.14, 783.99],
+      [0.21, 1046.5],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      g.gain.setValueAtTime(0.14, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.22);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.24);
+    }
+  }
+
   public dispose(): void {
     if (this.ctx) {
       void this.ctx.close();

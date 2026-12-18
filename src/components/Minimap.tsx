@@ -287,6 +287,47 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
         }
       }
 
+      if (curRoom && isTeamMode && data.rebootCards && data.rebootCards.length > 0) {
+        const cosY = Math.cos(data.playerYaw);
+        const sinY = Math.sin(data.playerYaw);
+        const maxCardR = radius - 8;
+        const pulse = 0.72 + 0.28 * Math.sin(performance.now() * 0.008);
+
+        for (let i = 0; i < data.rebootCards.length; i++) {
+          const card = data.rebootCards[i];
+          const wx = card.x - data.playerX;
+          const wz = card.z - data.playerZ;
+          let sx = (wx * cosY - wz * sinY) * pxPerMeter;
+          let sy = (wx * sinY + wz * cosY) * pxPerMeter;
+          const distPx = Math.hypot(sx, sy);
+          if (distPx > maxCardR && distPx > 0.001) {
+            sx = (sx / distPx) * maxCardR;
+            sy = (sy / distPx) * maxCardR;
+          }
+
+          const cardX = cx + sx;
+          const cardY = cy + sy;
+          const cardColor = card.team === 'red' ? TEAM_RED_COLOR : TEAM_BLUE_COLOR;
+          const cw = size < 130 ? 7 : 9;
+          const ch = size < 130 ? 9 : 11.5;
+
+          ctx.save();
+          ctx.translate(cardX, cardY);
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-cw * 0.5 - 1.5, -ch * 0.5 - 1.5, cw + 3, ch + 3);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = cardColor;
+          ctx.fillRect(-cw * 0.5, -ch * 0.5, cw, ch);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(-cw * 0.5, -ch * 0.5, cw, ch);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-cw * 0.25, -ch * 0.25, cw * 0.5, 1.8);
+          ctx.restore();
+        }
+      }
+
       const rimGrad = ctx.createRadialGradient(cx, cy, radius * 0.78, cx, cy, radius);
       rimGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
       rimGrad.addColorStop(1, 'rgba(0, 0, 0, 0.34)');

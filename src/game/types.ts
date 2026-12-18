@@ -228,6 +228,8 @@ export interface PlayerMatchState {
   alive: boolean;
   invulnerable: boolean;
   inArmory: boolean;
+  hasUsedCardRevive?: boolean;
+  eliminated?: boolean;
   weaponId: WeaponId;
   suppressed: boolean;
   sliding: boolean;
@@ -247,6 +249,18 @@ export interface MedkitDrop {
   count: number;
 }
 
+export interface RebootCard {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  team: TeamId;
+  x: number;
+  y: number;
+  z: number;
+  createdAt: number;
+  expiresAt: number;
+}
+
 export interface KillFeedEntry {
   id: string;
   killerId: string;
@@ -256,6 +270,7 @@ export interface KillFeedEntry {
   weaponId: WeaponId;
   tacticalId?: TacticalId;
   headshot: boolean;
+  eventType?: 'kill' | 'card_revive' | 'card_expired';
   timestamp: number;
 }
 
@@ -273,6 +288,7 @@ export interface RoomSnapshot {
   scoreLimit: number;
   players: PlayerMatchState[];
   medkitDrops: MedkitDrop[];
+  rebootCards?: RebootCard[];
   killFeed: KillFeedEntry[];
   winnerId: string | null;
   winnerName: string | null;
@@ -337,6 +353,15 @@ export interface MinimapFrameData {
     z: number;
     kind: 'bullseye' | 'plate';
   }>;
+  rebootCards?: Array<{
+    id: string;
+    ownerId: string;
+    ownerName: string;
+    team: TeamId;
+    x: number;
+    z: number;
+    expiresAt: number;
+  }>;
 }
 
 export interface HudSnapshot {
@@ -383,6 +408,8 @@ export interface HudSnapshot {
   alive: boolean;
   respawnRemaining: number;
   killedBy: string | null;
+  spectatingPlayerId?: string | null;
+  spectatingPlayerName?: string | null;
   hitmarker: HitmarkerSnapshot | null;
   room: RoomSnapshot | null;
 }

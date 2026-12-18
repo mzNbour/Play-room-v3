@@ -201,6 +201,9 @@ export default function App() {
       onMedkitPickup: (count: number, totalMedkits: number) => {
         engineRef.current?.handleMedkitPickupNotification(count, totalMedkits);
       },
+      onCardRevive: (ev: { ownerId: string; ownerName: string; saviorName: string }) => {
+        engineRef.current?.handleCardReviveNotification(ev);
+      },
       onInvulnerableStart: (durationMs: number) => {
         engineRef.current?.startLocalInvulnerability(durationMs);
       },
@@ -461,6 +464,10 @@ export default function App() {
     engineRef.current?.useMedkit();
   }, []);
 
+  const handleCycleSpectator = useCallback(() => {
+    engineRef.current?.cycleSpectatorTarget(1);
+  }, []);
+
   const getMinimapData = useCallback(() => {
     return engineRef.current?.getMinimapFrameData() ?? null;
   }, []);
@@ -554,6 +561,7 @@ export default function App() {
           onMobileReload={handleMobileReload}
           onToggleFireMode={handleToggleFireMode}
           onUseMedkit={handleUseMedkit}
+          onCycleSpectator={handleCycleSpectator}
           onRematch={handleRematch}
           onReturnToArmory={handleReturnToArmory}
           onLeaveRoom={handleLeaveRoom}

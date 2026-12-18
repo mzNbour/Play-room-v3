@@ -444,10 +444,12 @@ export function MobileControls({
         </>
       )}
 
-      {/* Right-Half Invisible Look Pad (active only during normal play) */}
-      {alive && !editingLayout && !showSettings && (
+      {/* Look / Spectator Orbit Pad */}
+      {!editingLayout && !showSettings && (
         <div
-          className="pointer-events-auto touch-none select-none fixed inset-y-0 right-0 left-[34%] z-[12]"
+          className={`pointer-events-auto touch-none select-none fixed inset-y-0 right-0 z-[12] ${
+            alive ? 'left-[34%]' : 'left-0'
+          }`}
           onContextMenu={(e) => e.preventDefault()}
           onTouchStart={(e) => {
             lastTouchTapRef.current = performance.now();

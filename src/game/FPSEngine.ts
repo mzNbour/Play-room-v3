@@ -32,12 +32,14 @@ import type {
   MuzzleId,
   OpticId,
   PlayerMatchState,
+  RebootCard,
   RoomSnapshot,
   SkinId,
   SpawnPoint,
   StageId,
   StockId,
   TacticalId,
+  TeamId,
   TimeOfDay,
   WeaponId,
   WeaponLoadout,
@@ -480,6 +482,16 @@ export class FPSEngine {
   private localInvulnUntilMs = 0;
   private medkitDropsGroup = new THREE.Group();
   private medkitDropMeshes = new Map<string, { group: THREE.Group; baseY: number; phase: number }>();
+  private rebootCardsGroup = new THREE.Group();
+  private rebootCardMeshes = new Map<
+    string,
+    { group: THREE.Group; card: THREE.Object3D; ring: THREE.Mesh; baseY: number; phase: number }
+  >();
+  private spectateTargetId: string | null = null;
+  private spectatorOrbitYaw = 0;
+  private spectatorOrbitPitch = 0.24;
+  private isSpectatorDragging = false;
+  private spectatorDownPos = { x: 0, y: 0 };
   private respawnAtMs = 0;
   private killedBy: string | null = null;
   private hitmarker: HitmarkerSnapshot | null = null;
@@ -651,6 +663,8 @@ export class FPSEngine {
     this.scene.add(this.remotePlayersGroup);
     this.medkitDropsGroup.visible = false;
     this.scene.add(this.medkitDropsGroup);
+    this.rebootCardsGroup.visible = false;
+    this.scene.add(this.rebootCardsGroup);
 
     // 8. Build all detailed weapons
     for (const id of WEAPON_ORDER) {
@@ -815,9 +829,14 @@ export class FPSEngine {
       this.pointerLocked = false;
       this.isFiringHeld = false;
       this.isAiming = false;
-      if (this.viewMode === 'fps' && !this.roomSnapshot?.winnerId) {
+      const inTeamSpectator =
+        this.roomSnapshot?.gameMode === 'team' && !this.localAlive && !this.roomSnapshot.winnerId;
+      if (this.viewMode === 'fps' && !this.roomSnapshot?.winnerId && !inTeamSpectator) {
         this.setViewMode('armory');
       } else {
+        if (inTeamSpectator) {
+          this.freeAimActive = true;
+        }
         this.emitHud(true);
       }
     });
@@ -1030,6 +1049,143 @@ export class FPSEngine {
     }
   }
 
+  private clearRebootCards(): void {
+    for (const item of this.rebootCardMeshes.values()) {
+      this.rebootCardsGroup.remove(item.group);
+      item.group.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.geometry.dispose();
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) mat?.dispose();
+        }
+      });
+    }
+    this.rebootCardMeshes.clear();
+  }
+
+  private createRebootCardMesh(team: TeamId): {
+    group: THREE.Group;
+    card: THREE.Object3D;
+    ring: THREE.Mesh;
+  } {
+    const group = new THREE.Group();
+    const isRed = team === 'red';
+    const primaryHex = isRed ? 0xef4444 : 0x3b82f6;
+    const glowHex = isRed ? 0xfca5a5 : 0x93c5fd;
+
+    const cardGroup = new THREE.Group();
+    cardGroup.position.y = 0.62;
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: primaryHex,
+      roughness: 0.25,
+      metalness: 0.55,
+      emissive: new THREE.Color(primaryHex),
+      emissiveIntensity: 0.85,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.2,
+      metalness: 0.75,
+      emissive: new THREE.Color(glowHex),
+      emissiveIntensity: 0.45,
+    });
+    const chipMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      roughness: 0.25,
+      metalness: 0.9,
+      emissive: new THREE.Color(0xf59e0b),
+      emissiveIntensity: 0.35,
+    });
+
+    const cardBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.036), bodyMat);
+    cardBody.rotation.x = 0.12;
+    cardGroup.add(cardBody);
+
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.065, 0.042), trimMat);
+    stripe.position.set(0, 0.12, 0);
+    stripe.rotation.x = 0.12;
+    cardGroup.add(stripe);
+
+    const chip = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.075, 0.044), chipMat);
+    chip.position.set(-0.07, -0.02, 0);
+    chip.rotation.x = 0.12;
+    cardGroup.add(chip);
+
+    group.add(cardGroup);
+
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: glowHex,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.16, 2.5, 12, 1, true), beamMat);
+    beam.position.y = 1.25;
+    group.add(beam);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: glowHex,
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 24), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    group.add(ring);
+
+    return { group, card: cardGroup, ring };
+  }
+
+  private syncRebootCards(cards: RebootCard[]): void {
+    const activeIds = new Set<string>();
+    for (const card of cards) {
+      activeIds.add(card.id);
+      const existing = this.rebootCardMeshes.get(card.id);
+      if (existing) {
+        existing.baseY = card.y;
+        existing.group.position.set(card.x, card.y, card.z);
+      } else {
+        const created = this.createRebootCardMesh(card.team);
+        created.group.position.set(card.x, card.y, card.z);
+        this.rebootCardsGroup.add(created.group);
+        this.rebootCardMeshes.set(card.id, {
+          ...created,
+          baseY: card.y,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+    for (const [id, item] of this.rebootCardMeshes.entries()) {
+      if (!activeIds.has(id)) {
+        this.rebootCardsGroup.remove(item.group);
+        item.group.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            mesh.geometry.dispose();
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) mat?.dispose();
+          }
+        });
+        this.rebootCardMeshes.delete(id);
+      }
+    }
+  }
+
+  public handleCardReviveNotification(_ev: {
+    ownerId: string;
+    ownerName: string;
+    saviorName: string;
+  }): void {
+    ballisticAudio.playCardRevive();
+    this.emitHud(true);
+  }
+
   public startLocalInvulnerability(durationMs = 7000): void {
     this.localInvulnUntilMs = Date.now() + durationMs;
     this.emitHud(true);
@@ -1085,7 +1241,12 @@ export class FPSEngine {
     this.mpClient = client;
     this.clearRemoteAvatars();
     this.clearMedkitDrops();
+    this.clearRebootCards();
     this.roomSnapshot = client?.getSnapshot() ?? null;
+    this.spectateTargetId = null;
+    this.spectatorOrbitYaw = 0;
+    this.spectatorOrbitPitch = 0.24;
+    this.isSpectatorDragging = false;
     this.lastSnapshotHudSig = '';
     this.lastPoseSig = '';
     this.localHp = 100;
@@ -1148,6 +1309,8 @@ export class FPSEngine {
       this.lastSnapshotHudSig = '';
       this.clearRemoteAvatars();
       this.clearMedkitDrops();
+      this.clearRebootCards();
+      this.spectateTargetId = null;
       this.emitHud(true);
       return;
     }
@@ -1160,6 +1323,7 @@ export class FPSEngine {
     }
 
     this.syncMedkitDrops(snapshot.medkitDrops ?? []);
+    this.syncRebootCards(snapshot.rebootCards ?? []);
 
     const localPlayer = snapshot.players.find((pl) => pl.id === snapshot.localPlayerId);
     const localTeam = localPlayer?.team ?? null;
@@ -1185,6 +1349,9 @@ export class FPSEngine {
           this.localMedkitHealRemaining = 0;
           this.localMedkitHealTimeLeft = 0;
           this.localInvulnUntilMs = 0;
+          if (this.viewMode === 'fps') {
+            this.weaponPivot.visible = false;
+          }
         } else if (p.invulnerable && this.localInvulnUntilMs <= Date.now()) {
           this.localInvulnUntilMs = Date.now() + 7000;
         }
@@ -1202,6 +1369,11 @@ export class FPSEngine {
           this.respawnAtMs = 0;
           this.killedBy = null;
           this.damageFlashAlpha = 0;
+          this.spectateTargetId = null;
+          this.isSpectatorDragging = false;
+          if (this.viewMode === 'fps') {
+            this.weaponPivot.visible = true;
+          }
           this.refillEquippedAmmo();
         }
         continue;
@@ -1234,12 +1406,13 @@ export class FPSEngine {
     const playerSig = snapshot.players
       .map(
         (p) =>
-          `${p.id}:${p.name}:${p.team ?? ''}:${p.kills}:${p.deaths}:${p.hp}:${p.shield ?? 0}:${p.medkits ?? 0}:${p.invulnerable ? 1 : 0}:${p.alive ? 1 : 0}:${p.inArmory ? 1 : 0}`
+          `${p.id}:${p.name}:${p.team ?? ''}:${p.kills}:${p.deaths}:${p.hp}:${p.shield ?? 0}:${p.medkits ?? 0}:${p.invulnerable ? 1 : 0}:${p.alive ? 1 : 0}:${p.inArmory ? 1 : 0}:${p.hasUsedCardRevive ? 1 : 0}:${p.eliminated ? 1 : 0}`
       )
       .join('|');
     const feedSig = snapshot.killFeed.map((k) => k.id).join(',');
     const dropSig = (snapshot.medkitDrops ?? []).map((d) => `${d.id}:${d.count}`).join(',');
-    const hudSig = `${snapshot.stageId}|${snapshot.transport}|${snapshot.winnerId ?? ''}|${snapshot.teamScores.red}:${snapshot.teamScores.blue}|${feedSig}|${dropSig}|${playerSig}`;
+    const cardSig = (snapshot.rebootCards ?? []).map((c) => `${c.id}:${c.ownerId}`).join(',');
+    const hudSig = `${snapshot.stageId}|${snapshot.transport}|${snapshot.winnerId ?? ''}|${snapshot.teamScores.red}:${snapshot.teamScores.blue}|${feedSig}|${dropSig}|${cardSig}|${playerSig}`;
     if (hudSig !== this.lastSnapshotHudSig) {
       this.lastSnapshotHudSig = hudSig;
       this.emitHud(true);
@@ -1287,13 +1460,26 @@ export class FPSEngine {
     this.localMedkitHealTimeLeft = 0;
     this.respawnAtMs = 0;
     this.killedBy = null;
+    this.spectateTargetId = null;
+    this.spectatorOrbitYaw = 0;
+    this.spectatorOrbitPitch = 0.24;
+    this.isSpectatorDragging = false;
     this.damageFlashAlpha = 0;
     this.damagePopups = [];
     this.refillEquippedAmmo();
 
     if (this.viewMode === 'fps') {
+      this.weaponPivot.visible = true;
       this.camera.position.copy(this.savedFpsCamPos);
       this.camera.quaternion.copy(this.savedFpsCamQuat);
+      this.camera.fov = 70;
+      this.camera.updateProjectionMatrix();
+      if (wasDead) {
+        this.freeAimActive = this.preferTouchMode;
+        if (!this.preferTouchMode && !this.pointerLocked) {
+          this.lockPointer(false);
+        }
+      }
     }
     this.emitHud(true);
   }
@@ -1413,12 +1599,81 @@ export class FPSEngine {
     this.isCrouching = false;
     this.crouchBlend = 0;
     this.supportHand.visible = false;
+    this.spectatorOrbitYaw = 0;
+    this.spectatorOrbitPitch = 0.24;
+    this.isSpectatorDragging = false;
     if (this.activeSlotIsTactical) {
       this.activeSlotIsTactical = false;
       this.tacticalHandGroup.visible = false;
       const curModel = this.weaponModels.get(this.currentWeaponId);
       if (curModel) curModel.root.visible = true;
     }
+    if (this.viewMode === 'fps') {
+      this.weaponPivot.visible = false;
+    }
+    if (this.roomSnapshot?.gameMode === 'team') {
+      this.freeAimActive = true;
+      if (this.pointerLocked) {
+        this.controls.unlock();
+      }
+      this.resolveSpectateTarget();
+    }
+    this.emitHud(true);
+  }
+
+  private getSpectateCandidates(): PlayerMatchState[] {
+    if (!this.roomSnapshot || this.roomSnapshot.gameMode !== 'team') return [];
+    const localPlayer = this.roomSnapshot.players.find(
+      (pl) => pl.id === this.roomSnapshot?.localPlayerId
+    );
+    const localTeam = localPlayer?.team ?? null;
+    const activeAllies = this.roomSnapshot.players.filter(
+      (p) =>
+        p.id !== this.roomSnapshot?.localPlayerId &&
+        p.alive &&
+        !p.inArmory &&
+        (!localTeam || p.team === localTeam)
+    );
+    if (activeAllies.length > 0) return activeAllies;
+    const anyAllies = this.roomSnapshot.players.filter(
+      (p) =>
+        p.id !== this.roomSnapshot?.localPlayerId &&
+        p.alive &&
+        (!localTeam || p.team === localTeam)
+    );
+    if (anyAllies.length > 0) return anyAllies;
+    return this.roomSnapshot.players.filter(
+      (p) => p.id !== this.roomSnapshot?.localPlayerId && p.alive
+    );
+  }
+
+  private resolveSpectateTarget(): PlayerMatchState | null {
+    const candidates = this.getSpectateCandidates();
+    if (candidates.length === 0) {
+      this.spectateTargetId = null;
+      return null;
+    }
+    const current = candidates.find((p) => p.id === this.spectateTargetId);
+    if (current) return current;
+    this.spectateTargetId = candidates[0].id;
+    return candidates[0];
+  }
+
+  public cycleSpectatorTarget(dir = 1): void {
+    if (this.localAlive || this.roomSnapshot?.gameMode !== 'team') return;
+    const candidates = this.getSpectateCandidates();
+    if (candidates.length === 0) {
+      this.spectateTargetId = null;
+      this.emitHud(true);
+      return;
+    }
+    const curIdx = candidates.findIndex((p) => p.id === this.spectateTargetId);
+    const nextIdx =
+      curIdx === -1
+        ? 0
+        : (curIdx + dir + candidates.length) % candidates.length;
+    this.spectateTargetId = candidates[nextIdx].id;
+    ballisticAudio.playMechanicalClick(780, 0.03, 0.08);
     this.emitHud(true);
   }
 
@@ -1740,6 +1995,22 @@ export class FPSEngine {
   private handleKeyDown = (e: KeyboardEvent): void => {
     this.keys.add(e.code);
 
+    if (
+      this.viewMode === 'fps' &&
+      !this.localAlive &&
+      this.roomSnapshot?.gameMode === 'team' &&
+      !this.roomSnapshot.winnerId
+    ) {
+      if ((e.code === 'Space' || e.code === 'KeyE' || e.code === 'ArrowRight') && !e.repeat) {
+        e.preventDefault();
+        this.cycleSpectatorTarget(1);
+      } else if ((e.code === 'KeyQ' || e.code === 'ArrowLeft') && !e.repeat) {
+        e.preventDefault();
+        this.cycleSpectatorTarget(-1);
+      }
+      return;
+    }
+
     if (this.viewMode === 'fps') {
       if (e.code === 'Digit1') this.selectWeapon(this.equippedWeapons[0]);
       else if (e.code === 'Digit2') this.selectWeapon(this.equippedWeapons[1]);
@@ -1937,6 +2208,16 @@ export class FPSEngine {
       return;
     }
 
+    if (!this.localAlive && this.roomSnapshot?.gameMode === 'team' && !this.roomSnapshot.winnerId) {
+      if (e.button === 0 || e.button === 2) {
+        this.isSpectatorDragging = true;
+        this.spectatorDownPos = { x: e.clientX, y: e.clientY };
+        this.lastPointerX = e.clientX;
+        this.lastPointerY = e.clientY;
+      }
+      return;
+    }
+
     if (!this.pointerLocked && !this.freeAimActive) {
       this.lockPointer();
       return;
@@ -1972,6 +2253,18 @@ export class FPSEngine {
         if (moveDist < 6) {
           this.tryPickArmorySlot(e.clientX, e.clientY);
         }
+      }
+      return;
+    }
+
+    if (this.isSpectatorDragging) {
+      this.isSpectatorDragging = false;
+      const moveDist = Math.hypot(
+        e.clientX - this.spectatorDownPos.x,
+        e.clientY - this.spectatorDownPos.y
+      );
+      if (moveDist < 6 && !this.localAlive && this.roomSnapshot?.gameMode === 'team' && !this.roomSnapshot.winnerId) {
+        this.cycleSpectatorTarget(e.button === 2 ? -1 : 1);
       }
       return;
     }
@@ -2045,6 +2338,22 @@ export class FPSEngine {
         this.lastPointerY = e.clientY;
         this.showcaseYaw += dx * 0.0085;
         this.showcasePitch = THREE.MathUtils.clamp(this.showcasePitch + dy * 0.0065, -0.75, 0.75);
+      }
+      return;
+    }
+
+    if (!this.localAlive && this.roomSnapshot?.gameMode === 'team' && !this.roomSnapshot.winnerId) {
+      if (this.isSpectatorDragging) {
+        const dx = e.clientX - this.lastPointerX;
+        const dy = e.clientY - this.lastPointerY;
+        this.lastPointerX = e.clientX;
+        this.lastPointerY = e.clientY;
+        this.spectatorOrbitYaw -= dx * 0.0065;
+        this.spectatorOrbitPitch = THREE.MathUtils.clamp(
+          this.spectatorOrbitPitch + dy * 0.0055,
+          -0.2,
+          1.05
+        );
       }
       return;
     }
@@ -2152,6 +2461,15 @@ export class FPSEngine {
       this.lastTouchAt = performance.now();
     }
     if (this.viewMode !== 'fps') return;
+    if (!this.localAlive && this.roomSnapshot?.gameMode === 'team') {
+      this.spectatorOrbitYaw -= dx * 0.006;
+      this.spectatorOrbitPitch = THREE.MathUtils.clamp(
+        this.spectatorOrbitPitch + dy * 0.005,
+        -0.2,
+        1.05
+      );
+      return;
+    }
     if (!this.freeAimActive && !this.pointerLocked) {
       this.freeAimActive = true;
     }
@@ -2412,10 +2730,12 @@ export class FPSEngine {
       this.currentEyeHeight = EYE_HEIGHT;
       this.supportHand.visible = false;
 
+      this.weaponPivot.visible = true;
       this.weaponPivot.remove(currentModel.root);
       this.showcasePivot.add(currentModel.root);
       this.remotePlayersGroup.visible = false;
       this.medkitDropsGroup.visible = false;
+      this.rebootCardsGroup.visible = false;
       currentModel.root.visible = true;
       this.enterArmorySceneSetup();
     } else {
@@ -2426,6 +2746,8 @@ export class FPSEngine {
       this.showcasePivot.visible = false;
       this.remotePlayersGroup.visible = true;
       this.medkitDropsGroup.visible = true;
+      this.rebootCardsGroup.visible = true;
+      this.weaponPivot.visible = this.localAlive;
       this.weaponPivot.add(currentModel.root);
       currentModel.root.position.set(0, 0, 0);
       currentModel.root.rotation.set(0, 0, 0);
@@ -5251,6 +5573,11 @@ export class FPSEngine {
       this.damagePopups = this.damagePopups.filter((d) => nowMs - d.createdAt <= 820);
     }
 
+    const spectateTarget =
+      !this.localAlive && this.roomSnapshot?.gameMode === 'team'
+        ? this.resolveSpectateTarget()
+        : null;
+
     this.onHudUpdate({
       weaponId: this.currentWeaponId,
       equippedWeapons: [...this.equippedWeapons] as [WeaponId, WeaponId],
@@ -5300,6 +5627,8 @@ export class FPSEngine {
       alive: this.localAlive,
       respawnRemaining,
       killedBy: this.killedBy,
+      spectatingPlayerId: spectateTarget?.id ?? null,
+      spectatingPlayerName: spectateTarget?.name ?? null,
       hitmarker: this.hitmarker ? { ...this.hitmarker } : null,
       room: this.roomSnapshot,
     });
@@ -5343,21 +5672,44 @@ export class FPSEngine {
   public getMinimapFrameData(): MinimapFrameData {
     const stage = this.rangeStage;
     const isFps = this.viewMode === 'fps';
+    const snapshot = this.roomSnapshot;
+    const spectateTarget =
+      isFps && !this.localAlive && snapshot?.gameMode === 'team'
+        ? this.resolveSpectateTarget()
+        : null;
+    const spectateAvatar = spectateTarget ? this.remoteAvatars.get(spectateTarget.id) : undefined;
+
     _camEuler.setFromQuaternion(
       isFps ? this.camera.quaternion : this.savedFpsCamQuat,
       'YXZ'
     );
-    const playerX = isFps ? this.camera.position.x : this.savedFpsCamPos.x;
-    const playerZ = isFps ? this.camera.position.z : this.savedFpsCamPos.z;
-    const playerYaw = _camEuler.y;
+    const playerX = spectateTarget
+      ? spectateAvatar
+        ? spectateAvatar.root.position.x
+        : spectateTarget.x
+      : isFps
+        ? this.camera.position.x
+        : this.savedFpsCamPos.x;
+    const playerZ = spectateTarget
+      ? spectateAvatar
+        ? spectateAvatar.root.position.z
+        : spectateTarget.z
+      : isFps
+        ? this.camera.position.z
+        : this.savedFpsCamPos.z;
+    const playerYaw = spectateTarget
+      ? spectateAvatar
+        ? spectateAvatar.root.rotation.y
+        : spectateTarget.yaw
+      : _camEuler.y;
 
     const remotePlayers: MinimapFrameData['remotePlayers'] = [];
-    const snapshot = this.roomSnapshot;
+    const rebootCards: NonNullable<MinimapFrameData['rebootCards']> = [];
     if (snapshot) {
       const localPlayer = snapshot.players.find((pl) => pl.id === snapshot.localPlayerId);
       const localTeam = localPlayer?.team ?? null;
       for (const p of snapshot.players) {
-        if (p.id === snapshot.localPlayerId) continue;
+        if (p.id === snapshot.localPlayerId || p.id === spectateTarget?.id) continue;
         const relation = this.getTeamRelation(p, localTeam);
         const avatar = this.remoteAvatars.get(p.id);
         const rx = avatar ? avatar.root.position.x : p.x;
@@ -5372,6 +5724,20 @@ export class FPSEngine {
           alive: p.alive,
           inArmory: p.inArmory,
         });
+      }
+      if (snapshot.gameMode === 'team' && snapshot.rebootCards) {
+        for (const c of snapshot.rebootCards) {
+          if (localTeam && c.team !== localTeam) continue;
+          rebootCards.push({
+            id: c.id,
+            ownerId: c.ownerId,
+            ownerName: c.ownerName,
+            team: c.team,
+            x: c.x,
+            z: c.z,
+            expiresAt: c.expiresAt,
+          });
+        }
       }
     }
 
@@ -5398,6 +5764,7 @@ export class FPSEngine {
       playerYaw,
       remotePlayers,
       soloTargets,
+      rebootCards,
     };
   }
 
@@ -5548,13 +5915,69 @@ export class FPSEngine {
     this.camera.quaternion.setFromEuler(_camEuler);
   }
 
+  private updateSpectatorCamera(dt: number): void {
+    if (Math.abs(this.camera.fov - 70) > 0.05) {
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 70, 12, dt);
+      this.camera.updateProjectionMatrix();
+    }
+
+    const target = this.resolveSpectateTarget();
+    if (!target) {
+      return;
+    }
+
+    const avatar = this.remoteAvatars.get(target.id);
+    const tx = avatar ? avatar.root.position.x : target.x;
+    const ty = avatar ? avatar.root.position.y : target.y;
+    const tz = avatar ? avatar.root.position.z : target.z;
+    const tYaw = avatar ? avatar.root.rotation.y : target.yaw;
+    const lookH = target.sliding ? 0.88 : target.crouching ? 1.12 : 1.48;
+    _aimCandidatePos.set(tx, ty + lookH, tz);
+
+    const orbitYaw = tYaw + this.spectatorOrbitYaw;
+    const orbitPitch = THREE.MathUtils.clamp(this.spectatorOrbitPitch, -0.2, 1.05);
+    const cosP = Math.cos(orbitPitch);
+    const dirX = Math.sin(orbitYaw) * cosP;
+    const dirY = Math.sin(orbitPitch);
+    const dirZ = Math.cos(orbitYaw) * cosP;
+
+    _rayOrigin.copy(_aimCandidatePos);
+    _rayDir.set(dirX, dirY, dirZ).normalize();
+    this.raycaster.set(_rayOrigin, _rayDir);
+    this.raycaster.far = 3.55;
+    const hits = this.raycaster.intersectObjects(this.activeShootables, false);
+    const safeDist = hits.length > 0 ? Math.max(0.75, hits[0].distance - 0.25) : 3.4;
+
+    const bounds = this.rangeStage.bounds;
+    const desiredX = THREE.MathUtils.clamp(
+      _aimCandidatePos.x + _rayDir.x * safeDist,
+      bounds.minX + 0.3,
+      bounds.maxX - 0.3
+    );
+    const desiredY = Math.max(ty + 0.45, _aimCandidatePos.y + _rayDir.y * safeDist);
+    const desiredZ = THREE.MathUtils.clamp(
+      _aimCandidatePos.z + _rayDir.z * safeDist,
+      bounds.minZ + 0.3,
+      bounds.maxZ - 0.3
+    );
+
+    const alpha = 1 - Math.exp(-14 * dt);
+    this.camera.position.lerp(_vecB.set(desiredX, desiredY, desiredZ), alpha);
+    this.camera.lookAt(_aimCandidatePos);
+  }
+
   private tick = (): void => {
     if (this.disposed) return;
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const isWalking = this.updateMovement(dt);
     this.updateAimAssist(dt);
-    this.updateWeapon(dt, isWalking);
+    if (this.viewMode === 'fps' && !this.localAlive && this.roomSnapshot?.gameMode === 'team') {
+      this.weaponPivot.visible = false;
+      this.updateSpectatorCamera(dt);
+    } else {
+      this.updateWeapon(dt, isWalking);
+    }
     if (this.viewMode === 'fps') {
       this.rangeStage.update(dt);
       for (const avatar of this.remoteAvatars.values()) {
@@ -5564,6 +5987,13 @@ export class FPSEngine {
         item.phase += dt * 2.6;
         item.group.rotation.y += dt * 1.4;
         item.group.position.y = item.baseY + Math.sin(item.phase) * 0.08;
+      }
+      for (const item of this.rebootCardMeshes.values()) {
+        item.phase += dt * 3.1;
+        item.card.rotation.y += dt * 2.1;
+        item.card.position.y = 0.64 + Math.sin(item.phase) * 0.11;
+        const pulse = 1 + Math.sin(item.phase * 1.6) * 0.14;
+        item.ring.scale.set(pulse, pulse, 1);
       }
     }
     this.updateVFX(dt);
@@ -5600,8 +6030,8 @@ export class FPSEngine {
       const suppressed = MUZZLES[st.loadout.muzzle].suppressed;
       const sliding = this.slideTimer > 0;
       const inArmory = this.viewMode === 'armory';
-      const poseSig = `${this.currentWeaponId}|${suppressed ? 1 : 0}|${sliding ? 1 : 0}|${this.isCrouching ? 1 : 0}|${inArmory ? 1 : 0}`;
-      if (now - this.lastPoseEmit >= 30 || poseSig !== this.lastPoseSig) {
+      const poseSig = `${this.currentWeaponId}|${suppressed ? 1 : 0}|${sliding ? 1 : 0}|${this.isCrouching ? 1 : 0}|${inArmory ? 1 : 0}|${this.localAlive ? 1 : 0}`;
+      if (poseSig !== this.lastPoseSig || (this.localAlive && now - this.lastPoseEmit >= 30)) {
         this.lastPoseEmit = now;
         this.lastPoseSig = poseSig;
         _camEuler.setFromQuaternion(
@@ -5665,6 +6095,7 @@ export class FPSEngine {
     this.thumbRenderer?.dispose();
     this.clearRemoteAvatars();
     this.clearMedkitDrops();
+    this.clearRebootCards();
     this.clearTacticalEffects();
     this.tacticalKit.dispose();
     for (const st of Object.values(this.stages)) {
