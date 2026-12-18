@@ -1010,7 +1010,10 @@ export const STAGE_SPAWNS: Record<StageId, SpawnPoint[]> = {
     { x: -35, y: 0.72, z: 4, yaw: -Math.PI * 0.35 },
     { x: 47, y: 0.72, z: -48, yaw: Math.PI * 0.7 },
     { x: 29, y: 4.4, z: 8, yaw: Math.PI * 0.15 },
-    { x: -32, y: 0.72, z: -76, yaw: -Math.PI * 0.8 },
+    { x: -49.5, y: 0.72, z: -24, yaw: -Math.PI / 2 },
+    { x: -23, y: 1.08, z: -118, yaw: 0 },
+    { x: 23, y: 1.08, z: -118, yaw: 0 },
+    { x: 6.5, y: 4.6, z: -119.5, yaw: 0 },
   ],
   mountain: [
     { x: 0, y: mountainHeightAt(0, 2), z: 2, yaw: 0 },

@@ -1276,9 +1276,13 @@ export class FPSEngine {
     this.crouchBlend = 0;
     this.lastStepHalfCycle = 0;
     this.cameraRoll = 0;
+    const wasDead = !this.localAlive;
     this.localHp = 100;
     this.localShield = 50;
     this.localAlive = true;
+    if (wasDead) {
+      this.localMedkits = 1;
+    }
     this.localMedkitHealRemaining = 0;
     this.localMedkitHealTimeLeft = 0;
     this.respawnAtMs = 0;
@@ -1514,7 +1518,7 @@ export class FPSEngine {
             : stageId === 'military_base'
               ? 0.0038
               : stageId === 'shinjuku_ruins'
-                ? 0.0026
+                ? 0.0021
                 : 0.0028;
 
     const skyColor = new THREE.Color(baseBgHex);

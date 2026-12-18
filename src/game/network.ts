@@ -29,6 +29,7 @@ const TEAM_COLORS: Record<TeamId, string> = {
 const MAX_HP = 100;
 const MAX_SHIELD = 50;
 const INITIAL_MEDKITS = 3;
+const RESPAWN_MEDKITS = 1;
 const MEDKIT_HEAL_AMOUNT = 100;
 const MEDKIT_HEAL_DURATION_SEC = 20;
 const RESPAWN_INVULN_MS = 7000;
@@ -874,6 +875,7 @@ export class MultiplayerClient {
           p.alive = true;
           p.hp = MAX_HP;
           p.shield = MAX_SHIELD;
+          p.medkits = RESPAWN_MEDKITS;
           p.lastDamagedAt = 0;
           p.respawnAt = null;
           p.healRemaining = 0;
