@@ -64,7 +64,6 @@ const INITIAL_HUD: HudSnapshot = {
   viewMode: 'armory',
   stageId: 'factory',
   timeOfDay: 'normal',
-  explodedView: true,
   spreadAngle: 0.018,
   lastHitDistance: null,
   lastHitZone: null,
@@ -380,11 +379,6 @@ export default function App() {
     engineRef.current?.setSensitivity(val);
   }, []);
 
-  const handleToggleExplodedView = useCallback(() => {
-    const next = !hud.explodedView;
-    engineRef.current?.setExplodedView(next);
-  }, [hud.explodedView]);
-
   const handleSelectStage = useCallback(
     (stageId: StageId) => {
       if (showLobby) {
@@ -527,7 +521,7 @@ export default function App() {
   }
 
   return (
-    <div className="relative w-full h-full bg-[#130f1e] overflow-hidden">
+    <div className="relative w-full h-full bg-[#354453] overflow-hidden">
       {/* Dedicated WebGL Mount Container */}
       <div ref={mountRef} className="w-full h-full" />
 
@@ -568,7 +562,6 @@ export default function App() {
           onSelectTactical={handleSelectTactical}
           onOpenMapSelect={() => setShowMapSelect(true)}
           onSetAttachment={handleSetAttachment}
-          onToggleExplodedView={handleToggleExplodedView}
           onEnterRange={handleEnterRange}
           onLeaveRoom={hud.room ? handleLeaveRoom : undefined}
           onOpenLobby={!hud.room ? () => setShowLobby(true) : undefined}

@@ -194,7 +194,7 @@ const GRAVITY_UP = 28.0;
 const GRAVITY_DOWN = 42.0;
 const PLAYER_RADIUS = 0.38;
 
-const ARMORY_BG = 0x130f1e;
+const ARMORY_BG = 0x354453;
 const FACTORY_BG = 0x161a22;
 const URBAN_BG = 0x8ea8c3;
 const RUINED_CITY_BG = 0x8b8478;
@@ -348,8 +348,6 @@ export class FPSEngine {
   private explosionShake = 0;
   private viewMode: 'fps' | 'armory' = 'armory';
   private mapPreviewActive = false;
-  private explodedView = true;
-  private explodeBlend = 1;
   private sensitivity = 1.0;
   private aimAssistFriction = 1.0;
   private recentLookTimer = 0;
@@ -573,7 +571,7 @@ export class FPSEngine {
     pmrem.dispose();
 
     // 5. Three-Point Studio / Range Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b354d, 0.8);
+    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2a3644, 0.85);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff4e6, 2.45);
@@ -1961,8 +1959,8 @@ export class FPSEngine {
     this.scene.background = new THREE.Color(ARMORY_BG);
     this.scene.fog = null;
     this.hemiLight.color.setHex(0xdbeafe);
-    this.hemiLight.groundColor.setHex(0x3b354d);
-    this.hemiLight.intensity = 0.8;
+    this.hemiLight.groundColor.setHex(0x2a3644);
+    this.hemiLight.intensity = 0.85;
     this.sunLight.color.setHex(0xfff4e6);
     this.sunLight.intensity = 2.45;
     this.sunLight.position.set(28, 56, 12);
@@ -2654,13 +2652,6 @@ export class FPSEngine {
     this.controls.pointerSpeed = this.sensitivity;
   }
 
-  public setExplodedView(exploded: boolean): void {
-    if (this.explodedView === exploded) return;
-    this.explodedView = exploded;
-    ballisticAudio.playMechanicalClick(exploded ? 860 : 720, 0.03, 0.12);
-    this.emitHud(true);
-  }
-
   public setEquippedSlot(slotIndex: 0 | 1, weaponId: WeaponId): void {
     if (this.equippedWeapons[slotIndex] === weaponId) return;
     const otherIndex = slotIndex === 0 ? 1 : 0;
@@ -2803,7 +2794,7 @@ export class FPSEngine {
       currentModel.root.visible = true;
       this.enterArmorySceneSetup();
     } else {
-      // Snap all exploded parts back to exact combat rest before switching to FPS
+      // Snap all sub-parts to exact rest pose before switching to FPS
       this.resetWeaponSubPartTransforms(this.currentWeaponId, currentModel);
       this.mapPreviewActive = false;
 
@@ -2869,6 +2860,7 @@ export class FPSEngine {
     const nextModel = this.weaponModels.get(id)!;
 
     this.resetWeaponSubPartTransforms(this.currentWeaponId, prevModel);
+    this.resetWeaponSubPartTransforms(id, nextModel);
     if (id !== this.currentWeaponId) {
       prevModel.root.visible = false;
     }
@@ -4385,54 +4377,6 @@ export class FPSEngine {
     return { offX, offY, offZ, pitch, yaw, roll, boltOverride, handleLift, chargePull, pumpPull };
   }
 
-  private applyExplodedOffsets(
-    id: WeaponId,
-    model: ArticulatedWeapon,
-    state: WeaponRuntimeState,
-    e: number
-  ): void {
-    const wave = e > 0.01 ? Math.sin(this.clock.elapsedTime * 2.0) * 0.003 * e : 0;
-
-    model.opticMount.position.set(
-      model.opticRestPos.x,
-      model.opticRestPos.y + 0.088 * e + wave,
-      model.opticRestPos.z
-    );
-    if (model.carryHandle) {
-      model.carryHandle.position.set(0, 0.062 * e + wave, 0);
-    }
-    model.gripMount.position.set(
-      model.gripRestPos.x,
-      model.gripRestPos.y - 0.072 * e - wave,
-      model.gripRestPos.z
-    );
-    model.stockMount.position.set(
-      model.stockRestPos.x,
-      model.stockRestPos.y,
-      model.stockRestPos.z + 0.108 * e + wave * 0.7
-    );
-    model.muzzleMount.position.set(
-      model.muzzleRestPos.x,
-      model.muzzleRestPos.y,
-      model.muzzleRestPos.z - 0.092 * e - wave * 0.7
-    );
-
-    if (id === 'kar98k') {
-      model.magazine.visible = state.loadout.mag === 'standard' && e > 0.12;
-      model.magazine.position.set(0, 0.045 * e + wave, 0);
-      if (model.magMeshes) {
-        model.magMeshes.extended.position.set(0, -0.028 - 0.062 * e - wave, -0.002);
-        model.magMeshes.drum.position.set(0, -0.05 - 0.062 * e - wave, -0.002);
-      }
-    } else {
-      model.magazine.visible = true;
-      model.magazine.position
-        .copy(model.magRestPos)
-        .addScaledVector(model.magDropOffset, 0.44 * e);
-      model.magazine.position.y -= wave;
-    }
-  }
-
   private updateWeapon(dt: number, isWalking: boolean): void {
     const spec = WEAPONS[this.currentWeaponId];
     const state = this.weaponStates.get(this.currentWeaponId)!;
@@ -4513,21 +4457,13 @@ export class FPSEngine {
       }
     }
 
-    // Armory 360° Studio + Exploded Attachments
-    this.explodeBlend = THREE.MathUtils.damp(
-      this.explodeBlend,
-      this.viewMode === 'armory' && this.explodedView ? 1 : 0,
-      11,
-      dt
-    );
-
+    // Armory 360° Studio (always assembled)
     if (this.viewMode === 'armory') {
       if (this.mapPreviewActive) {
         this.updateMapPreviewCamera();
         this.rangeStage.update(dt);
         return;
       }
-      this.applyExplodedOffsets(this.currentWeaponId, model, state, this.explodeBlend);
       this.showcasePivot.rotation.y = THREE.MathUtils.damp(
         this.showcasePivot.rotation.y,
         this.showcaseYaw,
@@ -5679,7 +5615,6 @@ export class FPSEngine {
       isInspecting: this.isInspecting,
       isPointerLocked: this.pointerLocked || this.freeAimActive,
       viewMode: this.viewMode,
-      explodedView: this.explodedView,
       spreadAngle: (this.isAiming ? adsSpread : hipSpread) + this.spreadBoost,
       lastHitDistance: this.lastHitDistance,
       lastHitZone: this.lastHitZone,

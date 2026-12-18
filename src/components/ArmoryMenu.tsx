@@ -1,10 +1,8 @@
 import {
   ArrowLeft,
-  Box,
   Check,
   Copy,
   Crosshair,
-  Layers,
   LogOut,
   MapPin,
   Move,
@@ -71,7 +69,6 @@ interface ArmoryMenuProps {
     slot: keyof WeaponLoadout,
     value: SkinId | OpticId | StockId | GripId | MagId | MuzzleId
   ) => void;
-  onToggleExplodedView: () => void;
   onEnterRange: () => void;
   onLeaveRoom?: () => void;
   onOpenLobby?: () => void;
@@ -215,7 +212,6 @@ export function ArmoryMenu({
   onSelectTactical,
   onOpenMapSelect,
   onSetAttachment,
-  onToggleExplodedView,
   onEnterRange,
   onLeaveRoom,
   onOpenLobby,
@@ -437,7 +433,7 @@ export function ArmoryMenu({
       className={`fixed inset-0 z-20 flex flex-col justify-between select-none overflow-hidden transition-colors duration-200 ${
         armoryView === 'collection'
           ? 'pointer-events-auto bg-gradient-to-b from-[#364453]/88 via-[#445464]/84 to-[#26313e]/92 backdrop-blur-md'
-          : 'pointer-events-none p-2.5 sm:p-4 md:p-5 gap-2'
+          : 'pointer-events-none bg-gradient-to-b from-[#364453]/35 via-transparent to-[#26313e]/50 p-2.5 sm:p-4 md:p-5 gap-2'
       }`}
     >
       {/* ==================== VALORANT TOP NAVIGATION BAR ==================== */}
@@ -445,7 +441,7 @@ export function ArmoryMenu({
         className={`shrink-0 pointer-events-auto flex flex-wrap items-center justify-between gap-2 ${
           armoryView === 'collection'
             ? 'px-3 sm:px-6 py-2 border-b border-white/18 bg-[#1e2733]/78'
-            : 'bg-[#1a1529]/90 border border-white/15 rounded-xl px-3 py-2'
+            : 'bg-[#1e2733]/82 backdrop-blur-md border border-white/18 rounded-xl px-3 py-2'
         }`}
       >
         {/* Zone 1: Room Status or Solo Lobby Link */}
@@ -583,23 +579,8 @@ export function ArmoryMenu({
           </button>
         </nav>
 
-        {/* Zone 3: Real Utility Controls (Exploded Preview / Touch / Sensitivity / Mute) */}
+        {/* Zone 3: Real Utility Controls (Touch / Sensitivity / Mute) */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {armoryView === 'customize' && (
-            <button
-              type="button"
-              {...makeTapProps(onToggleExplodedView)}
-              className={`touch-manipulation flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                hud.explodedView
-                  ? 'bg-[#4fd1c5]/15 border-[#4fd1c5] text-[#4fd1c5]'
-                  : 'bg-white/5 border-white/15 text-slate-200 hover:border-white/35'
-              }`}
-            >
-              {hud.explodedView ? <Layers className="w-3.5 h-3.5" /> : <Box className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{hud.explodedView ? '分解' : '組立'}</span>
-            </button>
-          )}
-
           <button
             type="button"
             {...makeTapProps(onToggleMobileControls)}
@@ -931,23 +912,23 @@ export function ArmoryMenu({
               <button
                 type="button"
                 {...makeTapProps(() => setArmoryView('collection'))}
-                className="touch-manipulation flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#1a1529]/95 hover:bg-[#251f3b] border border-[#7dd3fc]/60 text-[#7dd3fc] text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
+                className="touch-manipulation flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#1e2733]/82 hover:bg-[#2a3848] backdrop-blur-md border border-[#7dd3fc]/60 text-[#7dd3fc] text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>武器選択一覧へ戻る</span>
               </button>
 
-              <div className="bg-[#1a1529]/95 border border-white/15 rounded-lg p-2.5 flex flex-col gap-2">
+              <div className="bg-[#1e2733]/82 backdrop-blur-md border border-white/18 rounded-xl p-2.5 flex flex-col gap-2">
                 <div>
                   <div className="font-display text-base font-extrabold text-white truncate">
                     {activeSpec.japaneseName}
                   </div>
-                  <div className="text-[10px] font-mono-tabular text-slate-400">
+                  <div className="text-[10px] font-mono-tabular text-slate-300">
                     {activeSpec.category} · {activeSpec.caliber}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1 text-[10px] font-mono-tabular text-amber-300 border-t border-white/10 pt-1.5">
+                <div className="grid grid-cols-2 gap-1 text-[10px] font-mono-tabular text-amber-300 border-t border-white/12 pt-1.5">
                   <span>胴 {activeDmg.body}{activeSpec.pellets ? `×${activeSpec.pellets}` : ''}</span>
                   <span>頭 {activeDmg.head}</span>
                   <span>装弾 {effectiveMag}発</span>
@@ -956,8 +937,8 @@ export function ArmoryMenu({
                   <span>倍率 {activeOptic.zoomLabel}</span>
                 </div>
 
-                <div className="pt-1.5 border-t border-white/10 flex flex-col gap-1">
-                  <div className="text-[10px] font-bold text-slate-400">持ち込み枠に登録</div>
+                <div className="pt-1.5 border-t border-white/12 flex flex-col gap-1">
+                  <div className="text-[10px] font-bold text-slate-300">持ち込み枠に登録</div>
                   <div className="grid grid-cols-2 gap-1">
                     {([0, 1] as const).map((idx) => {
                       const assigned = hud.equippedWeapons[idx] === hud.weaponId;
@@ -966,10 +947,12 @@ export function ArmoryMenu({
                           key={idx}
                           type="button"
                           {...makeTapProps(() => onSetEquippedSlot(idx, hud.weaponId))}
-                          className={`touch-manipulation px-2 py-1 rounded text-[10px] font-bold border cursor-pointer ${
+                          className={`touch-manipulation px-2 py-1 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
                             assigned
-                              ? 'bg-amber-400 border-amber-200 text-slate-950 font-extrabold'
-                              : 'bg-[#141020] border-white/15 text-slate-200 hover:bg-white/10'
+                              ? idx === 0
+                                ? 'bg-amber-400 border-amber-200 text-slate-950 font-extrabold'
+                                : 'bg-[#4fd1c5] border-[#99f6e4] text-slate-950 font-extrabold'
+                              : 'bg-[#26313e]/80 border-white/18 text-slate-200 hover:bg-[#364453] hover:border-white/35'
                           }`}
                         >
                           {assigned ? `枠${idx + 1} 装備中` : `枠${idx + 1} にセット`}
@@ -980,14 +963,14 @@ export function ArmoryMenu({
                 </div>
               </div>
 
-              <div className="hidden md:block px-1.5 text-[11px] text-slate-400 leading-snug line-clamp-3">
+              <div className="hidden md:block px-1.5 text-[11px] text-slate-300/90 leading-snug line-clamp-3">
                 {activeSpec.description}
               </div>
             </div>
 
             {/* Open Center 3D Viewport */}
             <div className="flex-1 min-h-[100px] min-w-0 flex flex-col items-center justify-end self-stretch pb-1">
-              <div className="text-[10px] sm:text-[11px] text-slate-300/90 tracking-wide text-center px-2">
+              <div className="text-[10px] sm:text-[11px] text-slate-200/90 tracking-wide text-center px-2">
                 <span className="hidden md:inline">
                   ドラッグで360°回転 · ホイールでズーム · 3Dパーツをクリックして部位選択
                 </span>
@@ -998,8 +981,8 @@ export function ArmoryMenu({
             </div>
 
             {/* Right Vertical Slot Options Drawer */}
-            <div className="pointer-events-auto w-full md:w-60 lg:w-64 shrink-0 md:self-center bg-[#1a1529]/95 border border-white/15 rounded-xl p-2 sm:p-3 flex flex-col max-h-[24vh] sm:max-h-[28vh] md:max-h-full min-h-0">
-              <div className="flex items-center justify-between pb-1.5 sm:pb-2 mb-1.5 sm:mb-2 border-b border-white/10">
+            <div className="pointer-events-auto w-full md:w-60 lg:w-64 shrink-0 md:self-center bg-[#1e2733]/82 backdrop-blur-md border border-white/18 rounded-xl p-2 sm:p-3 flex flex-col max-h-[24vh] sm:max-h-[28vh] md:max-h-full min-h-0">
+              <div className="flex items-center justify-between pb-1.5 sm:pb-2 mb-1.5 sm:mb-2 border-b border-white/12">
                 <span className="font-display text-[11px] sm:text-xs font-extrabold tracking-widest text-[#4fd1c5]">
                   {SLOT_META[activeSlot].en} / {SLOT_META[activeSlot].jp}
                 </span>
@@ -1017,8 +1000,8 @@ export function ArmoryMenu({
                         {...makeTapProps(() => onSetAttachment(hud.weaponId, 'skin', skinId))}
                         className={`touch-manipulation flex items-center gap-3 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                            ? 'bg-gradient-to-r from-[#edf5fc]/22 via-[#c8dcec]/16 to-[#2a3644]/90 border-[#7dd3fc] text-white shadow-[0_0_12px_rgba(79,209,197,0.18)]'
+                            : 'bg-[#26313e]/75 border-white/15 text-slate-200 hover:bg-[#324254]/85 hover:border-white/35'
                         }`}
                       >
                         <div
@@ -1049,8 +1032,8 @@ export function ArmoryMenu({
                         {...makeTapProps(() => onSetAttachment(hud.weaponId, 'optic', optId))}
                         className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                            ? 'bg-gradient-to-r from-[#edf5fc]/22 via-[#c8dcec]/16 to-[#2a3644]/90 border-[#7dd3fc] text-white shadow-[0_0_12px_rgba(79,209,197,0.18)]'
+                            : 'bg-[#26313e]/75 border-white/15 text-slate-200 hover:bg-[#324254]/85 hover:border-white/35'
                         }`}
                       >
                         <AttachmentGlyph slot="optic" id={optId} />
@@ -1080,8 +1063,8 @@ export function ArmoryMenu({
                         {...makeTapProps(() => onSetAttachment(hud.weaponId, 'stock', stockId))}
                         className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                            ? 'bg-gradient-to-r from-[#edf5fc]/22 via-[#c8dcec]/16 to-[#2a3644]/90 border-[#7dd3fc] text-white shadow-[0_0_12px_rgba(79,209,197,0.18)]'
+                            : 'bg-[#26313e]/75 border-white/15 text-slate-200 hover:bg-[#324254]/85 hover:border-white/35'
                         }`}
                       >
                         <AttachmentGlyph slot="stock" id={stockId} />
@@ -1112,8 +1095,8 @@ export function ArmoryMenu({
                         {...makeTapProps(() => onSetAttachment(hud.weaponId, 'grip', gripId))}
                         className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                            ? 'bg-gradient-to-r from-[#edf5fc]/22 via-[#c8dcec]/16 to-[#2a3644]/90 border-[#7dd3fc] text-white shadow-[0_0_12px_rgba(79,209,197,0.18)]'
+                            : 'bg-[#26313e]/75 border-white/15 text-slate-200 hover:bg-[#324254]/85 hover:border-white/35'
                         }`}
                       >
                         <AttachmentGlyph slot="grip" id={gripId} />
@@ -1142,8 +1125,8 @@ export function ArmoryMenu({
                         {...makeTapProps(() => onSetAttachment(hud.weaponId, 'mag', magId))}
                         className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                            ? 'bg-gradient-to-r from-[#edf5fc]/22 via-[#c8dcec]/16 to-[#2a3644]/90 border-[#7dd3fc] text-white shadow-[0_0_12px_rgba(79,209,197,0.18)]'
+                            : 'bg-[#26313e]/75 border-white/15 text-slate-200 hover:bg-[#324254]/85 hover:border-white/35'
                         }`}
                       >
                         <AttachmentGlyph slot="mag" id={magId} />
@@ -1170,8 +1153,8 @@ export function ArmoryMenu({
                         {...makeTapProps(() => onSetAttachment(hud.weaponId, 'muzzle', muzzleId))}
                         className={`touch-manipulation flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#202d3c] border-[#4fd1c5] text-white'
-                            : 'bg-[#141020] border-white/10 text-slate-300 hover:border-white/25'
+                            ? 'bg-gradient-to-r from-[#edf5fc]/22 via-[#c8dcec]/16 to-[#2a3644]/90 border-[#7dd3fc] text-white shadow-[0_0_12px_rgba(79,209,197,0.18)]'
+                            : 'bg-[#26313e]/75 border-white/15 text-slate-200 hover:bg-[#324254]/85 hover:border-white/35'
                         }`}
                       >
                         <AttachmentGlyph slot="muzzle" id={muzzleId} />
@@ -1193,7 +1176,7 @@ export function ArmoryMenu({
                   })}
               </div>
 
-              <div className="hidden md:block mt-2.5 pt-2 border-t border-white/10 text-[11px] text-slate-400 leading-snug">
+              <div className="hidden md:block mt-2.5 pt-2 border-t border-white/12 text-[11px] text-slate-300 leading-snug">
                 {activeSlotDescription}
               </div>
             </div>
@@ -1204,13 +1187,13 @@ export function ArmoryMenu({
             <button
               type="button"
               {...makeTapProps(onEnterRange)}
-              className="touch-manipulation flex shrink-0 pointer-events-auto items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="touch-manipulation flex shrink-0 pointer-events-auto items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-gradient-to-b from-[#f0f6fc] to-[#cbd7e3] hover:from-white hover:to-[#dce6f0] border border-white/80 text-slate-950 font-extrabold text-xs sm:text-sm shadow-[0_2px_12px_rgba(255,255,255,0.2)] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Crosshair className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>{hud.room ? '戦闘へ出撃' : '射撃場へ出撃'}</span>
             </button>
 
-            <div className="pointer-events-auto mx-auto flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full touch-pan-x bg-[#1a1529]/95 border border-white/15 rounded-xl p-1 sm:p-1.5 shadow-xl">
+            <div className="pointer-events-auto mx-auto flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full touch-pan-x bg-[#1e2733]/82 backdrop-blur-md border border-white/18 rounded-xl p-1 sm:p-1.5 shadow-xl">
               {SLOT_ORDER.map((slot) => {
                 const active = activeSlot === slot;
                 const customized = isSlotCustomized(slot);
@@ -1222,7 +1205,7 @@ export function ArmoryMenu({
                     className={`touch-manipulation shrink-0 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs tracking-wide transition-colors cursor-pointer whitespace-nowrap -skew-x-6 ${
                       active
                         ? 'bg-[#4fd1c5] text-slate-950 font-extrabold'
-                        : 'text-slate-200 hover:bg-white/10 font-semibold'
+                        : 'text-slate-200 hover:bg-[#364453]/70 font-semibold'
                     }`}
                   >
                     <span className="skew-x-6 flex items-center gap-1.5">
@@ -1241,7 +1224,7 @@ export function ArmoryMenu({
               })}
             </div>
 
-            <div className="hidden lg:block w-68 text-right text-[11px] font-mono-tabular text-slate-400">
+            <div className="hidden lg:block w-68 text-right text-[11px] font-mono-tabular text-slate-200/80">
               1/2・Q 切替 · H 回復 · C しゃがみ · Shift スライド · Tab 射撃場
             </div>
           </div>

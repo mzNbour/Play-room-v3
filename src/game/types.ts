@@ -393,7 +393,6 @@ export interface HudSnapshot {
   isInspecting: boolean;
   isPointerLocked: boolean;
   viewMode: 'fps' | 'armory';
-  explodedView: boolean;
   spreadAngle: number;
   lastHitDistance: number | null;
   lastHitZone: 'bullseye' | 'plate' | 'target' | null;
