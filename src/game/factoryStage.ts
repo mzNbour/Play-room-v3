@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAiSurface } from './aiStageTextures';
 import {
   makeBullseyeTexture,
   makeDistanceLineTexture,
@@ -319,6 +320,78 @@ export function createFactoryStage(maxAnisotropy: number): RangeStage {
   const tealCargoMat = track(
     new THREE.MeshStandardMaterial({ map: tealCargoTex, roughness: 0.58, metalness: 0.55 })
   );
+
+  // Enhance key industrial surfaces with AI-generated seamless PBR albedo + normal + roughness maps
+  applyAiSurface(floorMat, 'concrete', {
+    worldTileMeters: 4.5,
+    normalScale: 1.05,
+    maxAnisotropy,
+    tintColor: 0xaab0b8,
+    roughness: 0.94,
+    contactAo: false,
+    macroVariation: 0.11,
+    trackTex: track,
+  });
+  applyAiSurface(concreteDadoMat, 'concrete', {
+    worldTileMeters: 3.6,
+    normalScale: 1.15,
+    maxAnisotropy,
+    tintColor: 0x67707b,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(partitionWallMat, 'concrete', {
+    worldTileMeters: 3.4,
+    normalScale: 0.95,
+    maxAnisotropy,
+    tintColor: 0x7d8794,
+    roughness: 0.98,
+    trackTex: track,
+  });
+  applyAiSurface(corrugatedWallMat, 'corrugated', {
+    worldTileMeters: 3.8,
+    normalScale: 1.45,
+    maxAnisotropy,
+    tintColor: 0x8f9aa8,
+    roughness: 0.78,
+    metalness: 0.56,
+    trackTex: track,
+  });
+  applyAiSurface(orangeCargoMat, 'corrugated', {
+    worldTileMeters: 2.8,
+    normalScale: 1.35,
+    maxAnisotropy,
+    tintColor: 0xc25d2a,
+    roughness: 0.78,
+    metalness: 0.46,
+    trackTex: track,
+  });
+  applyAiSurface(navyCargoMat, 'corrugated', {
+    worldTileMeters: 2.8,
+    normalScale: 1.35,
+    maxAnisotropy,
+    tintColor: 0x3b5878,
+    roughness: 0.78,
+    metalness: 0.46,
+    trackTex: track,
+  });
+  applyAiSurface(tealCargoMat, 'corrugated', {
+    worldTileMeters: 2.8,
+    normalScale: 1.35,
+    maxAnisotropy,
+    tintColor: 0x2a6d72,
+    roughness: 0.78,
+    metalness: 0.46,
+    trackTex: track,
+  });
+  applyAiSurface(crateMat, 'adobe', {
+    repeatX: 2,
+    repeatY: 2,
+    normalScale: 0.7,
+    maxAnisotropy,
+    keepExistingMap: true,
+    trackTex: track,
+  });
   const drumRedMat = track(
     new THREE.MeshStandardMaterial({ color: 0x992626, roughness: 0.48, metalness: 0.55 })
   );

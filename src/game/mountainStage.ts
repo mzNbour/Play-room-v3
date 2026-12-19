@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAiSurface } from './aiStageTextures';
 import {
   makeBullseyeTexture,
   type RangeStage,
@@ -578,6 +579,36 @@ export function createMountainStage(maxAnisotropy: number): RangeStage {
       metalness: 0.02,
     })
   );
+
+  // Enhance mountain terrain (keeps vertexColors + snow/trail brightness while adding crisp AI micro-relief normal/roughness),
+  // granite cliffs/boulders, and pine bark with seamless AI PBR maps
+  applyAiSurface(terrainMat, 'moss', {
+    repeatX: 32,
+    repeatY: 28,
+    normalScale: 1.15,
+    maxAnisotropy,
+    keepExistingMap: true,
+    roughness: 1.0,
+    trackTex,
+  });
+  applyAiSurface(graniteMat, 'masonry', {
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 1.4,
+    maxAnisotropy,
+    tintColor: 0xc2c6c4,
+    roughness: 1.0,
+    trackTex,
+  });
+  applyAiSurface(pineBarkMat, 'adobe', {
+    repeatX: 2,
+    repeatY: 4,
+    normalScale: 1.25,
+    maxAnisotropy,
+    tintColor: 0x5c3e28,
+    roughness: 1.0,
+    trackTex,
+  });
   const pineFoliageMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -637,8 +668,8 @@ export function createMountainStage(maxAnisotropy: number): RangeStage {
   const terrainW = 270;
   const terrainD = 240;
   const centerZ = -35;
-  const segX = 148;
-  const segZ = 148;
+  const segX = 196;
+  const segZ = 196;
   const terrainGeo = trackGeo(new THREE.PlaneGeometry(terrainW, terrainD, segX, segZ));
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -1470,7 +1501,7 @@ export function createMountainStage(maxAnisotropy: number): RangeStage {
     const fy = mountainHeightAt(fx, fz);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      const stone = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.24, 0)), graniteMat);
+      const stone = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.24, 1)), graniteMat);
       stone.position.set(fx + Math.cos(a) * 0.78, fy + 0.15, fz + Math.sin(a) * 0.78);
       group.add(stone);
     }
@@ -1586,7 +1617,7 @@ export function createMountainStage(maxAnisotropy: number): RangeStage {
     treeSpots.push({ x: tx, z: tz, scale });
   }
 
-  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.38, 4.2, 7));
+  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.38, 4.2, 12));
   const tier1Geo = trackGeo(new THREE.ConeGeometry(2.15, 3.6, 8));
   const tier2Geo = trackGeo(new THREE.ConeGeometry(1.65, 3.2, 8));
   const tier3Geo = trackGeo(new THREE.ConeGeometry(1.12, 2.7, 8));
@@ -1676,7 +1707,7 @@ export function createMountainStage(maxAnisotropy: number): RangeStage {
     boulderSpots.push({ x: bx, z: bz, sx, sy, sz, yaw: propRng() * Math.PI * 2 });
   }
 
-  const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(1.0, 1));
+  const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(1.0, 2));
   const boulderInst = new THREE.InstancedMesh(boulderGeo, graniteMat, boulderSpots.length);
   boulderInst.castShadow = true;
   boulderInst.receiveShadow = true;

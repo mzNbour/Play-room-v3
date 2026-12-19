@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAiSurface } from './aiStageTextures';
 import {
   makeBullseyeTexture,
   type RangeStage,
@@ -464,6 +465,78 @@ export function createDesertStage(maxAnisotropy: number): RangeStage {
     })
   );
 
+  // Enhance desert ruins sandstone, adobe, masonry, and ground with AI-generated seamless PBR maps
+  applyAiSurface(courtyardFloorMat, 'adobe', {
+    worldTileMeters: 3.8,
+    normalScale: 1.08,
+    maxAnisotropy,
+    tintColor: 0xe6cda6,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.13,
+    trackTex: track,
+  });
+  applyAiSurface(desertSandMat, 'adobe', {
+    repeatX: 48,
+    repeatY: 48,
+    normalScale: 0.92,
+    maxAnisotropy,
+    tintColor: 0xe8c48d,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.14,
+    trackTex: track,
+  });
+  applyAiSurface(adobeWarmMat, 'adobe', {
+    worldTileMeters: 3.4,
+    normalScale: 1.25,
+    maxAnisotropy,
+    tintColor: 0xdca974,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(adobePaleMat, 'adobe', {
+    worldTileMeters: 3.4,
+    normalScale: 1.18,
+    maxAnisotropy,
+    tintColor: 0xe8d2ad,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(sandstoneBrickMat, 'masonry', {
+    worldTileMeters: 2.8,
+    normalScale: 1.48,
+    maxAnisotropy,
+    tintColor: 0xdeb98a,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(rubbleStoneMat, 'masonry', {
+    repeatX: 2,
+    repeatY: 2,
+    normalScale: 1.38,
+    maxAnisotropy,
+    tintColor: 0xd8c19e,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(erodedTrimMat, 'adobe', {
+    worldTileMeters: 2.6,
+    normalScale: 1.18,
+    maxAnisotropy,
+    tintColor: 0xb2825a,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(sandbagMat, 'adobe', {
+    worldTileMeters: 1.8,
+    normalScale: 1.05,
+    maxAnisotropy,
+    tintColor: 0xcab082,
+    roughness: 1.0,
+    trackTex: track,
+  });
+
   const canopyTerracottaMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xa6492e,
@@ -717,17 +790,26 @@ export function createDesertStage(maxAnisotropy: number): RangeStage {
   shootables.push(plazaFloor);
 
   const duneRng = createSeededRng(2026);
-  const duneGeo = track(new THREE.ConeGeometry(1, 1, 7));
+  const duneGeo = track(new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.52));
+  const dPos = duneGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < dPos.count; i++) {
+    const px = dPos.getX(i);
+    const py = dPos.getY(i);
+    const pz = dPos.getZ(i);
+    const ridge = Math.sin(px * 3.1 + pz * 1.9) * 0.06 + Math.cos(px * 5.2 - pz * 2.4) * 0.025;
+    dPos.setY(i, Math.max(0, py + ridge * py));
+  }
+  duneGeo.computeVertexNormals();
   for (let i = 0; i < 20; i++) {
     const angle = (i / 20) * Math.PI * 2;
     const dist = 76 + duneRng() * 52;
     const dx = Math.cos(angle) * dist;
     const dz = -37 + Math.sin(angle) * dist;
-    const rad = 24 + duneRng() * 26;
-    const h = 10 + duneRng() * 17;
+    const rad = 28 + duneRng() * 30;
+    const h = 11 + duneRng() * 18;
     const dune = new THREE.Mesh(duneGeo, i % 3 === 0 ? adobeWarmMat : desertSandMat);
-    dune.position.set(dx, h * 0.45 - 1, dz);
-    dune.scale.set(rad, h, rad * (0.75 + duneRng() * 0.45));
+    dune.position.set(dx, -0.8, dz);
+    dune.scale.set(rad, h, rad * (0.75 + duneRng() * 0.55));
     dune.rotation.y = duneRng() * Math.PI;
     dune.receiveShadow = true;
     group.add(dune);
@@ -978,7 +1060,7 @@ export function createDesertStage(maxAnisotropy: number): RangeStage {
 
   // 4. Instanced Timber Pergola Rafters
   if (pergolaBeams.length > 0) {
-    const beamGeo = track(new THREE.CylinderGeometry(1, 1, 1, 7));
+    const beamGeo = track(new THREE.CylinderGeometry(1, 1, 1, 12));
     beamGeo.rotateX(Math.PI / 2);
     const beamInst = new THREE.InstancedMesh(beamGeo, darkBeamMat, pergolaBeams.length);
     beamInst.castShadow = true;
@@ -1073,7 +1155,7 @@ export function createDesertStage(maxAnisotropy: number): RangeStage {
   stoneInst.computeBoundingSphere();
   group.add(stoneInst);
 
-  const scrubGeo = track(new THREE.DodecahedronGeometry(0.26, 0));
+  const scrubGeo = track(new THREE.DodecahedronGeometry(0.26, 1));
   const scrubSpots: Array<[number, number]> = [
     [-1.4, 0.8],
     [3.1, -5.8],

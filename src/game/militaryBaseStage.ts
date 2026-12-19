@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAiSurface } from './aiStageTextures';
 import {
   makeBullseyeTexture,
   makeDistanceLineTexture,
@@ -332,6 +333,54 @@ export function createMilitaryBaseStage(maxAnisotropy: number): RangeStage {
   const hangarSteelMat = track(
     new THREE.MeshStandardMaterial({ map: hangarWallTex, roughness: 0.56, metalness: 0.58 })
   );
+
+  // Enhance military base surfaces with AI-generated seamless PBR albedo + normal + roughness maps
+  applyAiSurface(desertMat, 'adobe', {
+    repeatX: 28,
+    repeatY: 28,
+    normalScale: 1.0,
+    maxAnisotropy,
+    tintColor: 0xc2a87e,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.14,
+    trackTex: track,
+  });
+  applyAiSurface(tarmacMat, 'asphalt', {
+    worldTileMeters: 5.5,
+    normalScale: 1.18,
+    maxAnisotropy,
+    tintColor: 0x9fa5ad,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.12,
+    trackTex: track,
+  });
+  applyAiSurface(hescoMat, 'masonry', {
+    worldTileMeters: 2.6,
+    normalScale: 1.3,
+    maxAnisotropy,
+    tintColor: 0xbaac8a,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(concreteMat, 'concrete', {
+    worldTileMeters: 4.0,
+    normalScale: 1.12,
+    maxAnisotropy,
+    tintColor: 0xadb3bc,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(hangarSteelMat, 'corrugated', {
+    worldTileMeters: 3.6,
+    normalScale: 1.45,
+    maxAnisotropy,
+    tintColor: 0x98a296,
+    roughness: 0.76,
+    metalness: 0.58,
+    trackTex: track,
+  });
   const darkSteelMat = track(new THREE.MeshStandardMaterial({ color: 0x242930, roughness: 0.5, metalness: 0.72 }));
   const bareSteelMat = track(new THREE.MeshStandardMaterial({ color: 0x737d8c, roughness: 0.4, metalness: 0.82 }));
   const toolRedMat = track(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.48, metalness: 0.35 }));

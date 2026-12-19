@@ -918,14 +918,7 @@ export function HUD({
 
           {/* Live Scoreboard Overlay (V Key) OR Match Complete Scoreboard (Valorant Split Teal/Crimson) */}
           {(room.winnerId || showLiveScoreboard) && (
-            <div
-              className="fixed inset-0 z-30 flex flex-col text-white select-none"
-              style={{
-                background:
-                  'radial-gradient(ellipse at 50% 24%, rgba(72, 65, 92, 0.72) 0%, rgba(28, 30, 44, 0.88) 54%, rgba(14, 16, 24, 0.94) 100%)',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
+            <div className="fixed inset-0 z-30 flex flex-col text-[#ebe7df] bg-[#161e27]/95 select-none">
               {/* Top Match Header Bar */}
               <div className="w-full h-11 bg-[#0b1019]/95 border-b border-white/12 flex items-center justify-center px-6 relative shrink-0">
                 <span className="font-display text-xs sm:text-sm font-extrabold tracking-[0.14em] text-white">

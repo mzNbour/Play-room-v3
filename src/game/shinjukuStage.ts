@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAiSurface } from './aiStageTextures';
 import {
   makeBullseyeTexture,
   type RangeStage,
@@ -1037,6 +1038,70 @@ export function createShinjukuStage(maxAnisotropy: number): RangeStage {
   const canalBedMat = track(
     new THREE.MeshStandardMaterial({ map: canalBedTex, roughness: 0.92, metalness: 0.08 })
   );
+
+  // Enhance Shinjuku Ruins architectural & overgrown surfaces with AI PBR maps
+  applyAiSurface(plazaMat, 'concrete', {
+    worldTileMeters: 4.5,
+    normalScale: 1.08,
+    maxAnisotropy,
+    tintColor: 0xc8cdc6,
+    roughness: 0.98,
+    contactAo: false,
+    macroVariation: 0.11,
+    trackTex: track,
+  });
+  applyAiSurface(interiorFloorMat, 'concrete', {
+    worldTileMeters: 3.6,
+    normalScale: 0.72,
+    maxAnisotropy,
+    tintColor: 0xd4d8d2,
+    roughness: 0.85,
+    contactAo: false,
+    trackTex: track,
+  });
+  applyAiSurface(concreteMat, 'concrete', {
+    worldTileMeters: 3.8,
+    normalScale: 1.2,
+    maxAnisotropy,
+    tintColor: 0xbec2b8,
+    roughness: 0.98,
+    trackTex: track,
+  });
+  applyAiSurface(darkConcreteMat, 'concrete', {
+    worldTileMeters: 3.6,
+    normalScale: 1.15,
+    maxAnisotropy,
+    tintColor: 0x767f78,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(grassMat, 'moss', {
+    worldTileMeters: 3.2,
+    normalScale: 1.28,
+    maxAnisotropy,
+    tintColor: 0xdaf2c8,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.14,
+    trackTex: track,
+  });
+  applyAiSurface(canalBedMat, 'masonry', {
+    worldTileMeters: 3.4,
+    normalScale: 1.15,
+    maxAnisotropy,
+    tintColor: 0x627068,
+    roughness: 1.0,
+    contactAo: false,
+    trackTex: track,
+  });
+  applyAiSurface(ceramicWallMat, 'concrete', {
+    repeatX: 3,
+    repeatY: 2,
+    normalScale: 0.58,
+    maxAnisotropy,
+    keepExistingMap: true,
+    trackTex: track,
+  });
   const waterMat = track(
     new THREE.MeshStandardMaterial({
       map: waterCausticTex,

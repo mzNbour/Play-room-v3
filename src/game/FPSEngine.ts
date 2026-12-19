@@ -7,6 +7,7 @@ import {
   buildOpticAttachment,
   buildStockAttachment,
 } from './attachments';
+import { applyWorldSpaceMapUVs } from './aiStageTextures';
 import { ballisticAudio } from './audio';
 import { createFactoryStage } from './factoryStage';
 import { createDesertStage } from './desertStage';
@@ -348,6 +349,17 @@ export class FPSEngine {
   private explosionShake = 0;
   private viewMode: 'fps' | 'armory' = 'armory';
   private mapPreviewActive = false;
+  private skyDome!: THREE.Mesh;
+  private skyUniforms!: {
+    uZenith: { value: THREE.Color };
+    uHorizon: { value: THREE.Color };
+    uGround: { value: THREE.Color };
+    uSunDir: { value: THREE.Vector3 };
+    uSunColor: { value: THREE.Color };
+    uNightFactor: { value: number };
+    uCloudStrength: { value: number };
+    uTime: { value: number };
+  };
   private sensitivity = 1.0;
   private aimAssistFriction = 1.0;
   private recentLookTimer = 0;
@@ -580,7 +592,7 @@ export class FPSEngine {
     this.scene.add(this.sunLight.target);
     if (!this.isSoftwareGl) {
       this.sunLight.castShadow = true;
-      const shadowSize = isCoarsePointer ? 512 : 1024;
+      const shadowSize = isCoarsePointer ? 1024 : 2048;
       this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
       this.sunLight.shadow.camera.near = 2;
       this.sunLight.shadow.camera.far = 175;
@@ -589,14 +601,139 @@ export class FPSEngine {
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.0005;
-      this.sunLight.shadow.normalBias = 0.02;
+      this.sunLight.shadow.bias = -0.00035;
+      this.sunLight.shadow.normalBias = 0.018;
     }
     this.scene.add(this.sunLight);
 
     this.rimLight = new THREE.DirectionalLight(0x67e8f9, 0.85);
     this.rimLight.position.set(-14, 10, -20);
     this.scene.add(this.rimLight);
+
+    // 5b. Procedural Atmospheric Sky Dome (hidden in Armory studio & indoor Factory)
+    this.skyUniforms = {
+      uZenith: { value: new THREE.Color(0x2d6da8) },
+      uHorizon: { value: new THREE.Color(0xbcd8ee) },
+      uGround: { value: new THREE.Color(0x4b5563) },
+      uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.2).normalize() },
+      uSunColor: { value: new THREE.Color(0xfff4d8) },
+      uNightFactor: { value: 0.0 },
+      uCloudStrength: { value: 0.35 },
+      uTime: { value: 0.0 },
+    };
+    const skyGeo = new THREE.SphereGeometry(520, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: /* glsl */ `
+        varying vec3 vSkyDir;
+        void main() {
+          vSkyDir = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uZenith;
+        uniform vec3 uHorizon;
+        uniform vec3 uGround;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uNightFactor;
+        uniform float uCloudStrength;
+        uniform float uTime;
+        varying vec3 vSkyDir;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float s = 0.0;
+          float a = 0.52;
+          mat2 r = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            s += a * vnoise(p);
+            p = r * p * 2.03 + vec2(17.1, 9.7);
+            a *= 0.48;
+          }
+          return s;
+        }
+
+        void main() {
+          vec3 dir = normalize(vSkyDir);
+          float h = dir.y;
+
+          // Rayleigh vertical sky gradient with subtle horizon haze band
+          float up = clamp(h, 0.0, 1.0);
+          vec3 col = mix(uHorizon, uZenith, pow(up, 0.55));
+          float haze = exp(-abs(h) * 8.5);
+          col = mix(col, uHorizon, haze * 0.45);
+
+          // Ground hemisphere blend below horizon
+          if (h < 0.0) {
+            col = mix(uHorizon, uGround, smoothstep(0.0, -0.35, h));
+          }
+
+          // Mie sun scattering halo & solar disc
+          vec3 sunDir = normalize(uSunDir);
+          float sunDot = max(dot(dir, sunDir), 0.0);
+          float aboveHorizon = smoothstep(-0.04, 0.08, h);
+          float sunGlow = pow(sunDot, 10.0) * 0.34 + pow(sunDot, 96.0) * 0.62;
+          float sunDisc = smoothstep(0.9986, 0.99945, sunDot) * (1.0 - uNightFactor * 0.35);
+          col += uSunColor * (sunGlow * (1.0 - uNightFactor * 0.72) + sunDisc * 1.45) * aboveHorizon;
+
+          // High-altitude procedural cloud wisps (day & morning)
+          if (uCloudStrength > 0.01 && h > 0.025) {
+            vec2 cloudUv = dir.xz / (h + 0.16) * 1.45 + vec2(uTime * 0.0045, uTime * 0.0022);
+            float n = fbm(cloudUv);
+            float cloudMask = smoothstep(0.49, 0.78, n);
+            float horizonFade = smoothstep(0.025, 0.22, h) * (1.0 - smoothstep(0.88, 1.0, h) * 0.25);
+            vec3 cloudLit = mix(uHorizon * 1.06, uSunColor * 1.02, 0.35 + 0.45 * pow(sunDot, 3.0));
+            vec3 cloudShade = mix(uZenith, uHorizon, 0.62) * 0.9;
+            float rimLight = smoothstep(0.48, 0.72, n - fbm(cloudUv + sunDir.xz * 0.08));
+            vec3 cloudCol = mix(cloudShade, cloudLit, clamp(0.55 + rimLight * 0.65, 0.0, 1.0));
+            col = mix(col, cloudCol, cloudMask * horizonFade * uCloudStrength);
+          }
+
+          // Crisp starfield at night
+          if (uNightFactor > 0.05 && h > 0.02) {
+            vec2 starCell = floor(dir.xz / (h + 0.22) * 165.0);
+            float sHash = hash21(starCell);
+            float sHash2 = hash21(starCell + vec2(31.7, 17.3));
+            float star = smoothstep(0.992, 0.9995, sHash);
+            float twinkle = 0.68 + 0.32 * sin(uTime * (1.4 + sHash2 * 2.4) + sHash * 40.0);
+            float starFade = smoothstep(0.02, 0.24, h);
+            vec3 starTint = mix(vec3(0.82, 0.90, 1.0), vec3(1.0, 0.94, 0.85), sHash2);
+            col += starTint * star * twinkle * starFade * uNightFactor * 1.15;
+          }
+
+          // Subtle anti-banding dither
+          col += (hash21(gl_FragCoord.xy) - 0.5) * 0.004;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this.skyDome.renderOrder = -100;
+    this.skyDome.frustumCulled = false;
+    this.skyDome.visible = false;
+    this.scene.add(this.skyDome);
 
     // 6. Stage & Materials
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
@@ -620,6 +757,7 @@ export class FPSEngine {
       st.group.visible = false;
       this.scene.add(st.group);
       st.group.updateMatrixWorld(true);
+      applyWorldSpaceMapUVs(st.group);
       if (id !== 'mountain') {
         const dynamicAncestors = new Set<THREE.Object3D>();
         for (const targetObj of st.targetMeta.keys()) {
@@ -1858,10 +1996,7 @@ export class FPSEngine {
       this.rimLight.color.setHex(0xc4b5fd);
       this.rimLight.intensity = 0.55;
       this.rimLight.position.set(-28, 18, 28);
-      return;
-    }
-
-    if (timeOfDay === 'night') {
+    } else if (timeOfDay === 'night') {
       this.renderer.toneMappingExposure = 1.08;
       this.hemiLight.color.setHex(0x2d4268);
       this.hemiLight.groundColor.setHex(0x0e1422);
@@ -1872,82 +2007,122 @@ export class FPSEngine {
       this.rimLight.color.setHex(0x60a5fa);
       this.rimLight.intensity = 0.68;
       this.rimLight.position.set(24, 16, -28);
-      return;
+    } else {
+      this.renderer.toneMappingExposure = 1.16;
+
+      // Realistic per-stage natural lighting (Normal)
+      if (stageId === 'mountain') {
+        this.hemiLight.color.setHex(0xdcf1ff);
+        this.hemiLight.groundColor.setHex(0x3f5433);
+        this.hemiLight.intensity = 1.05;
+        this.sunLight.color.setHex(0xfff6e5);
+        this.sunLight.intensity = 2.85;
+        this.sunLight.position.set(44, 74, 28);
+        this.rimLight.color.setHex(0xb8e0f8);
+        this.rimLight.intensity = 0.5;
+        this.rimLight.position.set(-32, 24, -40);
+      } else if (stageId === 'shinjuku_ruins') {
+        this.hemiLight.color.setHex(0xdff4ff);
+        this.hemiLight.groundColor.setHex(0x4b7438);
+        this.hemiLight.intensity = 1.12;
+        this.sunLight.color.setHex(0xfff7e6);
+        this.sunLight.intensity = 2.95;
+        this.sunLight.position.set(42, 76, 30);
+        this.rimLight.color.setHex(0xb4e3fc);
+        this.rimLight.intensity = 0.52;
+        this.rimLight.position.set(-28, 22, -36);
+      } else if (stageId === 'urban') {
+        this.hemiLight.color.setHex(0xdbeafe);
+        this.hemiLight.groundColor.setHex(0x6e6a63);
+        this.hemiLight.intensity = 0.96;
+        this.sunLight.color.setHex(0xfff2dc);
+        this.sunLight.intensity = 2.7;
+        this.sunLight.position.set(34, 64, 24);
+        this.rimLight.color.setHex(0xbcd4ec);
+        this.rimLight.intensity = 0.45;
+        this.rimLight.position.set(-24, 18, -32);
+      } else if (stageId === 'ruined_city') {
+        this.hemiLight.color.setHex(0xddd2c2);
+        this.hemiLight.groundColor.setHex(0x595148);
+        this.hemiLight.intensity = 0.88;
+        this.sunLight.color.setHex(0xffdfb8);
+        this.sunLight.intensity = 2.35;
+        this.sunLight.position.set(28, 52, 18);
+        this.rimLight.color.setHex(0xc4b8a6);
+        this.rimLight.intensity = 0.42;
+        this.rimLight.position.set(-22, 16, -28);
+      } else if (stageId === 'military_base') {
+        this.hemiLight.color.setHex(0xd4e6f7);
+        this.hemiLight.groundColor.setHex(0x5d6154);
+        this.hemiLight.intensity = 0.96;
+        this.sunLight.color.setHex(0xfff5e4);
+        this.sunLight.intensity = 2.75;
+        this.sunLight.position.set(32, 66, 20);
+        this.rimLight.color.setHex(0xb9d1e8);
+        this.rimLight.intensity = 0.46;
+        this.rimLight.position.set(-26, 20, -30);
+      } else if (stageId === 'desert') {
+        this.hemiLight.color.setHex(0xa8e4f4);
+        this.hemiLight.groundColor.setHex(0x7d4f30);
+        this.hemiLight.intensity = 1.04;
+        this.sunLight.color.setHex(0xffe1ae);
+        this.sunLight.intensity = 2.95;
+        this.sunLight.position.set(-34, 62, 18);
+        this.rimLight.color.setHex(0xf6cfa0);
+        this.rimLight.intensity = 0.48;
+        this.rimLight.position.set(28, 18, -32);
+      } else {
+        this.hemiLight.color.setHex(0xc7d6e6);
+        this.hemiLight.groundColor.setHex(0x343840);
+        this.hemiLight.intensity = 0.78;
+        this.sunLight.color.setHex(0xf5efe6);
+        this.sunLight.intensity = 2.05;
+        this.sunLight.position.set(24, 54, 12);
+        this.rimLight.color.setHex(0x9ab4cc);
+        this.rimLight.intensity = 0.48;
+        this.rimLight.position.set(-16, 12, -20);
+      }
     }
 
-    this.renderer.toneMappingExposure = 1.16;
+    // Configure atmospheric sky dome for outdoor maps
+    const showSky = stageId !== 'factory';
+    this.skyDome.visible = showSky;
+    if (showSky) {
+      const u = this.skyUniforms;
+      u.uSunDir.value.copy(this.sunLight.position).normalize();
+      u.uSunColor.value.copy(this.sunLight.color);
+      u.uHorizon.value.copy(skyColor);
+      u.uGround.value.copy(this.hemiLight.groundColor);
 
-    // Realistic per-stage natural lighting (Normal)
-    if (stageId === 'mountain') {
-      this.hemiLight.color.setHex(0xdcf1ff);
-      this.hemiLight.groundColor.setHex(0x3f5433);
-      this.hemiLight.intensity = 1.05;
-      this.sunLight.color.setHex(0xfff6e5);
-      this.sunLight.intensity = 2.85;
-      this.sunLight.position.set(44, 74, 28);
-      this.rimLight.color.setHex(0xb8e0f8);
-      this.rimLight.intensity = 0.5;
-      this.rimLight.position.set(-32, 24, -40);
-    } else if (stageId === 'shinjuku_ruins') {
-      this.hemiLight.color.setHex(0xdff4ff);
-      this.hemiLight.groundColor.setHex(0x4b7438);
-      this.hemiLight.intensity = 1.12;
-      this.sunLight.color.setHex(0xfff7e6);
-      this.sunLight.intensity = 2.95;
-      this.sunLight.position.set(42, 76, 30);
-      this.rimLight.color.setHex(0xb4e3fc);
-      this.rimLight.intensity = 0.52;
-      this.rimLight.position.set(-28, 22, -36);
-    } else if (stageId === 'urban') {
-      this.hemiLight.color.setHex(0xdbeafe);
-      this.hemiLight.groundColor.setHex(0x6e6a63);
-      this.hemiLight.intensity = 0.96;
-      this.sunLight.color.setHex(0xfff2dc);
-      this.sunLight.intensity = 2.7;
-      this.sunLight.position.set(34, 64, 24);
-      this.rimLight.color.setHex(0xbcd4ec);
-      this.rimLight.intensity = 0.45;
-      this.rimLight.position.set(-24, 18, -32);
-    } else if (stageId === 'ruined_city') {
-      this.hemiLight.color.setHex(0xddd2c2);
-      this.hemiLight.groundColor.setHex(0x595148);
-      this.hemiLight.intensity = 0.88;
-      this.sunLight.color.setHex(0xffdfb8);
-      this.sunLight.intensity = 2.35;
-      this.sunLight.position.set(28, 52, 18);
-      this.rimLight.color.setHex(0xc4b8a6);
-      this.rimLight.intensity = 0.42;
-      this.rimLight.position.set(-22, 16, -28);
-    } else if (stageId === 'military_base') {
-      this.hemiLight.color.setHex(0xd4e6f7);
-      this.hemiLight.groundColor.setHex(0x5d6154);
-      this.hemiLight.intensity = 0.96;
-      this.sunLight.color.setHex(0xfff5e4);
-      this.sunLight.intensity = 2.75;
-      this.sunLight.position.set(32, 66, 20);
-      this.rimLight.color.setHex(0xb9d1e8);
-      this.rimLight.intensity = 0.46;
-      this.rimLight.position.set(-26, 20, -30);
-    } else if (stageId === 'desert') {
-      this.hemiLight.color.setHex(0xa8e4f4);
-      this.hemiLight.groundColor.setHex(0x7d4f30);
-      this.hemiLight.intensity = 1.04;
-      this.sunLight.color.setHex(0xffe1ae);
-      this.sunLight.intensity = 2.95;
-      this.sunLight.position.set(-34, 62, 18);
-      this.rimLight.color.setHex(0xf6cfa0);
-      this.rimLight.intensity = 0.48;
-      this.rimLight.position.set(28, 18, -32);
-    } else {
-      this.hemiLight.color.setHex(0xc7d6e6);
-      this.hemiLight.groundColor.setHex(0x343840);
-      this.hemiLight.intensity = 0.78;
-      this.sunLight.color.setHex(0xf5efe6);
-      this.sunLight.intensity = 2.05;
-      this.sunLight.position.set(24, 54, 12);
-      this.rimLight.color.setHex(0x9ab4cc);
-      this.rimLight.intensity = 0.48;
-      this.rimLight.position.set(-16, 12, -20);
+      if (timeOfDay === 'night') {
+        u.uZenith.value.setHex(
+          stageId === 'mountain' ? 0x040914 : stageId === 'ruined_city' ? 0x070a12 : 0x050b18
+        );
+        u.uNightFactor.value = 1.0;
+        u.uCloudStrength.value = 0.0;
+      } else if (timeOfDay === 'morning') {
+        u.uZenith.value.setHex(0x28436e);
+        u.uHorizon.value.lerp(new THREE.Color(0xf7b279), 0.36);
+        u.uNightFactor.value = 0.0;
+        u.uCloudStrength.value = stageId === 'desert' ? 0.16 : 0.36;
+      } else {
+        const zenithHex =
+          stageId === 'mountain'
+            ? 0x2663a8
+            : stageId === 'shinjuku_ruins'
+              ? 0x2f7ec4
+              : stageId === 'desert'
+                ? 0x2e82b4
+                : stageId === 'ruined_city'
+                  ? 0x6c6e72
+                  : stageId === 'military_base'
+                    ? 0x3b6fa2
+                    : 0x3c76b0;
+        u.uZenith.value.setHex(zenithHex);
+        u.uNightFactor.value = 0.0;
+        u.uCloudStrength.value =
+          stageId === 'desert' ? 0.12 : stageId === 'ruined_city' ? 0.44 : 0.34;
+      }
     }
   }
 
@@ -1958,6 +2133,7 @@ export class FPSEngine {
     this.renderer.toneMappingExposure = 1.16;
     this.scene.background = new THREE.Color(ARMORY_BG);
     this.scene.fog = null;
+    this.skyDome.visible = false;
     this.hemiLight.color.setHex(0xdbeafe);
     this.hemiLight.groundColor.setHex(0x2a3644);
     this.hemiLight.intensity = 0.85;
@@ -6089,6 +6265,10 @@ export class FPSEngine {
       this.emitHud(false);
     }
 
+    if (this.skyDome.visible) {
+      this.skyDome.position.copy(this.camera.position);
+      this.skyUniforms.uTime.value = this.clock.elapsedTime;
+    }
     this.renderer.render(this.scene, this.camera);
     this.frameId = requestAnimationFrame(this.tick);
   };
@@ -6107,6 +6287,8 @@ export class FPSEngine {
     for (const st of Object.values(this.stages)) {
       st.dispose();
     }
+    this.skyDome.geometry.dispose();
+    (this.skyDome.material as THREE.Material).dispose();
     this.gunMats.dispose();
     this.shellGeo.dispose();
     this.shellMat.dispose();

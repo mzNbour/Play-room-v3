@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAiSurface } from './aiStageTextures';
 import {
   makeBullseyeTexture,
   makeDistanceLineTexture,
@@ -322,6 +323,83 @@ export function createUrbanStage(maxAnisotropy: number): RangeStage {
   const woodCrateMat = track(
     new THREE.MeshStandardMaterial({ color: 0x7c5836, roughness: 0.84, metalness: 0.04 })
   );
+
+  // Enhance urban surfaces with AI-generated seamless PBR albedo + normal + roughness maps
+  applyAiSurface(asphaltMat, 'asphalt', {
+    worldTileMeters: 4.5,
+    normalScale: 1.22,
+    maxAnisotropy,
+    tintColor: 0xb0b5bc,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.12,
+    trackTex: track,
+  });
+  applyAiSurface(sidewalkMat, 'concrete', {
+    worldTileMeters: 3.6,
+    normalScale: 0.98,
+    maxAnisotropy,
+    tintColor: 0xd0d4d8,
+    roughness: 0.98,
+    contactAo: false,
+    trackTex: track,
+  });
+  applyAiSurface(curbMat, 'concrete', {
+    worldTileMeters: 2.8,
+    normalScale: 0.95,
+    maxAnisotropy,
+    tintColor: 0x9aa0a8,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(redBrickMat, 'masonry', {
+    worldTileMeters: 2.8,
+    normalScale: 1.4,
+    maxAnisotropy,
+    tintColor: 0xb95c48,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(tanBrickMat, 'masonry', {
+    worldTileMeters: 2.8,
+    normalScale: 1.35,
+    maxAnisotropy,
+    tintColor: 0xccb38f,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(concreteBldgMat, 'concrete', {
+    worldTileMeters: 4.0,
+    normalScale: 1.12,
+    maxAnisotropy,
+    tintColor: 0xb9c0c9,
+    roughness: 0.98,
+    trackTex: track,
+  });
+  applyAiSurface(concreteDarkMat, 'concrete', {
+    worldTileMeters: 3.6,
+    normalScale: 1.05,
+    maxAnisotropy,
+    tintColor: 0x626a75,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(barrierMat, 'concrete', {
+    worldTileMeters: 2.4,
+    normalScale: 1.05,
+    maxAnisotropy,
+    tintColor: 0xc8ccd0,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(woodCrateMat, 'adobe', {
+    worldTileMeters: 2.0,
+    normalScale: 0.85,
+    maxAnisotropy,
+    tintColor: 0x8f6840,
+    roughness: 1.0,
+    trackTex: track,
+  });
 
   // Helper to place solid walls / slabs / roofs with colliders & optional walkable top
   const addBoxBlock = (

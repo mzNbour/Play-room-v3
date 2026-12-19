@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAiSurface } from './aiStageTextures';
 import {
   makeBullseyeTexture,
   makeDistanceLineTexture,
@@ -316,6 +317,77 @@ export function createRuinedCityStage(maxAnisotropy: number): RangeStage {
   const brickMat = track(new THREE.MeshStandardMaterial({ map: brickRuinTex, roughness: 0.92, metalness: 0.04 }));
   const plasterMat = track(new THREE.MeshStandardMaterial({ map: plasterTex, roughness: 0.88, metalness: 0.04 }));
   const skyscraperMat = track(new THREE.MeshStandardMaterial({ map: skyscraperTex, roughness: 0.84, metalness: 0.14 }));
+
+  // Enhance ruined city surfaces with AI-generated seamless PBR albedo + normal + roughness maps
+  applyAiSurface(roadMat, 'asphalt', {
+    worldTileMeters: 4.5,
+    normalScale: 1.32,
+    maxAnisotropy,
+    tintColor: 0xa8a49c,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.13,
+    trackTex: track,
+  });
+  applyAiSurface(dustGroundMat, 'adobe', {
+    worldTileMeters: 5.5,
+    normalScale: 0.95,
+    maxAnisotropy,
+    tintColor: 0x807768,
+    roughness: 1.0,
+    contactAo: false,
+    macroVariation: 0.14,
+    trackTex: track,
+  });
+  applyAiSurface(sidewalkMat, 'concrete', {
+    worldTileMeters: 3.6,
+    normalScale: 1.12,
+    maxAnisotropy,
+    tintColor: 0xa6a29a,
+    roughness: 1.0,
+    contactAo: false,
+    trackTex: track,
+  });
+  applyAiSurface(curbMat, 'concrete', {
+    worldTileMeters: 2.8,
+    normalScale: 1.0,
+    maxAnisotropy,
+    tintColor: 0xb8b2a8,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(concreteMat, 'concrete', {
+    worldTileMeters: 3.8,
+    normalScale: 1.28,
+    maxAnisotropy,
+    tintColor: 0xb4afa6,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(brickMat, 'masonry', {
+    worldTileMeters: 2.8,
+    normalScale: 1.44,
+    maxAnisotropy,
+    tintColor: 0xaa5e4c,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(plasterMat, 'adobe', {
+    worldTileMeters: 3.4,
+    normalScale: 1.18,
+    maxAnisotropy,
+    tintColor: 0xb8ae9c,
+    roughness: 1.0,
+    trackTex: track,
+  });
+  applyAiSurface(skyscraperMat, 'concrete', {
+    repeatX: 2,
+    repeatY: 4,
+    normalScale: 0.65,
+    maxAnisotropy,
+    keepExistingMap: true,
+    trackTex: track,
+  });
   const rebarMat = track(new THREE.MeshStandardMaterial({ color: 0x54362a, roughness: 0.68, metalness: 0.68 }));
   const darkIronMat = track(new THREE.MeshStandardMaterial({ color: 0x2c3037, roughness: 0.56, metalness: 0.72 }));
   const charredMat = track(new THREE.MeshStandardMaterial({ color: 0x262628, roughness: 0.92, metalness: 0.16 }));
