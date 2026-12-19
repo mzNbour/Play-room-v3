@@ -12,7 +12,6 @@ import { ballisticAudio } from './audio';
 import { createFactoryStage } from './factoryStage';
 import { createDesertStage } from './desertStage';
 import { createGunMaterialLibrary, type GunMaterialLibrary } from './materials';
-import { createMilitaryBaseStage } from './militaryBaseStage';
 import { createMountainStage } from './mountainStage';
 import type { RangeStage } from './rangeStage';
 import type {
@@ -209,7 +208,6 @@ const ARMORY_BG = 0x354453;
 const FACTORY_BG = 0x161a22;
 const URBAN_BG = 0x8ea8c3;
 const RUINED_CITY_BG = 0x8b8478;
-const MILITARY_BASE_BG = 0x8aa8c4;
 const SHINJUKU_RUINS_BG = 0x7bc7f2;
 const MOUNTAIN_BG = 0x9ac8eb;
 const DESERT_BG = 0x3ea8c4;
@@ -634,17 +632,19 @@ export class FPSEngine {
     this.scene.add(this.sunLight.target);
     if (!this.isSoftwareGl) {
       this.sunLight.castShadow = true;
-      const shadowSize = isCoarsePointer ? 1024 : 2048;
+      const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
+      const shadowSize = Math.min(isCoarsePointer ? 1024 : 3072, maxTex);
       this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
       this.sunLight.shadow.camera.near = 2;
-      this.sunLight.shadow.camera.far = 165;
-      const d = 46;
+      this.sunLight.shadow.camera.far = 170;
+      const d = 38;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.00028;
-      this.sunLight.shadow.normalBias = 0.016;
+      this.sunLight.shadow.bias = -0.00022;
+      this.sunLight.shadow.normalBias = 0.012;
+      this.sunLight.shadow.radius = 2.4;
     }
     this.scene.add(this.sunLight);
 
@@ -653,7 +653,7 @@ export class FPSEngine {
     this.tacticalSpotTarget.position.set(0, -0.04, -18);
     this.camera.add(this.tacticalSpotTarget);
 
-    this.tacticalSpotLight = new THREE.SpotLight(0xfff3d6, 0, 68, Math.PI / 6.8, 0.45, 1.28);
+    this.tacticalSpotLight = new THREE.SpotLight(0xfff6e3, 0, 72, Math.PI / 6.5, 0.56, 1.24);
     this.tacticalSpotLight.position.set(0.14, -0.11, -0.35);
     this.tacticalSpotLight.target = this.tacticalSpotTarget;
     this.tacticalSpotLight.castShadow = false;
@@ -746,9 +746,9 @@ export class FPSEngine {
           vec3 sunDir = normalize(uSunDir);
           float sunDot = max(dot(dir, sunDir), 0.0);
           float aboveHorizon = smoothstep(-0.04, 0.08, h);
-          float sunGlow = pow(sunDot, 10.0) * 0.34 + pow(sunDot, 96.0) * 0.62;
-          float sunDisc = smoothstep(0.9986, 0.99945, sunDot) * (1.0 - uNightFactor * 0.35);
-          col += uSunColor * (sunGlow * (1.0 - uNightFactor * 0.72) + sunDisc * 1.45) * aboveHorizon;
+          float sunGlow = pow(sunDot, 7.0) * 0.42 + pow(sunDot, 48.0) * 0.72 + pow(sunDot, 220.0) * 0.85;
+          float sunDisc = smoothstep(0.9985, 0.99945, sunDot) * (1.0 - uNightFactor * 0.42);
+          col += uSunColor * (sunGlow * (1.0 - uNightFactor * 0.78) + sunDisc * 1.65) * aboveHorizon;
 
           // High-altitude procedural cloud wisps (day & morning)
           if (uCloudStrength > 0.01 && h > 0.025) {
@@ -801,7 +801,6 @@ export class FPSEngine {
       factory: createFactoryStage(maxAniso),
       urban: createUrbanStage(maxAniso),
       ruined_city: createRuinedCityStage(maxAniso),
-      military_base: createMilitaryBaseStage(maxAniso),
       shinjuku_ruins: createShinjukuStage(maxAniso),
       mountain: createMountainStage(maxAniso),
       desert: createDesertStage(maxAniso),
@@ -880,10 +879,13 @@ export class FPSEngine {
         varying vec3 vNormalView;
         varying vec3 vViewDir;
         void main() {
-          float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.75);
-          float axial = pow(1.0 - vT, 1.85) * smoothstep(0.0, 0.045, vT);
-          float alpha = fresnel * axial * uOpacity;
-          gl_FragColor = vec4(uColor, alpha);
+          float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
+          float fresnel = pow(ndotv, 1.85);
+          float hotspot = pow(ndotv, 4.5) * 0.55;
+          float axial = pow(1.0 - vT, 1.65) * smoothstep(0.0, 0.04, vT);
+          float alpha = (fresnel + hotspot) * axial * uOpacity;
+          vec3 col = mix(uColor, vec3(1.0, 0.99, 0.95), hotspot * (1.0 - vT));
+          gl_FragColor = vec4(col, alpha);
         }
       `,
     });
@@ -2106,28 +2108,41 @@ export class FPSEngine {
       if (p.expiresAt <= now) continue;
       _vecA.set(p.x, p.y, p.z);
       const distance = _vecA.distanceTo(this.camera.position);
+      _vecB.copy(_vecA).applyMatrix4(this.camera.matrixWorldInverse);
       _vecC.copy(_vecA).project(this.camera);
 
+      const inFront = _vecB.z < -0.05;
       let ndcX = _vecC.x;
       let ndcY = _vecC.y;
-      let onScreen =
-        _vecC.z >= -1 && _vecC.z <= 1 && Math.abs(ndcX) <= 0.94 && Math.abs(ndcY) <= 0.9;
+      const onScreen =
+        inFront &&
+        _vecC.z >= -1 &&
+        _vecC.z <= 1 &&
+        Math.abs(ndcX) <= 0.92 &&
+        Math.abs(ndcY) <= 0.88;
 
-      if (_vecC.z > 1) {
-        ndcX = -ndcX;
-        ndcY = -ndcY;
-        onScreen = false;
-      }
-
+      let arrowAngleDeg = 0;
       if (!onScreen) {
-        const len = Math.hypot(ndcX, ndcY);
+        let dirX = _vecB.x;
+        let dirY = _vecB.y;
+        const len = Math.hypot(dirX, dirY);
         if (len > 0.001) {
-          ndcX = (ndcX / len) * 0.88;
-          ndcY = (ndcY / len) * 0.82;
+          dirX /= len;
+          dirY /= len;
         } else {
-          ndcX = 0;
-          ndcY = -0.82;
+          dirX = 0;
+          dirY = -1;
         }
+        arrowAngleDeg = (Math.atan2(dirX, dirY) * 180) / Math.PI;
+
+        const maxX = 0.88;
+        const maxY = 0.82;
+        const scale = Math.min(
+          Math.abs(dirX) > 0.0001 ? maxX / Math.abs(dirX) : Infinity,
+          Math.abs(dirY) > 0.0001 ? maxY / Math.abs(dirY) : Infinity
+        );
+        ndcX = dirX * scale;
+        ndcY = dirY * scale;
       }
 
       const totalLife = Math.max(1000, p.expiresAt - p.createdAt);
@@ -2138,9 +2153,10 @@ export class FPSEngine {
         senderName: p.senderName,
         kind: p.kind,
         distance,
-        screenX: THREE.MathUtils.clamp((ndcX * 0.5 + 0.5) * 100, 6, 94),
-        screenY: THREE.MathUtils.clamp((-ndcY * 0.5 + 0.5) * 100, 9, 88),
+        screenX: THREE.MathUtils.clamp((ndcX * 0.5 + 0.5) * 100, 5, 95),
+        screenY: THREE.MathUtils.clamp((-ndcY * 0.5 + 0.5) * 100, 7, 90),
         onScreen,
+        arrowAngleDeg,
         remainingFrac,
       });
     }
@@ -2342,13 +2358,11 @@ export class FPSEngine {
           ? URBAN_BG
           : stageId === 'ruined_city'
             ? RUINED_CITY_BG
-            : stageId === 'military_base'
-              ? MILITARY_BASE_BG
-              : stageId === 'shinjuku_ruins'
-                ? SHINJUKU_RUINS_BG
-                : stageId === 'desert'
-                  ? DESERT_BG
-                  : MOUNTAIN_BG;
+            : stageId === 'shinjuku_ruins'
+              ? SHINJUKU_RUINS_BG
+              : stageId === 'desert'
+                ? DESERT_BG
+                : MOUNTAIN_BG;
     const baseDensity =
       stageId === 'factory'
         ? 0.006
@@ -2356,13 +2370,11 @@ export class FPSEngine {
           ? 0.0052
           : stageId === 'ruined_city'
             ? 0.0044
-            : stageId === 'military_base'
-              ? 0.0038
-              : stageId === 'shinjuku_ruins'
-                ? 0.0021
-                : stageId === 'desert'
-                  ? 0.0026
-                  : 0.0028;
+            : stageId === 'shinjuku_ruins'
+              ? 0.0021
+              : stageId === 'desert'
+                ? 0.0026
+                : 0.0028;
 
     const skyColor = new THREE.Color(baseBgHex);
     if (timeOfDay === 'morning') {
@@ -2391,17 +2403,17 @@ export class FPSEngine {
     this.scene.fog = this.rangeFog;
 
     if (timeOfDay === 'morning') {
-      this.renderer.toneMappingExposure = 1.14;
-      this.scene.environmentIntensity = stageId === 'factory' ? 0.72 : 0.88;
-      this.hemiLight.color.setHex(0xffdfbf);
-      this.hemiLight.groundColor.setHex(0x4b4259);
-      this.hemiLight.intensity = stageId === 'factory' ? 0.72 : 0.94;
-      this.sunLight.color.setHex(0xffb56b);
-      this.sunLight.intensity = stageId === 'factory' ? 1.85 : 2.55;
-      this.sunLight.position.set(62, 24, -22);
-      this.rimLight.color.setHex(0xc4b5fd);
-      this.rimLight.intensity = 0.55;
-      this.rimLight.position.set(-28, 18, 28);
+      this.renderer.toneMappingExposure = 1.22;
+      this.scene.environmentIntensity = stageId === 'factory' ? 0.42 : 0.54;
+      this.hemiLight.color.setHex(0x9fb8e8);
+      this.hemiLight.groundColor.setHex(0x3e324a);
+      this.hemiLight.intensity = stageId === 'factory' ? 0.46 : 0.58;
+      this.sunLight.color.setHex(0xffad5c);
+      this.sunLight.intensity = stageId === 'factory' ? 2.4 : 3.45;
+      this.sunLight.position.set(72, 20, -28);
+      this.rimLight.color.setHex(0xd8c8ff);
+      this.rimLight.intensity = 0.72;
+      this.rimLight.position.set(-34, 16, 30);
     } else if (timeOfDay === 'night') {
       this.renderer.toneMappingExposure = stageId === 'factory' ? 0.56 : 0.62;
       this.scene.environmentIntensity = stageId === 'factory' ? 0.02 : 0.04;
@@ -2410,85 +2422,75 @@ export class FPSEngine {
       this.hemiLight.intensity = stageId === 'factory' ? 0.04 : 0.065;
       this.sunLight.color.setHex(0x4d6b96);
       this.sunLight.intensity = stageId === 'factory' ? 0.04 : 0.11;
-      this.sunLight.position.set(-42, 48, 28);
+      this.sunLight.position.set(-46, 36, 26);
       this.rimLight.color.setHex(0x16263d);
       this.rimLight.intensity = 0.05;
       this.rimLight.position.set(24, 16, -28);
     } else {
-      this.renderer.toneMappingExposure = 1.16;
-      this.scene.environmentIntensity = stageId === 'factory' ? 0.82 : 0.96;
+      this.renderer.toneMappingExposure = 1.22;
+      this.scene.environmentIntensity = stageId === 'factory' ? 0.48 : 0.6;
 
-      // Realistic per-stage natural lighting (Normal)
+      // Sculpted warm-key vs cool-shadow lighting per stage (Normal)
       if (stageId === 'mountain') {
-        this.hemiLight.color.setHex(0xdcf1ff);
-        this.hemiLight.groundColor.setHex(0x3f5433);
-        this.hemiLight.intensity = 1.05;
-        this.sunLight.color.setHex(0xfff6e5);
-        this.sunLight.intensity = 2.85;
-        this.sunLight.position.set(44, 74, 28);
-        this.rimLight.color.setHex(0xb8e0f8);
-        this.rimLight.intensity = 0.5;
-        this.rimLight.position.set(-32, 24, -40);
+        this.hemiLight.color.setHex(0x9fc8f5);
+        this.hemiLight.groundColor.setHex(0x2f4124);
+        this.hemiLight.intensity = 0.68;
+        this.sunLight.color.setHex(0xfff1d4);
+        this.sunLight.intensity = 3.35;
+        this.sunLight.position.set(54, 46, 32);
+        this.rimLight.color.setHex(0xc4e4ff);
+        this.rimLight.intensity = 0.66;
+        this.rimLight.position.set(-36, 20, -40);
       } else if (stageId === 'shinjuku_ruins') {
-        this.hemiLight.color.setHex(0xdff4ff);
-        this.hemiLight.groundColor.setHex(0x4b7438);
-        this.hemiLight.intensity = 1.12;
-        this.sunLight.color.setHex(0xfff7e6);
-        this.sunLight.intensity = 2.95;
-        this.sunLight.position.set(42, 76, 30);
-        this.rimLight.color.setHex(0xb4e3fc);
-        this.rimLight.intensity = 0.52;
-        this.rimLight.position.set(-28, 22, -36);
+        this.hemiLight.color.setHex(0xa6cff5);
+        this.hemiLight.groundColor.setHex(0x3a4d35);
+        this.hemiLight.intensity = 0.72;
+        this.sunLight.color.setHex(0xfff2d8);
+        this.sunLight.intensity = 3.45;
+        this.sunLight.position.set(52, 48, 34);
+        this.rimLight.color.setHex(0xbde2ff);
+        this.rimLight.intensity = 0.68;
+        this.rimLight.position.set(-32, 20, -36);
       } else if (stageId === 'urban') {
-        this.hemiLight.color.setHex(0xdbeafe);
-        this.hemiLight.groundColor.setHex(0x6e6a63);
-        this.hemiLight.intensity = 0.96;
-        this.sunLight.color.setHex(0xfff2dc);
-        this.sunLight.intensity = 2.7;
-        this.sunLight.position.set(34, 64, 24);
-        this.rimLight.color.setHex(0xbcd4ec);
-        this.rimLight.intensity = 0.45;
-        this.rimLight.position.set(-24, 18, -32);
+        this.hemiLight.color.setHex(0xa4c8f0);
+        this.hemiLight.groundColor.setHex(0x4b4843);
+        this.hemiLight.intensity = 0.64;
+        this.sunLight.color.setHex(0xffebd0);
+        this.sunLight.intensity = 3.25;
+        this.sunLight.position.set(48, 42, 28);
+        this.rimLight.color.setHex(0xbcd6f2);
+        this.rimLight.intensity = 0.62;
+        this.rimLight.position.set(-28, 18, -32);
       } else if (stageId === 'ruined_city') {
-        this.hemiLight.color.setHex(0xddd2c2);
-        this.hemiLight.groundColor.setHex(0x595148);
-        this.hemiLight.intensity = 0.88;
-        this.sunLight.color.setHex(0xffdfb8);
-        this.sunLight.intensity = 2.35;
-        this.sunLight.position.set(28, 52, 18);
-        this.rimLight.color.setHex(0xc4b8a6);
-        this.rimLight.intensity = 0.42;
-        this.rimLight.position.set(-22, 16, -28);
-      } else if (stageId === 'military_base') {
-        this.hemiLight.color.setHex(0xd4e6f7);
-        this.hemiLight.groundColor.setHex(0x5d6154);
-        this.hemiLight.intensity = 0.96;
-        this.sunLight.color.setHex(0xfff5e4);
-        this.sunLight.intensity = 2.75;
-        this.sunLight.position.set(32, 66, 20);
-        this.rimLight.color.setHex(0xb9d1e8);
-        this.rimLight.intensity = 0.46;
-        this.rimLight.position.set(-26, 20, -30);
-      } else if (stageId === 'desert') {
-        this.hemiLight.color.setHex(0xa8e4f4);
-        this.hemiLight.groundColor.setHex(0x7d4f30);
-        this.hemiLight.intensity = 1.04;
-        this.sunLight.color.setHex(0xffe1ae);
+        this.hemiLight.color.setHex(0xaeaeb8);
+        this.hemiLight.groundColor.setHex(0x3f3932);
+        this.hemiLight.intensity = 0.58;
+        this.sunLight.color.setHex(0xffd4a3);
         this.sunLight.intensity = 2.95;
-        this.sunLight.position.set(-34, 62, 18);
+        this.sunLight.position.set(46, 36, 24);
+        this.rimLight.color.setHex(0xc8c0b4);
+        this.rimLight.intensity = 0.58;
+        this.rimLight.position.set(-28, 16, -28);
+      } else if (stageId === 'desert') {
+        this.hemiLight.color.setHex(0x88d0ec);
+        this.hemiLight.groundColor.setHex(0x633b20);
+        this.hemiLight.intensity = 0.66;
+        this.sunLight.color.setHex(0xffdaa0);
+        this.sunLight.intensity = 3.55;
+        this.sunLight.position.set(-54, 38, 24);
         this.rimLight.color.setHex(0xf6cfa0);
-        this.rimLight.intensity = 0.48;
-        this.rimLight.position.set(28, 18, -32);
+        this.rimLight.intensity = 0.68;
+        this.rimLight.position.set(32, 18, -32);
       } else {
-        this.hemiLight.color.setHex(0xc7d6e6);
-        this.hemiLight.groundColor.setHex(0x343840);
-        this.hemiLight.intensity = 0.78;
-        this.sunLight.color.setHex(0xf5efe6);
-        this.sunLight.intensity = 2.05;
-        this.sunLight.position.set(24, 54, 12);
-        this.rimLight.color.setHex(0x9ab4cc);
-        this.rimLight.intensity = 0.48;
-        this.rimLight.position.set(-16, 12, -20);
+        this.hemiLight.color.setHex(0x9ab4d1);
+        this.hemiLight.groundColor.setHex(0x23262d);
+        this.hemiLight.intensity = 0.46;
+        this.sunLight.color.setHex(0xffeeda);
+        this.sunLight.intensity = 2.55;
+        this.sunLight.position.set(38, 42, 18);
+        this.rimLight.color.setHex(0xa8c8e8);
+        this.rimLight.intensity = 0.64;
+        this.rimLight.position.set(-18, 14, -22);
       }
     }
 
@@ -2521,9 +2523,7 @@ export class FPSEngine {
                 ? 0x2e82b4
                 : stageId === 'ruined_city'
                   ? 0x6c6e72
-                  : stageId === 'military_base'
-                    ? 0x3b6fa2
-                    : 0x3c76b0;
+                  : 0x3c76b0;
         u.uZenith.value.setHex(zenithHex);
         u.uNightFactor.value = 0.0;
         u.uCloudStrength.value =
@@ -6667,10 +6667,13 @@ export class FPSEngine {
     }
 
     if (this.viewMode === 'fps') {
-      // Snap directional shadow camera to player position on a 0.5m grid for crisp shadows
+      // Bias directional shadow frustum ahead of look direction & snap on 0.5m grid
       if (!this.isSoftwareGl) {
-        const sx = Math.round(this.camera.position.x * 2) * 0.5;
-        const sz = Math.round(this.camera.position.z * 2) * 0.5;
+        _rayDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+        const targetX = this.camera.position.x + _rayDir.x * 12;
+        const targetZ = this.camera.position.z + _rayDir.z * 12;
+        const sx = Math.round(targetX * 2) * 0.5;
+        const sz = Math.round(targetZ * 2) * 0.5;
         this.sunLight.target.position.set(sx, 0, sz);
         this.sunLight.position.set(
           sx + this.sunLightOffset.x,

@@ -185,7 +185,6 @@ export type StageId =
   | 'factory'
   | 'urban'
   | 'ruined_city'
-  | 'military_base'
   | 'shinjuku_ruins'
   | 'mountain'
   | 'desert';
@@ -216,6 +215,7 @@ export interface ProjectedPing {
   screenX: number;
   screenY: number;
   onScreen: boolean;
+  arrowAngleDeg: number;
   remainingFrac: number;
 }
 

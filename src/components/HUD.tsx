@@ -339,6 +339,48 @@ export function HUD({
           {hud.activePings.map((ping) => {
             const isEnemy = ping.kind === 'enemy';
             const distLabel = `${Math.max(1, Math.round(ping.distance))}m`;
+            const fadeOpacity = Math.max(0.48, Math.min(1, ping.remainingFrac * 1.4));
+
+            if (!ping.onScreen) {
+              const fillColor = isEnemy ? '#d94854' : '#f59e0b';
+              return (
+                <div
+                  key={ping.id}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 select-none"
+                  style={{
+                    left: `${ping.screenX}%`,
+                    top: `${ping.screenY}%`,
+                    opacity: fadeOpacity,
+                  }}
+                >
+                  <div
+                    className={`relative flex items-center justify-center w-9 h-9 ${isEnemy ? 'animate-pulse' : ''}`}
+                    style={{
+                      transform: `rotate(${ping.arrowAngleDeg}deg)`,
+                      filter: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9))',
+                    }}
+                  >
+                    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+                      <path
+                        d="M16 2 L28 24 L16 18 L4 24 Z"
+                        fill={fillColor}
+                        stroke="#ffffff"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                  <div
+                    className={`px-1.5 py-[1px] rounded-[2px] text-[10px] font-mono-tabular font-bold leading-tight whitespace-nowrap shadow-[0_1px_4px_rgba(0,0,0,0.9)] ${
+                      isEnemy ? 'bg-[#d94854]/95 text-white' : 'bg-[#161e27]/92 text-amber-300'
+                    }`}
+                  >
+                    {isEnemy ? '敵' : '警告'} {distLabel}
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={ping.id}
@@ -346,9 +388,7 @@ export function HUD({
                 style={{
                   left: `${ping.screenX}%`,
                   top: `${ping.screenY}%`,
-                  opacity: ping.onScreen
-                    ? Math.max(0.45, Math.min(1, ping.remainingFrac * 1.4))
-                    : 0.85,
+                  opacity: fadeOpacity,
                 }}
               >
                 <div
