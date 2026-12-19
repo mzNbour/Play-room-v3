@@ -3,6 +3,7 @@ import type {
   GameMode,
   KillFeedEntry,
   MedkitDrop,
+  PingKind,
   PlayerMatchState,
   PublicRoomListing,
   RebootCard,
@@ -490,6 +491,7 @@ export interface LocalPoseUpdate {
   sliding: boolean;
   crouching: boolean;
   inArmory: boolean;
+  flashlight?: boolean;
 }
 
 export interface RemoteShotEvent {
@@ -515,6 +517,18 @@ export interface RemoteTacticalEvent {
   velocity: [number, number, number];
 }
 
+export interface RemotePingEvent {
+  id: string;
+  senderId: string;
+  senderName: string;
+  team: TeamId | null;
+  kind: PingKind;
+  x: number;
+  y: number;
+  z: number;
+  durationMs: number;
+}
+
 export interface CompactPose {
   id: string;
   x: number;
@@ -526,6 +540,7 @@ export interface CompactPose {
   sliding: boolean;
   crouching: boolean;
   inArmory: boolean;
+  flashlight?: boolean;
 }
 
 type WireMessage =
@@ -588,6 +603,18 @@ type WireMessage =
   | { type: 'spawn_invuln'; playerId: string; durationMs: number }
   | { type: 'respawn'; playerId: string; spawn: SpawnPoint }
   | { type: 'rematch'; spawns: Record<string, SpawnPoint> }
+  | {
+      type: 'ping';
+      id: string;
+      playerId: string;
+      kind: PingKind;
+      x: number;
+      y: number;
+      z: number;
+      senderName?: string;
+      team?: TeamId | null;
+      durationMs?: number;
+    }
   | { type: 'snapshot'; snapshot: RoomSnapshot }
   | { type: 'leave'; playerId: string };
 
@@ -608,6 +635,7 @@ export interface MultiplayerCallbacks {
   onSpawn: (spawn: SpawnPoint) => void;
   onRemoteShot: (ev: RemoteShotEvent) => void;
   onRemoteTactical?: (ev: RemoteTacticalEvent) => void;
+  onRemotePing?: (ev: RemotePingEvent) => void;
   onHitFeedback: (ev: HitFeedbackEvent) => void;
   onDamageTaken: (hp: number, shield: number, attackerName: string) => void;
   onKilled: (killerName: string, respawnAtMs: number) => void;
@@ -1137,6 +1165,7 @@ export class MultiplayerClient {
         sliding: p.sliding,
         crouching: p.crouching,
         inArmory: p.inArmory,
+        flashlight: Boolean(p.flashlight),
       });
     }
     const msg: WireMessage = { type: 'poses', poses };
@@ -1496,6 +1525,7 @@ export class MultiplayerClient {
         p.sliding = msg.pose.sliding;
         p.crouching = Boolean(msg.pose.crouching);
         p.inArmory = msg.pose.inArmory;
+        p.flashlight = Boolean(msg.pose.flashlight);
       }
 
       let invulnActivated = false;
@@ -1513,6 +1543,44 @@ export class MultiplayerClient {
 
       if (discreteChanged || invulnActivated) {
         this.broadcastSnapshot();
+      }
+      return;
+    }
+
+    if (msg.type === 'ping') {
+      const sender = this.hostPlayers.get(msg.playerId);
+      if (!sender) return;
+      const relayMsg: WireMessage = {
+        type: 'ping',
+        id: msg.id,
+        playerId: sender.id,
+        kind: msg.kind,
+        x: msg.x,
+        y: msg.y,
+        z: msg.z,
+        senderName: sender.name,
+        team: sender.team,
+        durationMs: 10000,
+      };
+      if (this.gameMode === 'team' && sender.team) {
+        for (const tp of this.hostPlayers.values()) {
+          if (tp.team !== sender.team || tp.id === sender.id) continue;
+          if (tp.id === this.localPlayerId) {
+            this.callbacks.onRemotePing?.({
+              id: relayMsg.id,
+              senderId: sender.id,
+              senderName: sender.name,
+              team: sender.team,
+              kind: relayMsg.kind,
+              x: relayMsg.x,
+              y: relayMsg.y,
+              z: relayMsg.z,
+              durationMs: 10000,
+            });
+          } else {
+            this.sendToPlayer(tp.id, relayMsg);
+          }
+        }
       }
       return;
     }
@@ -1945,6 +2013,21 @@ export class MultiplayerClient {
       return;
     }
 
+    if (msg.type === 'ping' && msg.playerId !== this.localPlayerId) {
+      this.callbacks.onRemotePing?.({
+        id: msg.id,
+        senderId: msg.playerId,
+        senderName: msg.senderName ?? '味方',
+        team: msg.team ?? null,
+        kind: msg.kind,
+        x: msg.x,
+        y: msg.y,
+        z: msg.z,
+        durationMs: msg.durationMs ?? 10000,
+      });
+      return;
+    }
+
     if (msg.type === 'rematch') {
       const sp = msg.spawns[this.localPlayerId];
       if (sp) this.callbacks.onSpawn(sp);
@@ -2035,6 +2118,18 @@ export class MultiplayerClient {
     this.sendToHost({
       type: 'use_medkit',
       playerId: this.localPlayerId,
+    });
+  }
+
+  public sendPing(id: string, kind: PingKind, x: number, y: number, z: number): void {
+    this.sendToHost({
+      type: 'ping',
+      id,
+      playerId: this.localPlayerId,
+      kind,
+      x,
+      y,
+      z,
     });
   }
 

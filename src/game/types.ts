@@ -192,6 +192,33 @@ export type StageId =
 
 export type TimeOfDay = 'normal' | 'morning' | 'night';
 
+export type PingKind = 'alert' | 'enemy';
+export type ScopeVisionMode = 'normal' | 'nv' | 'thermal';
+
+export interface TacticalPing {
+  id: string;
+  senderId: string;
+  senderName: string;
+  team: TeamId | null;
+  kind: PingKind;
+  x: number;
+  y: number;
+  z: number;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface ProjectedPing {
+  id: string;
+  senderName: string;
+  kind: PingKind;
+  distance: number;
+  screenX: number;
+  screenY: number;
+  onScreen: boolean;
+  remainingFrac: number;
+}
+
 export type GameMode = 'ffa' | 'team';
 export type TeamId = 'red' | 'blue';
 
@@ -235,6 +262,7 @@ export interface PlayerMatchState {
   suppressed: boolean;
   sliding: boolean;
   crouching: boolean;
+  flashlight?: boolean;
   x: number;
   y: number;
   z: number;
@@ -363,6 +391,7 @@ export interface MinimapFrameData {
     z: number;
     expiresAt: number;
   }>;
+  pings?: TacticalPing[];
 }
 
 export interface HudSnapshot {
@@ -411,6 +440,9 @@ export interface HudSnapshot {
   spectatingPlayerId?: string | null;
   spectatingPlayerName?: string | null;
   hitmarker: HitmarkerSnapshot | null;
+  flashlightOn: boolean;
+  scopeVisionMode: ScopeVisionMode;
+  activePings: ProjectedPing[];
   room: RoomSnapshot | null;
 }
 

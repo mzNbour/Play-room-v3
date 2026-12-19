@@ -376,6 +376,11 @@ export class RemotePlayerAvatar {
   private hitFlashTimer = 0;
   private vestMat: THREE.MeshStandardMaterial;
   private accentPatchMat: THREE.MeshStandardMaterial;
+  private thermalMats: THREE.MeshStandardMaterial[] = [];
+  private thermalActive = false;
+  private flashlightOn = false;
+  private flashlightLens: THREE.Mesh;
+  private flashlightBeam: THREE.Mesh;
   private lastShirtColor: string;
   private lastRelation: TeamRelation;
 
@@ -451,6 +456,18 @@ export class RemotePlayerAvatar {
       roughness: 0.55,
       metalness: 0.1,
     });
+    this.thermalMats = [
+      headSideMat,
+      balaclavaMat,
+      helmetMat,
+      this.vestMat,
+      bduSleeveMat,
+      gloveMat,
+      pantsMat,
+      kneePadMat,
+      bootMat,
+      this.accentPatchMat,
+    ];
 
     const tagHit = (mesh: THREE.Mesh, hitbox: 'head' | 'body') => {
       mesh.castShadow = true;
@@ -649,6 +666,37 @@ export class RemotePlayerAvatar {
     this.muzzleFlash.visible = false;
     this.gunHolder.add(this.muzzleFlash);
 
+    // Remote Weapon Tactical Flashlight Lens + Volumetric Beam Cone
+    this.flashlightLens = new THREE.Mesh(
+      new THREE.SphereGeometry(0.022, 8, 8),
+      new THREE.MeshBasicMaterial({
+        color: 0xfff8dc,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.flashlightLens.visible = false;
+    this.gunHolder.add(this.flashlightLens);
+
+    const beamGeo = new THREE.CylinderGeometry(0.018, 0.72, 10.5, 14, 1, true);
+    beamGeo.rotateX(Math.PI / 2);
+    beamGeo.translate(0, 0, -5.25);
+    this.flashlightBeam = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffeec2,
+        transparent: true,
+        opacity: 0.13,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    this.flashlightBeam.visible = false;
+    this.gunHolder.add(this.flashlightBeam);
+
     this.setWeapon(state.weaponId);
 
     // 7. Nameplate + HP/Shield Bar above operator helmet
@@ -697,6 +745,21 @@ export class RemotePlayerAvatar {
     this.currentGun = buildMiniatureThirdPersonGun(weaponId);
     this.gunHolder.add(this.currentGun.group);
     this.muzzleFlash.position.copy(this.currentGun.muzzleTip.position);
+    this.flashlightLens.position.copy(this.currentGun.muzzleTip.position);
+    this.flashlightLens.position.y -= 0.024;
+    this.flashlightLens.position.z += 0.06;
+    this.flashlightBeam.position.copy(this.flashlightLens.position);
+  }
+
+  public setThermalHighlight(active: boolean): void {
+    if (this.thermalActive === active) return;
+    this.thermalActive = active;
+    if (!active) {
+      for (const m of this.thermalMats) {
+        m.emissive.setHex(0x000000);
+        m.emissiveIntensity = 0;
+      }
+    }
   }
 
   private updatePoseTargets(
@@ -755,6 +818,9 @@ export class RemotePlayerAvatar {
   }
 
   public applyPose(pose: CompactPose): void {
+    this.flashlightOn = Boolean(pose.flashlight);
+    this.flashlightLens.visible = this.flashlightOn && this.alive && !this.inArmory;
+    this.flashlightBeam.visible = this.flashlightOn && this.alive && !this.inArmory;
     this.updatePoseTargets(
       pose.x,
       pose.y,
@@ -776,6 +842,11 @@ export class RemotePlayerAvatar {
   ): void {
     this.alive = state.alive;
     this.invulnerable = Boolean(state.invulnerable);
+    if (typeof state.flashlight === 'boolean') {
+      this.flashlightOn = state.flashlight;
+    }
+    this.flashlightLens.visible = this.flashlightOn && this.alive && !this.inArmory;
+    this.flashlightBeam.visible = this.flashlightOn && this.alive && !this.inArmory;
     this.updatePoseTargets(
       state.x,
       state.y,
@@ -979,7 +1050,21 @@ export class RemotePlayerAvatar {
       }
     }
 
-    if (this.hitFlashTimer > 0) {
+    if (this.thermalActive) {
+      // Glowing white-amber heat signature for thermal scopes
+      for (let i = 0; i < this.thermalMats.length; i++) {
+        const m = this.thermalMats[i];
+        if (i === 0 || i === 1 || i === 3) {
+          // Core head & torso burn brightest white-yellow
+          m.emissive.setHex(0xffe082);
+          m.emissiveIntensity = 1.65;
+        } else {
+          // Limbs & gear burn warm orange
+          m.emissive.setHex(0xff6d1c);
+          m.emissiveIntensity = 1.2;
+        }
+      }
+    } else if (this.hitFlashTimer > 0) {
       this.hitFlashTimer -= dt;
       this.vestMat.emissive.setHex(0xffffff);
       this.vestMat.emissiveIntensity = 0.55;

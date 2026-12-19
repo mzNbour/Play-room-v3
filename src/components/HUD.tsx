@@ -1,4 +1,14 @@
-import { Crown, Eye, RefreshCw, RotateCcw, Shield, ShieldCheck, Skull } from 'lucide-react';
+import {
+  AlertTriangle,
+  Crown,
+  Eye,
+  Flashlight,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  ShieldCheck,
+  Skull,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { HudControlId, HudControlPlacement, HudLayoutMap } from '../game/hudLayout';
 import type { HudSnapshot, MinimapFrameData, WeaponId } from '../game/types';
@@ -39,6 +49,9 @@ interface HUDProps {
   onMobileReload: () => void;
   onToggleFireMode?: () => void;
   onUseMedkit?: () => void;
+  onPing?: () => void;
+  onToggleFlashlight?: () => void;
+  onCycleScopeVision?: () => void;
   onCycleSpectator?: () => void;
   onRematch?: () => void;
   onReturnToArmory?: () => void;
@@ -79,6 +92,9 @@ export function HUD({
   onMobileReload,
   onToggleFireMode,
   onUseMedkit,
+  onPing,
+  onToggleFlashlight,
+  onCycleScopeVision,
   onCycleSpectator,
   onRematch,
   onReturnToArmory,
@@ -149,6 +165,16 @@ export function HUD({
     isHighZoomOptic && hud.adsBlend > 0.72
       ? Math.min(1, (hud.adsBlend - 0.72) / 0.28)
       : 0;
+  const scopeVisionBlend =
+    hud.alive && hud.scopeVisionMode !== 'normal' && hud.adsBlend > 0.35
+      ? Math.min(1, (hud.adsBlend - 0.35) / 0.25)
+      : 0;
+  const visionLabel =
+    hud.scopeVisionMode === 'nv'
+      ? '暗視 NV'
+      : hud.scopeVisionMode === 'thermal'
+        ? 'サーモ THM'
+        : '通常';
 
   const room = hud.room;
   const isTeamMode = room?.gameMode === 'team';
@@ -235,7 +261,7 @@ export function HUD({
   return (
     <>
       {/* Subtle outer-edge peripheral vignette when scoped in with 4x/8x optics */}
-      {vignetteStrength > 0 && (
+      {vignetteStrength > 0 && scopeVisionBlend <= 0 && (
         <div
           className="pointer-events-none fixed inset-0 z-[5]"
           style={{
@@ -244,6 +270,107 @@ export function HUD({
               'radial-gradient(circle at center, transparent 36%, rgba(9, 10, 14, 0.58) 62%, rgba(5, 6, 9, 0.94) 88%)',
           }}
         />
+      )}
+
+      {/* Night Vision (NV) Scope Optical Overlay */}
+      {scopeVisionBlend > 0 && hud.scopeVisionMode === 'nv' && (
+        <div
+          className="pointer-events-none fixed inset-0 z-[6]"
+          style={{ opacity: scopeVisionBlend }}
+        >
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at center, rgba(36, 255, 118, 0.14) 0%, rgba(12, 92, 42, 0.28) 46%, rgba(1, 14, 6, 0.92) 72%, rgba(0, 4, 2, 0.98) 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(0deg, rgba(16, 255, 110, 0.18) 0px, rgba(16, 255, 110, 0.18) 1px, transparent 1px, transparent 3px)',
+            }}
+          />
+          {/* Illuminated NV mil-dot crosshair */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <div className="relative w-36 h-36 flex items-center justify-center">
+              <div className="absolute w-36 h-[1px] bg-emerald-300/65" />
+              <div className="absolute h-36 w-[1px] bg-emerald-300/65" />
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-200 shadow-[0_0_8px_#4ade80]" />
+              <div className="absolute -bottom-8 text-[10px] font-mono-tabular font-bold tracking-widest text-emerald-200/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                NV 暗視
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Thermal (THM) Scope Optical Overlay */}
+      {scopeVisionBlend > 0 && hud.scopeVisionMode === 'thermal' && (
+        <div
+          className="pointer-events-none fixed inset-0 z-[6]"
+          style={{ opacity: scopeVisionBlend }}
+        >
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at center, rgba(120, 165, 225, 0.08) 0%, rgba(16, 28, 52, 0.34) 48%, rgba(3, 6, 14, 0.94) 72%, rgba(1, 2, 6, 0.99) 100%)',
+            }}
+          />
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <div className="relative w-40 h-40 flex items-center justify-center">
+              <div className="absolute w-40 h-[1px] bg-amber-100/60" />
+              <div className="absolute h-40 w-[1px] bg-amber-100/60" />
+              <div className="w-6 h-6 border border-amber-200/70" />
+              <div className="w-1 h-1 rounded-full bg-white shadow-[0_0_6px_#fbbf24]" />
+              <div className="absolute -bottom-8 text-[10px] font-mono-tabular font-bold tracking-widest text-amber-200/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                THM サーモ
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Projected 3D Ally Warning / Enemy Ping Markers */}
+      {hud.activePings.length > 0 && (
+        <div className="pointer-events-none fixed inset-0 z-[12] overflow-hidden">
+          {hud.activePings.map((ping) => {
+            const isEnemy = ping.kind === 'enemy';
+            const distLabel = `${Math.max(1, Math.round(ping.distance))}m`;
+            return (
+              <div
+                key={ping.id}
+                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 select-none"
+                style={{
+                  left: `${ping.screenX}%`,
+                  top: `${ping.screenY}%`,
+                  opacity: ping.onScreen
+                    ? Math.max(0.45, Math.min(1, ping.remainingFrac * 1.4))
+                    : 0.85,
+                }}
+              >
+                <div
+                  className={`flex items-center justify-center w-6 h-6 rounded-[3px] rotate-45 border shadow-[0_2px_10px_rgba(0,0,0,0.85)] ${
+                    isEnemy
+                      ? 'bg-[#d94854]/95 border-white text-white animate-pulse'
+                      : 'bg-[#d49a2a]/95 border-white text-zinc-950'
+                  }`}
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 -rotate-45" strokeWidth={2.6} />
+                </div>
+                <div
+                  className={`px-1.5 py-[1px] rounded-[2px] text-[10px] font-mono-tabular font-bold leading-tight whitespace-nowrap shadow-[0_1px_4px_rgba(0,0,0,0.9)] ${
+                    isEnemy ? 'bg-[#d94854]/90 text-white' : 'bg-[#161e27]/90 text-amber-300'
+                  }`}
+                >
+                  {isEnemy ? '敵' : '警告'} {distLabel}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {/* Inside Smoke Cloud Haze Overlay */}
@@ -1577,19 +1704,81 @@ export function HUD({
         </div>
       )}
 
-      {/* Subtle Desktop Fire-Mode Hint when multi-mode weapon is equipped */}
-      {!mobileControlsEnabled &&
-        hud.alive &&
-        !room?.winnerId &&
-        !hud.activeSlotIsTactical &&
-        spec.availableFireModes.length > 1 && (
-          <div
-            className="pointer-events-none fixed bottom-4 right-5 z-10 text-[11px] font-mono-tabular font-bold text-white/75 select-none"
-            style={{ textShadow: '0 1px 4px rgba(0, 0, 0, 0.95)' }}
+      {/* Subtle Desktop Tactical Status / Key Hints */}
+      {!mobileControlsEnabled && hud.alive && !room?.winnerId && (
+        <div
+          className="pointer-events-none fixed bottom-4 right-5 z-10 flex items-center gap-3 text-[11px] font-mono-tabular font-bold text-white/75 select-none"
+          style={{ textShadow: '0 1px 4px rgba(0, 0, 0, 0.95)' }}
+        >
+          <span className="text-amber-300/90">[Z] 警告</span>
+          <span className={hud.flashlightOn ? 'text-amber-200' : 'text-white/50'}>
+            [L] ライト{hud.flashlightOn ? 'ON' : 'OFF'}
+          </span>
+          <span
+            className={
+              hud.scopeVisionMode === 'nv'
+                ? 'text-emerald-300'
+                : hud.scopeVisionMode === 'thermal'
+                  ? 'text-amber-300'
+                  : 'text-white/55'
+            }
           >
-            [B] {fireModeLabel}
-          </div>
-        )}
+            [N] {visionLabel}
+          </span>
+          {!hud.activeSlotIsTactical && spec.availableFireModes.length > 1 && (
+            <span>[B] {fireModeLabel}</span>
+          )}
+        </div>
+      )}
+
+      {/* Compact Mobile Buttons for Ping / Flashlight / Scope Vision */}
+      {mobileControlsEnabled && !editingLayout && hud.alive && !room?.winnerId && (
+        <div className="fixed top-[128px] sm:top-[188px] right-3 z-20 flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPing?.();
+            }}
+            className="flex items-center gap-1 px-2 py-1 rounded-[4px] bg-[#161e27]/88 border border-amber-400/60 text-amber-300 text-[10px] font-bold shadow-[0_2px_8px_rgba(0,0,0,0.65)] active:scale-95"
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>警告</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFlashlight?.();
+            }}
+            className={`flex items-center gap-1 px-2 py-1 rounded-[4px] border text-[10px] font-bold shadow-[0_2px_8px_rgba(0,0,0,0.65)] active:scale-95 ${
+              hud.flashlightOn
+                ? 'bg-amber-400/90 border-amber-200 text-zinc-950'
+                : 'bg-[#161e27]/88 border-white/25 text-white/80'
+            }`}
+          >
+            <Flashlight className="w-3.5 h-3.5" />
+            <span>ライト</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCycleScopeVision?.();
+            }}
+            className={`flex items-center gap-1 px-2 py-1 rounded-[4px] border text-[10px] font-bold shadow-[0_2px_8px_rgba(0,0,0,0.65)] active:scale-95 ${
+              hud.scopeVisionMode === 'nv'
+                ? 'bg-emerald-500/85 border-emerald-200 text-zinc-950'
+                : hud.scopeVisionMode === 'thermal'
+                  ? 'bg-amber-500/85 border-amber-100 text-zinc-950'
+                  : 'bg-[#161e27]/88 border-white/25 text-white/80'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>{visionLabel}</span>
+          </button>
+        </div>
+      )}
     </>
   );
 }

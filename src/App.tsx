@@ -81,6 +81,9 @@ const INITIAL_HUD: HudSnapshot = {
   killedBy: null,
   hitmarker: null,
   room: null,
+  flashlightOn: false,
+  scopeVisionMode: 'normal',
+  activePings: [],
 };
 
 function getInitialRoomCodeFromUrl(): string {
@@ -195,6 +198,9 @@ export default function App() {
       },
       onRemoteTactical: (ev: Parameters<FPSEngine['handleRemoteTactical']>[0]) => {
         engineRef.current?.handleRemoteTactical(ev);
+      },
+      onRemotePing: (ev: Parameters<FPSEngine['handleRemotePing']>[0]) => {
+        engineRef.current?.handleRemotePing(ev);
       },
       onHitFeedback: (ev: Parameters<FPSEngine['handleHitFeedback']>[0]) => {
         engineRef.current?.handleHitFeedback(ev);
@@ -499,6 +505,18 @@ export default function App() {
     engineRef.current?.useMedkit();
   }, []);
 
+  const handlePing = useCallback(() => {
+    engineRef.current?.placePing();
+  }, []);
+
+  const handleToggleFlashlight = useCallback(() => {
+    engineRef.current?.toggleFlashlight();
+  }, []);
+
+  const handleCycleScopeVision = useCallback(() => {
+    engineRef.current?.cycleScopeVisionMode();
+  }, []);
+
   const handleCycleSpectator = useCallback(() => {
     engineRef.current?.cycleSpectatorTarget(1);
   }, []);
@@ -617,6 +635,9 @@ export default function App() {
           onMobileReload={handleMobileReload}
           onToggleFireMode={handleToggleFireMode}
           onUseMedkit={handleUseMedkit}
+          onPing={handlePing}
+          onToggleFlashlight={handleToggleFlashlight}
+          onCycleScopeVision={handleCycleScopeVision}
           onCycleSpectator={handleCycleSpectator}
           onRematch={handleRematch}
           onReturnToArmory={handleReturnToArmory}

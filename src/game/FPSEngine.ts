@@ -15,7 +15,14 @@ import { createGunMaterialLibrary, type GunMaterialLibrary } from './materials';
 import { createMilitaryBaseStage } from './militaryBaseStage';
 import { createMountainStage } from './mountainStage';
 import type { RangeStage } from './rangeStage';
-import type { CompactPose, HitFeedbackEvent, MultiplayerClient, RemoteShotEvent } from './network';
+import type {
+  CompactPose,
+  HitFeedbackEvent,
+  MultiplayerClient,
+  RemotePingEvent,
+  RemoteShotEvent,
+  RemoteTacticalEvent,
+} from './network';
 import { RemotePlayerAvatar, type TeamRelation } from './remotePlayer';
 import { createRuinedCityStage } from './ruinedCityStage';
 import { createShinjukuStage } from './shinjukuStage';
@@ -33,14 +40,18 @@ import type {
   MinimapFrameData,
   MuzzleId,
   OpticId,
+  PingKind,
   PlayerMatchState,
+  ProjectedPing,
   RebootCard,
   RoomSnapshot,
+  ScopeVisionMode,
   SkinId,
   SpawnPoint,
   StageId,
   StockId,
   TacticalId,
+  TacticalPing,
   TeamId,
   TimeOfDay,
   WeaponId,
@@ -63,7 +74,6 @@ import {
   WEAPON_ORDER,
   WEAPONS,
 } from './weaponsData';
-import type { RemoteTacticalEvent } from './network';
 
 interface WeaponRuntimeState {
   ammo: number;
@@ -360,6 +370,38 @@ export class FPSEngine {
     uCloudStrength: { value: number };
     uTime: { value: number };
   };
+  private flashlightOn = false;
+  private tacticalSpotLight!: THREE.SpotLight;
+  private tacticalSpotTarget!: THREE.Object3D;
+  private tacticalBeamCone!: THREE.Mesh;
+  private tacticalBeamUniforms!: {
+    uOpacity: { value: number };
+    uColor: { value: THREE.Color };
+  };
+  private scopeVisionMode: ScopeVisionMode = 'normal';
+  private activeScopeVision: ScopeVisionMode = 'normal';
+  private thermalApplied = false;
+  private savedSoloTargetMats = new Map<
+    THREE.MeshStandardMaterial,
+    { color: THREE.Color; intensity: number }
+  >();
+  private pings: TacticalPing[] = [];
+  private nextLocalPingId = 0;
+  private baseExposure = 1.16;
+  private baseEnvIntensity = 0.96;
+  private baseHemiIntensity = 0.85;
+  private baseHemiColor = new THREE.Color(0xdbeafe);
+  private baseHemiGround = new THREE.Color(0x2a3644);
+  private baseSunIntensity = 2.45;
+  private baseSunColor = new THREE.Color(0xfff4e6);
+  private baseRimIntensity = 0.85;
+  private baseRimColor = new THREE.Color(0x67e8f9);
+  private baseFogDensity = 0.006;
+  private baseBgColor = new THREE.Color(FACTORY_BG);
+  private baseSkyVisible = true;
+  private sunLightOffset = new THREE.Vector3(28, 56, 12);
+  private stagePointLightBase = new WeakMap<THREE.PointLight, number>();
+  private stageEmissiveBase = new WeakMap<THREE.MeshStandardMaterial, number>();
   private sensitivity = 1.0;
   private aimAssistFriction = 1.0;
   private recentLookTimer = 0;
@@ -595,16 +637,27 @@ export class FPSEngine {
       const shadowSize = isCoarsePointer ? 1024 : 2048;
       this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
       this.sunLight.shadow.camera.near = 2;
-      this.sunLight.shadow.camera.far = 175;
-      const d = 68;
+      this.sunLight.shadow.camera.far = 165;
+      const d = 46;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.00035;
-      this.sunLight.shadow.normalBias = 0.018;
+      this.sunLight.shadow.bias = -0.00028;
+      this.sunLight.shadow.normalBias = 0.016;
     }
     this.scene.add(this.sunLight);
+
+    // 5a. Weapon-mounted tactical flashlight SpotLight (moves with player camera)
+    this.tacticalSpotTarget = new THREE.Object3D();
+    this.tacticalSpotTarget.position.set(0, -0.04, -18);
+    this.camera.add(this.tacticalSpotTarget);
+
+    this.tacticalSpotLight = new THREE.SpotLight(0xfff3d6, 0, 68, Math.PI / 6.8, 0.45, 1.28);
+    this.tacticalSpotLight.position.set(0.14, -0.11, -0.35);
+    this.tacticalSpotLight.target = this.tacticalSpotTarget;
+    this.tacticalSpotLight.castShadow = false;
+    this.camera.add(this.tacticalSpotLight);
 
     this.rimLight = new THREE.DirectionalLight(0x67e8f9, 0.85);
     this.rimLight.position.set(-14, 10, -20);
@@ -793,6 +846,53 @@ export class FPSEngine {
       this.tacticalViewModels.set(tid, tMesh);
     }
     this.weaponPivot.add(this.tacticalHandGroup);
+
+    // Volumetric tactical flashlight beam cone attached to weaponPivot
+    this.tacticalBeamUniforms = {
+      uOpacity: { value: 0.0 },
+      uColor: { value: new THREE.Color(0xfff2cf) },
+    };
+    const beamGeo = new THREE.CylinderGeometry(0.016, 0.62, 8.8, 18, 1, true);
+    beamGeo.translate(0, -4.4, 0);
+    beamGeo.rotateX(Math.PI / 2);
+    const beamMat = new THREE.ShaderMaterial({
+      uniforms: this.tacticalBeamUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+        varying float vT;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        void main() {
+          vT = clamp(-position.z / 8.8, 0.0, 1.0);
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormalView = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        uniform vec3 uColor;
+        varying float vT;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        void main() {
+          float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.75);
+          float axial = pow(1.0 - vT, 1.85) * smoothstep(0.0, 0.045, vT);
+          float alpha = fresnel * axial * uOpacity;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+    });
+    this.tacticalBeamCone = new THREE.Mesh(beamGeo, beamMat);
+    this.tacticalBeamCone.position.set(0.045, -0.04, -0.44);
+    this.tacticalBeamCone.visible = false;
+    this.tacticalBeamCone.renderOrder = 10;
+    this.tacticalBeamCone.frustumCulled = false;
+    this.weaponPivot.add(this.tacticalBeamCone);
 
     this.showcasePivot = new THREE.Group();
     this.showcasePivot.position.set(0, EYE_HEIGHT + 0.15, 0.5);
@@ -1402,6 +1502,8 @@ export class FPSEngine {
     this.hitmarker = null;
     this.damageFlashAlpha = 0;
     this.damagePopups = [];
+    this.pings = [];
+    this.clearSoloTargetThermal();
     this.lastTargetHitWorldPos.clear();
     if (!this.roomSnapshot) {
       this.refillEquippedAmmo();
@@ -1880,11 +1982,314 @@ export class FPSEngine {
   public setTimeOfDay(timeOfDay: TimeOfDay): void {
     if (this.timeOfDay === timeOfDay) return;
     this.timeOfDay = timeOfDay;
+    this.flashlightOn = timeOfDay === 'night';
     if (this.viewMode === 'fps' || this.mapPreviewActive) {
       this.applyStageAtmosphere(this.stageId, timeOfDay);
     }
     ballisticAudio.playMechanicalClick(860, 0.03, 0.12);
     this.emitHud(true);
+  }
+
+  public toggleFlashlight(): void {
+    this.flashlightOn = !this.flashlightOn;
+    ballisticAudio.playMechanicalClick(this.flashlightOn ? 1180 : 760, 0.035, 0.14);
+    this.emitHud(true);
+  }
+
+  public cycleScopeVisionMode(): void {
+    const order: ScopeVisionMode[] = ['normal', 'nv', 'thermal'];
+    const nextIdx = (order.indexOf(this.scopeVisionMode) + 1) % order.length;
+    this.scopeVisionMode = order[nextIdx];
+    ballisticAudio.playMechanicalClick(
+      this.scopeVisionMode === 'normal' ? 680 : this.scopeVisionMode === 'nv' ? 1240 : 1460,
+      0.04,
+      0.16
+    );
+    this.emitHud(true);
+  }
+
+  public placePing(): void {
+    if (this.viewMode !== 'fps' || !this.localAlive) return;
+    this.camera.updateMatrixWorld();
+    _rayOrigin.copy(this.camera.position);
+    _rayDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+
+    const targets = this.rayTargetsScratch;
+    targets.length = 0;
+    for (let i = 0; i < this.activeShootables.length; i++) {
+      targets.push(this.activeShootables[i]);
+    }
+    for (const [pid, avatar] of this.remoteAvatars.entries()) {
+      if (avatar.root.visible && !this.isTeammate(pid)) {
+        avatar.root.updateMatrixWorld(true);
+        for (let h = 0; h < avatar.hitMeshes.length; h++) {
+          targets.push(avatar.hitMeshes[h]);
+        }
+      }
+    }
+
+    this.raycaster.set(_rayOrigin, _rayDir);
+    this.raycaster.far = 160;
+    const hits = this.raycaster.intersectObjects(targets, false);
+    if (hits.length === 0) return;
+
+    const hit = hits[0];
+    const targetPlayerId = hit.object.userData?.playerId as string | undefined;
+    const kind: PingKind = targetPlayerId && !this.isTeammate(targetPlayerId) ? 'enemy' : 'alert';
+    const px = hit.point.x;
+    const py = hit.point.y + (kind === 'enemy' ? 0.25 : 0.08);
+    const pz = hit.point.z;
+
+    const localPlayer = this.roomSnapshot?.players.find(
+      (p) => p.id === this.roomSnapshot?.localPlayerId
+    );
+    const senderId = localPlayer?.id ?? 'local';
+    const senderName = localPlayer?.name ?? 'あなた';
+    const id = `${senderId}-${Date.now()}-${++this.nextLocalPingId}`;
+    const now = Date.now();
+    const expiresAt = now + 10000;
+
+    this.pushTacticalPing({
+      id,
+      senderId,
+      senderName,
+      team: localPlayer?.team ?? null,
+      kind,
+      x: px,
+      y: py,
+      z: pz,
+      createdAt: now,
+      expiresAt,
+    });
+    this.mpClient?.sendPing(id, kind, px, py, pz);
+    ballisticAudio.playMechanicalClick(kind === 'enemy' ? 1520 : 1080, 0.045, 0.14);
+    this.emitHud(true);
+  }
+
+  public handleRemotePing(ev: RemotePingEvent): void {
+    const now = Date.now();
+    this.pushTacticalPing({
+      id: ev.id,
+      senderId: ev.senderId,
+      senderName: ev.senderName,
+      team: ev.team,
+      kind: ev.kind,
+      x: ev.x,
+      y: ev.y,
+      z: ev.z,
+      createdAt: now,
+      expiresAt: now + ev.durationMs,
+    });
+    ballisticAudio.playMechanicalClick(ev.kind === 'enemy' ? 1420 : 980, 0.04, 0.11);
+    this.emitHud(true);
+  }
+
+  private pushTacticalPing(ping: TacticalPing): void {
+    const now = Date.now();
+    this.pings = this.pings.filter(
+      (p) => p.expiresAt > now && !(p.senderId === ping.senderId && now - p.createdAt < 1200)
+    );
+    this.pings.push(ping);
+    if (this.pings.length > 6) {
+      this.pings.shift();
+    }
+  }
+
+  private getProjectedPings(): ProjectedPing[] {
+    if (this.pings.length === 0 || this.viewMode !== 'fps') return [];
+    const now = Date.now();
+    this.camera.updateMatrixWorld();
+    const result: ProjectedPing[] = [];
+
+    for (let i = 0; i < this.pings.length; i++) {
+      const p = this.pings[i];
+      if (p.expiresAt <= now) continue;
+      _vecA.set(p.x, p.y, p.z);
+      const distance = _vecA.distanceTo(this.camera.position);
+      _vecC.copy(_vecA).project(this.camera);
+
+      let ndcX = _vecC.x;
+      let ndcY = _vecC.y;
+      let onScreen =
+        _vecC.z >= -1 && _vecC.z <= 1 && Math.abs(ndcX) <= 0.94 && Math.abs(ndcY) <= 0.9;
+
+      if (_vecC.z > 1) {
+        ndcX = -ndcX;
+        ndcY = -ndcY;
+        onScreen = false;
+      }
+
+      if (!onScreen) {
+        const len = Math.hypot(ndcX, ndcY);
+        if (len > 0.001) {
+          ndcX = (ndcX / len) * 0.88;
+          ndcY = (ndcY / len) * 0.82;
+        } else {
+          ndcX = 0;
+          ndcY = -0.82;
+        }
+      }
+
+      const totalLife = Math.max(1000, p.expiresAt - p.createdAt);
+      const remainingFrac = THREE.MathUtils.clamp((p.expiresAt - now) / totalLife, 0, 1);
+
+      result.push({
+        id: p.id,
+        senderName: p.senderName,
+        kind: p.kind,
+        distance,
+        screenX: THREE.MathUtils.clamp((ndcX * 0.5 + 0.5) * 100, 6, 94),
+        screenY: THREE.MathUtils.clamp((-ndcY * 0.5 + 0.5) * 100, 9, 88),
+        onScreen,
+        remainingFrac,
+      });
+    }
+    return result;
+  }
+
+  private clearSoloTargetThermal(): void {
+    if (this.savedSoloTargetMats.size === 0) return;
+    for (const [mat, saved] of this.savedSoloTargetMats.entries()) {
+      mat.emissive.copy(saved.color);
+      mat.emissiveIntensity = saved.intensity;
+    }
+    this.savedSoloTargetMats.clear();
+  }
+
+  private applyScopeVisionFrame(): void {
+    const wantVision: ScopeVisionMode =
+      this.viewMode === 'fps' &&
+      this.localAlive &&
+      this.adsBlend > 0.35 &&
+      this.scopeVisionMode !== 'normal'
+        ? this.scopeVisionMode
+        : 'normal';
+
+    if (wantVision === this.activeScopeVision && wantVision === 'normal') {
+      return;
+    }
+    this.activeScopeVision = wantVision;
+
+    if (wantVision === 'nv') {
+      this.renderer.toneMappingExposure = 1.56;
+      this.scene.environmentIntensity = Math.max(this.baseEnvIntensity, 0.78);
+      this.scene.background = this.baseBgColor;
+      this.rangeFog.color.copy(this.baseBgColor);
+      this.rangeFog.density = this.baseFogDensity * 0.42;
+      this.skyDome.visible = this.baseSkyVisible;
+      this.hemiLight.color.setHex(0x88ffb8);
+      this.hemiLight.groundColor.setHex(0x1f5938);
+      this.hemiLight.intensity = Math.max(this.baseHemiIntensity, 1.55);
+      this.sunLight.color.setHex(0xc8ffd8);
+      this.sunLight.intensity = Math.max(this.baseSunIntensity, 1.42);
+      this.rimLight.color.setHex(0x6dffac);
+      this.rimLight.intensity = Math.max(this.baseRimIntensity, 0.82);
+      this.applyStageNightLights(this.stageId, this.timeOfDay === 'night' ? 0.35 : 1.0);
+      if (this.thermalApplied) {
+        for (const avatar of this.remoteAvatars.values()) {
+          avatar.setThermalHighlight(false);
+        }
+        this.clearSoloTargetThermal();
+        this.thermalApplied = false;
+      }
+      return;
+    }
+
+    if (wantVision === 'thermal') {
+      this.renderer.toneMappingExposure = 1.04;
+      this.scene.environmentIntensity = 0.05;
+      const coldBg = this.rangeFog.color;
+      coldBg.setHex(0x050912);
+      this.scene.background = coldBg;
+      this.rangeFog.density = Math.max(this.baseFogDensity * 0.68, 0.0038);
+      this.skyDome.visible = false;
+      this.hemiLight.color.setHex(0x1d2e4c);
+      this.hemiLight.groundColor.setHex(0x070d18);
+      this.hemiLight.intensity = 0.24;
+      this.sunLight.color.setHex(0x3a547e);
+      this.sunLight.intensity = 0.26;
+      this.rimLight.color.setHex(0x233c63);
+      this.rimLight.intensity = 0.16;
+      this.applyStageNightLights(this.stageId, 0.02);
+
+      for (const avatar of this.remoteAvatars.values()) {
+        avatar.setThermalHighlight(true);
+      }
+      if (!this.roomSnapshot) {
+        for (const obj of this.rangeStage.targetMeta.keys()) {
+          obj.traverse((child) => {
+            if (child instanceof THREE.Mesh) {
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              for (const m of mats) {
+                if (m instanceof THREE.MeshStandardMaterial) {
+                  if (!this.savedSoloTargetMats.has(m)) {
+                    this.savedSoloTargetMats.set(m, {
+                      color: m.emissive.clone(),
+                      intensity: m.emissiveIntensity,
+                    });
+                  }
+                  m.emissive.setHex(0xffc966);
+                  m.emissiveIntensity = 1.45;
+                }
+              }
+            }
+          });
+        }
+      }
+      this.thermalApplied = true;
+      return;
+    }
+
+    // Restore base stage atmosphere cleanly
+    this.renderer.toneMappingExposure = this.baseExposure;
+    this.scene.environmentIntensity = this.baseEnvIntensity;
+    this.scene.background = this.baseBgColor;
+    this.rangeFog.color.copy(this.baseBgColor);
+    this.rangeFog.density = this.baseFogDensity;
+    this.skyDome.visible = this.baseSkyVisible;
+    this.hemiLight.color.copy(this.baseHemiColor);
+    this.hemiLight.groundColor.copy(this.baseHemiGround);
+    this.hemiLight.intensity = this.baseHemiIntensity;
+    this.sunLight.color.copy(this.baseSunColor);
+    this.sunLight.intensity = this.baseSunIntensity;
+    this.rimLight.color.copy(this.baseRimColor);
+    this.rimLight.intensity = this.baseRimIntensity;
+    this.applyStageNightLights(this.stageId, this.timeOfDay === 'night' ? 0.04 : 1.0);
+    if (this.thermalApplied) {
+      for (const avatar of this.remoteAvatars.values()) {
+        avatar.setThermalHighlight(false);
+      }
+      this.clearSoloTargetThermal();
+      this.thermalApplied = false;
+    }
+  }
+
+  private applyStageNightLights(stageId: StageId, factor: number): void {
+    const stage = this.stages[stageId];
+    if (!stage) return;
+    stage.group.traverse((obj) => {
+      if (obj instanceof THREE.PointLight) {
+        let base = this.stagePointLightBase.get(obj);
+        if (base === undefined) {
+          base = obj.intensity;
+          this.stagePointLightBase.set(obj, base);
+        }
+        obj.intensity = base * factor;
+      } else if (obj instanceof THREE.Mesh && !stage.targetMeta.has(obj)) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            let baseEm = this.stageEmissiveBase.get(m);
+            if (baseEm === undefined) {
+              if (m.emissiveIntensity <= 0.05) continue;
+              baseEm = m.emissiveIntensity;
+              this.stageEmissiveBase.set(m, baseEm);
+            }
+            m.emissiveIntensity = baseEm * (factor < 0.5 ? Math.max(0.12, factor * 2.4) : 1.0);
+          }
+        }
+      }
+    });
   }
 
   public setMapPreview(active: boolean): void {
@@ -1969,14 +2374,14 @@ export class FPSEngine {
       this.rangeFog.density = baseDensity * 1.12;
     } else if (timeOfDay === 'night') {
       if (stageId === 'factory') {
-        skyColor.setHex(0x05070d);
+        skyColor.setHex(0x000000);
       } else {
-        skyColor.copy(_nightSky);
-        if (stageId === 'ruined_city') skyColor.setHex(0x0c101b);
-        else if (stageId === 'mountain') skyColor.setHex(0x070d1c);
-        else if (stageId === 'desert') skyColor.setHex(0x0a111f);
+        skyColor.setHex(0x010205);
+        if (stageId === 'ruined_city') skyColor.setHex(0x020306);
+        else if (stageId === 'mountain') skyColor.setHex(0x010206);
+        else if (stageId === 'desert') skyColor.setHex(0x020307);
       }
-      this.rangeFog.density = baseDensity * 1.24;
+      this.rangeFog.density = baseDensity * 2.15;
     } else {
       this.rangeFog.density = baseDensity;
     }
@@ -1987,6 +2392,7 @@ export class FPSEngine {
 
     if (timeOfDay === 'morning') {
       this.renderer.toneMappingExposure = 1.14;
+      this.scene.environmentIntensity = stageId === 'factory' ? 0.72 : 0.88;
       this.hemiLight.color.setHex(0xffdfbf);
       this.hemiLight.groundColor.setHex(0x4b4259);
       this.hemiLight.intensity = stageId === 'factory' ? 0.72 : 0.94;
@@ -1997,18 +2403,20 @@ export class FPSEngine {
       this.rimLight.intensity = 0.55;
       this.rimLight.position.set(-28, 18, 28);
     } else if (timeOfDay === 'night') {
-      this.renderer.toneMappingExposure = 1.08;
-      this.hemiLight.color.setHex(0x2d4268);
-      this.hemiLight.groundColor.setHex(0x0e1422);
-      this.hemiLight.intensity = stageId === 'factory' ? 0.55 : 0.68;
-      this.sunLight.color.setHex(0x8cb8ff);
-      this.sunLight.intensity = stageId === 'factory' ? 0.95 : 1.18;
-      this.sunLight.position.set(-36, 58, 22);
-      this.rimLight.color.setHex(0x60a5fa);
-      this.rimLight.intensity = 0.68;
+      this.renderer.toneMappingExposure = stageId === 'factory' ? 0.56 : 0.62;
+      this.scene.environmentIntensity = stageId === 'factory' ? 0.02 : 0.04;
+      this.hemiLight.color.setHex(0x0c1424);
+      this.hemiLight.groundColor.setHex(0x020306);
+      this.hemiLight.intensity = stageId === 'factory' ? 0.04 : 0.065;
+      this.sunLight.color.setHex(0x4d6b96);
+      this.sunLight.intensity = stageId === 'factory' ? 0.04 : 0.11;
+      this.sunLight.position.set(-42, 48, 28);
+      this.rimLight.color.setHex(0x16263d);
+      this.rimLight.intensity = 0.05;
       this.rimLight.position.set(24, 16, -28);
     } else {
       this.renderer.toneMappingExposure = 1.16;
+      this.scene.environmentIntensity = stageId === 'factory' ? 0.82 : 0.96;
 
       // Realistic per-stage natural lighting (Normal)
       if (stageId === 'mountain') {
@@ -2095,9 +2503,7 @@ export class FPSEngine {
       u.uGround.value.copy(this.hemiLight.groundColor);
 
       if (timeOfDay === 'night') {
-        u.uZenith.value.setHex(
-          stageId === 'mountain' ? 0x040914 : stageId === 'ruined_city' ? 0x070a12 : 0x050b18
-        );
+        u.uZenith.value.setHex(0x000103);
         u.uNightFactor.value = 1.0;
         u.uCloudStrength.value = 0.0;
       } else if (timeOfDay === 'morning') {
@@ -2124,13 +2530,51 @@ export class FPSEngine {
           stageId === 'desert' ? 0.12 : stageId === 'ruined_city' ? 0.44 : 0.34;
       }
     }
+
+    // Dim internal stage PointLights and emissives at night (factory ceiling lights, etc.)
+    this.applyStageNightLights(stageId, timeOfDay === 'night' ? 0.04 : 1.0);
+
+    // Cache base atmosphere for clean NV/thermal scope restoration and shadow tracking
+    this.baseExposure = this.renderer.toneMappingExposure;
+    this.baseEnvIntensity = this.scene.environmentIntensity;
+    this.baseHemiIntensity = this.hemiLight.intensity;
+    this.baseHemiColor.copy(this.hemiLight.color);
+    this.baseHemiGround.copy(this.hemiLight.groundColor);
+    this.baseSunIntensity = this.sunLight.intensity;
+    this.baseSunColor.copy(this.sunLight.color);
+    this.baseRimIntensity = this.rimLight.intensity;
+    this.baseRimColor.copy(this.rimLight.color);
+    this.baseFogDensity = this.rangeFog.density;
+    this.baseBgColor.copy(skyColor);
+    this.baseSkyVisible = showSky;
+    this.sunLightOffset.copy(this.sunLight.position);
+    this.activeScopeVision = 'normal';
+    if (this.thermalApplied) {
+      for (const avatar of this.remoteAvatars.values()) {
+        avatar.setThermalHighlight(false);
+      }
+      this.clearSoloTargetThermal();
+      this.thermalApplied = false;
+    }
   }
 
   private enterArmorySceneSetup(): void {
     const model = this.weaponModels.get(this.currentWeaponId)!;
     const framing = getArmoryFraming(this.currentWeaponId);
 
+    this.tacticalSpotLight.intensity = 0;
+    this.tacticalBeamCone.visible = false;
+    this.activeScopeVision = 'normal';
+    if (this.thermalApplied) {
+      for (const avatar of this.remoteAvatars.values()) {
+        avatar.setThermalHighlight(false);
+      }
+      this.clearSoloTargetThermal();
+      this.thermalApplied = false;
+    }
+
     this.renderer.toneMappingExposure = 1.16;
+    this.scene.environmentIntensity = 1.0;
     this.scene.background = new THREE.Color(ARMORY_BG);
     this.scene.fog = null;
     this.skyDome.visible = false;
@@ -2140,6 +2584,7 @@ export class FPSEngine {
     this.sunLight.color.setHex(0xfff4e6);
     this.sunLight.intensity = 2.45;
     this.sunLight.position.set(28, 56, 12);
+    this.sunLight.target.position.set(0, 0, 0);
     this.rimLight.color.setHex(0x67e8f9);
     this.rimLight.intensity = 0.85;
     this.rimLight.position.set(-14, 10, -20);
@@ -2294,6 +2739,9 @@ export class FPSEngine {
     if (e.code === 'KeyR') this.startReload();
     else if (e.code === 'KeyH' && !e.repeat) this.useMedkit();
     else if (e.code === 'KeyB') this.toggleFireMode();
+    else if (e.code === 'KeyZ' && !e.repeat && this.viewMode === 'fps') this.placePing();
+    else if (e.code === 'KeyL' && !e.repeat && this.viewMode === 'fps') this.toggleFlashlight();
+    else if (e.code === 'KeyN' && !e.repeat && this.viewMode === 'fps') this.cycleScopeVisionMode();
     else if (e.code === 'KeyF') {
       if (this.viewMode === 'fps') {
         this.isInspecting = !this.isInspecting;
@@ -2471,6 +2919,9 @@ export class FPSEngine {
       this.isFiringHeld = true;
       this.isInspecting = false;
       this.tryFire();
+    } else if (e.button === 1) {
+      e.preventDefault();
+      this.placePing();
     } else if (e.button === 2) {
       this.isAiming = true;
       this.isInspecting = false;
@@ -5812,6 +6263,9 @@ export class FPSEngine {
       spectatingPlayerName: spectateTarget?.name ?? null,
       hitmarker: this.hitmarker ? { ...this.hitmarker } : null,
       room: this.roomSnapshot,
+      flashlightOn: this.flashlightOn,
+      scopeVisionMode: this.scopeVisionMode,
+      activePings: this.getProjectedPings(),
     });
   }
 
@@ -5947,6 +6401,7 @@ export class FPSEngine {
       remotePlayers,
       soloTargets,
       rebootCards,
+      pings: this.pings.filter((p) => p.expiresAt > Date.now()),
     };
   }
 
@@ -6206,13 +6661,47 @@ export class FPSEngine {
       this.emitHud(true);
     }
 
+    if (this.pings.length > 0) {
+      const nowMs = Date.now();
+      this.pings = this.pings.filter((p) => p.expiresAt > nowMs);
+    }
+
+    if (this.viewMode === 'fps') {
+      // Snap directional shadow camera to player position on a 0.5m grid for crisp shadows
+      if (!this.isSoftwareGl) {
+        const sx = Math.round(this.camera.position.x * 2) * 0.5;
+        const sz = Math.round(this.camera.position.z * 2) * 0.5;
+        this.sunLight.target.position.set(sx, 0, sz);
+        this.sunLight.position.set(
+          sx + this.sunLightOffset.x,
+          this.sunLightOffset.y,
+          sz + this.sunLightOffset.z
+        );
+      }
+
+      // Tactical flashlight SpotLight & volumetric beam cone
+      const lightActive = this.flashlightOn && this.localAlive && !this.activeSlotIsTactical;
+      const isNight = this.timeOfDay === 'night';
+      this.tacticalSpotLight.intensity = lightActive ? (isNight ? 52 : 8.5) : 0;
+      this.tacticalBeamCone.visible = lightActive && this.adsBlend < 0.65;
+      if (this.tacticalBeamCone.visible) {
+        this.tacticalBeamUniforms.uOpacity.value = isNight ? 0.28 : 0.055;
+      }
+
+      // Night vision / thermal scope rendering
+      this.applyScopeVisionFrame();
+    } else if (!this.mapPreviewActive) {
+      this.tacticalSpotLight.intensity = 0;
+      this.tacticalBeamCone.visible = false;
+    }
+
     if (this.mpClient) {
       const now = performance.now();
       const st = this.weaponStates.get(this.currentWeaponId)!;
       const suppressed = MUZZLES[st.loadout.muzzle].suppressed;
       const sliding = this.slideTimer > 0;
       const inArmory = this.viewMode === 'armory';
-      const poseSig = `${this.currentWeaponId}|${suppressed ? 1 : 0}|${sliding ? 1 : 0}|${this.isCrouching ? 1 : 0}|${inArmory ? 1 : 0}|${this.localAlive ? 1 : 0}`;
+      const poseSig = `${this.currentWeaponId}|${suppressed ? 1 : 0}|${sliding ? 1 : 0}|${this.isCrouching ? 1 : 0}|${inArmory ? 1 : 0}|${this.localAlive ? 1 : 0}|${this.flashlightOn ? 1 : 0}`;
       if (poseSig !== this.lastPoseSig || (this.localAlive && now - this.lastPoseEmit >= 30)) {
         this.lastPoseEmit = now;
         this.lastPoseSig = poseSig;
@@ -6237,6 +6726,7 @@ export class FPSEngine {
           sliding,
           crouching: this.isCrouching,
           inArmory,
+          flashlight: this.flashlightOn,
         });
       }
     }
@@ -6259,6 +6749,7 @@ export class FPSEngine {
       this.hitmarker !== null ||
       this.damageFlashAlpha > 0.004 ||
       this.damagePopups.length > 0 ||
+      this.pings.length > 0 ||
       this.flashOverlayAlpha > 0.002 ||
       this.smokeBlindAlpha > 0.002
     ) {
@@ -6289,6 +6780,9 @@ export class FPSEngine {
     }
     this.skyDome.geometry.dispose();
     (this.skyDome.material as THREE.Material).dispose();
+    this.tacticalBeamCone.geometry.dispose();
+    (this.tacticalBeamCone.material as THREE.Material).dispose();
+    this.clearSoloTargetThermal();
     this.gunMats.dispose();
     this.shellGeo.dispose();
     this.shellMat.dispose();

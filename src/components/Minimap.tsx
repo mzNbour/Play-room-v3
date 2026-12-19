@@ -329,6 +329,69 @@ export function Minimap({ room, getMinimapData }: MinimapProps) {
         }
       }
 
+      if (data.pings && data.pings.length > 0) {
+        const cosY = Math.cos(data.playerYaw);
+        const sinY = Math.sin(data.playerYaw);
+        const maxPingR = radius - 9;
+        const nowMs = Date.now();
+        const t = performance.now() * 0.008;
+
+        for (let i = 0; i < data.pings.length; i++) {
+          const ping = data.pings[i];
+          if (ping.expiresAt <= nowMs) continue;
+          const wx = ping.x - data.playerX;
+          const wz = ping.z - data.playerZ;
+          let sx = (wx * cosY - wz * sinY) * pxPerMeter;
+          let sy = (wx * sinY + wz * cosY) * pxPerMeter;
+          const distPx = Math.hypot(sx, sy);
+          const clamped = distPx > maxPingR && distPx > 0.001;
+          if (clamped) {
+            sx = (sx / distPx) * maxPingR;
+            sy = (sy / distPx) * maxPingR;
+          }
+
+          const px = cx + sx;
+          const py = cy + sy;
+          const color = ping.kind === 'enemy' ? '#ef4444' : '#f59e0b';
+          const pulseWave = (t + i * 1.1) % (Math.PI * 2);
+          const ringFrac = pulseWave / (Math.PI * 2);
+          const rSize = size < 130 ? 5.2 : 6.4;
+
+          ctx.save();
+          ctx.translate(px, py);
+
+          // Expanding alert pulse ring
+          ctx.beginPath();
+          ctx.arc(0, 0, rSize + ringFrac * 10, 0, Math.PI * 2);
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = (1 - ringFrac) * 0.78;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Diamond tactical pin
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, -rSize);
+          ctx.lineTo(rSize * 0.9, 0);
+          ctx.lineTo(0, rSize);
+          ctx.lineTo(-rSize * 0.9, 0);
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          // Exclamation center mark
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${size < 130 ? 7 : 8}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('!', 0, 0.5);
+          ctx.restore();
+        }
+      }
+
       const rimGrad = ctx.createRadialGradient(cx, cy, radius * 0.78, cx, cy, radius);
       rimGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
       rimGrad.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
